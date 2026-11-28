@@ -30,7 +30,7 @@ import { ToDecidePanel } from './DecisionList'
 import type { DecisionRow } from './lib/decisions'
 import { NameTag } from './NameTag'
 import { TaskModal, type TaskPerson, type TaskProjectOption, type TaskTeamOption } from './TaskModal'
-import { PriorityBadge } from './Priority'
+import { PriorityPicker } from './Priority'
 import { modLabel } from '@/core/lib/module-label'
 import { DESIGN, DESIGN_REVIEW } from '@/core/lib/instance'
 import { Button, Chip, ChipRow, Count, PageHeader, InlineIcon, Icon } from '@/core/components/v4'
@@ -269,7 +269,7 @@ function TaskKanbanCard({ task, canMove, onOpen, projectTitle, onDragStart, onDr
           {task.needs_review && <DraftSwipe taskId={task.id} canDecide={canMove} onApproved={onApproved} onDeclined={onDeclined} />}{task.title}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <PriorityBadge priority={task.priority} />
+          <PriorityPicker taskId={task.id} priority={task.priority} canEdit={canMove} />
           {projectTitle && <span title="Part of task" style={{ fontSize: 9, fontWeight: 600, color: 'var(--ink-3)', background: 'var(--bg-2)', border: '1px solid var(--rule)', padding: '0 6px', borderRadius: 20, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>▣ {projectTitle}</span>}
           {meta && (
             <span style={{ fontSize: 9, fontWeight: 600, color: meta.color, background: `${meta.color}15`, padding: '1px 6px', borderRadius: 20 }}>
@@ -387,7 +387,7 @@ function V4TaskCard({ task, canMove, onOpen, projectTitle, onDragStart, onDragEn
         </b>
         <div className="ops4-foot">
           <small>
-            <PriorityBadge priority={task.priority} />
+            <PriorityPicker taskId={task.id} priority={task.priority} canEdit={canMove} />
             {meta && !projectTitle ? <>{meta.label}</> : null}
             {task.due_date && <span className={late ? 'ops4-late' : undefined}>{meta && !projectTitle ? ' · ' : ''}{late ? 'late · ' : ''}{fmtTaskWhen(task.due_date, task.due_time)}</span>}
           </small>
