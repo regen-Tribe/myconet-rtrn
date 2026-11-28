@@ -3,13 +3,17 @@ import JoinClient from '@/modules/m05-join/JoinClient'
 import JoinAdminClient from '@/modules/m05-join/JoinAdminClient'
 import { profileDetailsOf, withProfileDetails } from '@/core/lib/public-profile'
 import { isAdmin, isCircleAdmin } from '@/core/lib/roles'
-import { DESIGN, DESIGN_REVIEW } from '@/core/lib/instance'
+import { DESIGN, DESIGN_REVIEW, JOIN_AT_ONCE } from '@/core/lib/instance'
+import JoinNowPage from '@/modules/m05-join/JoinNowPage'
 import JoinReview from '@/modules/m05-join/JoinReview'
 import type { JoinStepKey } from '@/core/lib/join-path'
 import { loadApplications, loadJoinQuestions } from '@/modules/m05-join/applications-server'
 import { pillStats } from '@/core/lib/skills-interests'
 
-export default async function JoinPage(props: { searchParams?: Promise<{ step?: string; part?: string }> }) {
+export default async function JoinPage(props: { searchParams?: Promise<{ step?: string; part?: string; invite?: string; preview?: string }> }) {
+  // Joining at once (decision #107): the first onboarding, six short screens after Welcome, no steward
+  if (JOIN_AT_ONCE) return <JoinNowPage searchParams={props.searchParams} />
+
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
@@ -88,21 +92,20 @@ export default async function JoinPage(props: { searchParams?: Promise<{ step?: 
   if (DESIGN_REVIEW) {
     const params = await props.searchParams
     const step = params?.step
-    // Step 2 starts from what the person already has: offers, skills, interests, values, requests (#81, #89, #90), and
+    // Step 2 starts from what the person already has: skills, interests, values, requests (#81, #89, #90), and
     // how many people here list each pill, for "Popular here" and "You might also pick" (counts only, no names)
-    const [offerRes, bioRes, requestRes, everyoneRes] = user
+    const [bioRes, requestRes, everyoneRes] = user
       ? await Promise.all([
-          supabase.from('user_offers').select('title').eq('user_id', user.id),
           supabase.from('user_bio').select('skills, interests, values_principles').eq('user_id', user.id).maybeSingle(),
           supabase.from('user_requests').select('id, request_text').eq('user_id', user.id).order('created_at'),
           supabase.from('user_bio').select('skills, interests'),
         ])
-      : [{ data: null }, { data: null }, { data: null }, { data: null }]
+      : [{ data: null }, { data: null }, { data: null }]
     const everyone = (everyoneRes.data ?? []) as { skills: string[] | null; interests: string[] | null }[]
     const b = bioRes.data as { skills: string[] | null; interests: string[] | null; values_principles: string | null } | null
     return (
       <JoinReview userId={user?.id ?? null} role={role} values={communityValues} initialSigned={signedValueIds} questions={questions}
-        profile={userProfile} offers={((offerRes.data ?? []) as { title: string }[]).map(o => o.title)}
+        profile={userProfile}
         bio={b ? { skills: b.skills ?? [], interests: b.interests ?? [], values_principles: b.values_principles } : null}
         requests={(requestRes.data ?? []) as { id: string; request_text: string }[]}
         pillStats={pillStats(everyone.flatMap(x => [x.skills, x.interests]))}

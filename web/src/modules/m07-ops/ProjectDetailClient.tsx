@@ -25,7 +25,7 @@ import { CalendarPicker } from './CalendarPicker'
 import { NameTag } from './NameTag'
 import { TaskModal, BellIcon, SubscriberNames, type TaskProjectOption, type TaskTeamOption } from './TaskModal'
 import { TeamPicker } from './TeamPicker'
-import { PriorityBadge } from './Priority'
+import { PriorityPicker } from './Priority'
 import { PermissionNoticeModal } from './PermissionNoticeModal'
 import { LinkedEventsList } from '@/modules/m14-events/LinkedEventsList'
 import type { CalendarEvent } from '@/modules/m14-events/types'
@@ -103,6 +103,9 @@ export default function ProjectDetailClient({
   // ── Kanban state ─────────────────────────────────────────────────────────
   const [deliverables, setDeliverables] = useState<Deliverable[]>(initialDeliverables)
   const [pendingProposals, setPendingProposals] = useState<CollaborationAgreement[]>(initialPendingProposals)
+  // The Ideas column holds offers to help and subtasks that are Ideas (v4.122.0): each draws as what it is (Oscar found an
+  // Idea subtask drawn as an empty "Community member · Offers: · Wants:" card)
+  const proposalIds = new Set(pendingProposals.map(p => p.id))
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [newTaskDue, setNewTaskDue] = useState<string | null>(null)
   const [newTaskTime, setNewTaskTime] = useState('')
@@ -754,8 +757,8 @@ export default function ProjectDetailClient({
                       <div {...rv('pj5-empty', { fontSize: 11, color: 'var(--ink-4)', padding: '8px 4px', textAlign: 'center' })}>
                         {col.key === 'pending' && !canManage ? '—' : 'Empty'}
                       </div>
-                    ) : col.key === 'pending' ? (
-                      cards.map(p => {
+                    ) : (<>
+                      {cards.filter(c => proposalIds.has(c.id)).map(p => {
                         const proposal = p as CollaborationAgreement
                         const name = proposal.user_profiles?.first_name ?? proposal.user_profiles?.username ?? 'Community member'
                         return (
@@ -794,9 +797,8 @@ export default function ProjectDetailClient({
                             )}
                           </div>
                         )
-                      })
-                    ) : (
-                      cards.map(c => {
+                      })}
+                      {cards.filter(c => !proposalIds.has(c.id)).map(c => {
                         const d = c as Deliverable
                         const assignee = d.user_profiles?.first_name ?? d.user_profiles?.username ?? null
                         const named = !assignee && d.assignee_name ? d.assignee_name : null
@@ -853,7 +855,7 @@ export default function ProjectDetailClient({
                                 <div className="pj5-metaitems">
                                   {assignee && <span className="pj5-who">{assignee}</span>}
                                   {named && <NameTag name={named} />}
-                                  <PriorityBadge priority={d.priority} />
+                                  <PriorityPicker taskId={d.id} priority={d.priority} canEdit={canManage} />
                                   {d.due_date && (isOverdue
                                     ? <V4Result tone="attention">{fmtTaskWhen(d.due_date, d.due_time)}<span className="sr-only"> · late</span></V4Result>
                                     : <span className="pj5-when">{fmtTaskWhen(d.due_date, d.due_time)}</span>)}
@@ -870,7 +872,7 @@ export default function ProjectDetailClient({
                               <div style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 1, flexWrap: 'wrap', fontSize: 10, color: 'var(--ink-4)', fontFamily: 'var(--mono)' }}>
                                 {assignee && <span>{assignee}</span>}
                                 {named && <NameTag name={named} />}
-                                <PriorityBadge priority={d.priority} />
+                                <PriorityPicker taskId={d.id} priority={d.priority} canEdit={canManage} />
                                 {d.due_date && (
                                   <span style={{ color: isOverdue ? '#ef4444' : 'var(--ink-4)', fontWeight: isOverdue ? 700 : 400 }}>
                                     {assignee || named ? '· ' : ''}{fmtTaskWhen(d.due_date, d.due_time)}{isOverdue && <> <InlineIcon name="alert" label="Late" /></>}
@@ -901,8 +903,8 @@ export default function ProjectDetailClient({
                             )}
                           </div>
                         )
-                      })
-                    )}
+                      })}
+                    </>)}
                   </div>
                 )
               })}

@@ -111,6 +111,13 @@ The way in, the same words on Join, the menu's next step and My dashboard (desig
 | **Start joining** | The button, and the Join page's heading | Join application, M05 |
 | **Get to know us · About you** | The two join steps (decisions #80, #90, #93; three with **Apply** without the design review): read the values and agree to honor them (**I agree to honor these values**, #101); About you in three short screens (about you · what you're good at and curious about · what you'd like and what you value), the last ending with **Join the community** (#103); until 25 Nov a third step, Apply: send your application. As titles: "Get to know us", "Tell us about you", "Send your application" | Values · Profile · Application (until 23 Nov), buddy matching (dropped) |
 | **steward** | An admin who welcomes new people and reviews join applications (Sonia, 2026-11-22). Same family as **Community stewards**. Lowercase on screens: "A steward reads your application". Which admins are stewards is the community's, never named in core | the community team, the team, reviewer |
+| **{community} Portal** · **your {community} Portal account** | What people call the portal and their account on every screen and email they read ("Protopia Portal", "your Protopia Portal account"). The community's name comes from the config, never from core. Sonia, 2026-11-28 | MyCoNet (that's the software's name: code, docs and core only), the platform, your MyCoNet account |
+| **Joining at once** (`joinAtOnce`) | Joining the portal online is instant: Welcome, then six short screens, **Sign up · Check your email · A photo and one line · What are you up to in this world? · A bit more about you · You're in**. Finishing makes the person a **joining member** straight away: no application, no steward (decision #107). Values are agreed to when booking a stay, not here (Sonia, 28 Nov) | Join application, Send application, steward review (for this way in) |
+| **Sign up** | The onboarding's own name for making a **{community} Portal account**: name, email, password, nothing else. Every **Create account** link opens it | Register, Join the community (as a button here) |
+| **Look around** | On Welcome: go on without an account (About) | Browse as guest |
+| **Skip for now** | From the photo screen on, every screen can be skipped | Later (except the top bar's way out, **Later**) |
+| **Show me to other members** | The person's own switch on **You're in** (and later on the profile): off until they choose. On, they are listed on Members, in search and in the counts. Not the admins' **approved**, which is about people an admin added (`show_to_members` in the database) | Make my profile public, visible, approved |
+| **invited by** | Whose invite link someone signed up from (`/join?invite=<username>`), kept on the profile, never asked. **Invite someone** on You're in copies your own link | referrer, sponsor, how did you hear (for members) |
 | **Join the community** / **You've asked to join** | The last button of About you, and the state while a steward welcomes you (decision #103). Joining means the extended community: part of it even when you're not there in person. Stewards still call it an application (Admin › Applications) | Send application, Your application is in, Submit, Under review |
 
 ## Members module
@@ -120,12 +127,14 @@ Not "Seeks", not "Needs". A skill you tap **share** becomes an offer (#90).
 
 | Say | Means | Not |
 |---|---|---|
-| **Good at** / **Curious about** | Skills and interests, picked from one list of **groups** and **pills** (decision #89). "What are you good at?", "What are you curious about?" | Skills tags, Interests tags, categories |
+| **Good at** / **Curious about** | Skills and interests, picked from one list of **groups** and **pills** (decision #89). "What are the areas you have experience with?" (was "What are you good at?" until 27 Nov, #105), "What are you curious about?" | Skills tags, Interests tags, categories |
 | **What best describes you?** | Choose all that apply: Exploring, Living in a community, Looking for a community, Vision holder, Service provider, Land holder, Funder (decision #94) | Who are you in this network?, user types |
 | **Personality and signs** | Myers-Briggs, Big Five, Sun, Moon and Rising, Human Design, Gene Key, Mayan sign: one profile tab (#91) | Archetypes as a tab name |
 | **Your values** | A person's values as names, a word or two each (#92) | Core Values & Principles |
 | **Where do you call home?** · **city** | The places a person calls home, picked from a list of cities or typed; several allowed (#97, #98) | town, location, based in |
 | **About · Skills and interests · Offers and requests · Personality and signs · Growth · Travel · Links** | The profile's seven tabs, the same in Edit profile (#91) | Basic Info, Values & Purpose, Goals & Growth | A booking that needs approval is a **booking request**.
+| **You and {community}** | Edit profile's tab for a community that hosts people (`hostingQuestions`, #108), after Offers and requests. Three groups: **Coming here** (What brings you to {community}? · Do you have daily work commitments? No · Yes, part-time · Yes, full-time), **Food** (Diet: No restrictions · Vegetarian · Vegan · Gluten-free · Other; Allergies, or None), **Experience and ideas** (Experience with work exchange, farms or communities; Ideas or projects you'd like to start here, each one **Suggest as a task**). A stay request asks the same questions, filled in | Intake, onboarding form, dietary requirements |
+| **Keep me posted** | "News and events by email": a box on Edit profile's Links tab (and later on a stay's last screen) | Newsletter, subscribe, mailing list |
 
 ## Recognition
 
