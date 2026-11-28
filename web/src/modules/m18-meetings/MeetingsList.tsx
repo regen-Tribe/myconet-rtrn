@@ -112,7 +112,7 @@ export default function MeetingsList({ meetings, taskCounts, myCircles, canManag
 {DESIGN === 'v4' ? (
         <div className={DESIGN_REVIEW ? 'mtr-head' : undefined}><PageHeader eyebrow="Working together" title="Meetings"
           subtitle={DESIGN_REVIEW ? 'Every recorded meeting, by circle. Its tasks become drafts for the leads to confirm.' : 'Every meeting the community has recorded. The assistant reads each one, chooses its circle, and puts its tasks on the board as drafts for the leads to confirm.'}
-          actions={<Button href="/meetings/upload" icon="upload">{DESIGN_REVIEW ? <><span className="mtr-wide">Upload recording</span><span className="mtr-phone">Upload</span></> : 'Upload recording'}</Button>} /></div>
+          actions={<Button href="/meetings/upload" icon="upload">{DESIGN_REVIEW ? <><span className="mtr-wide">Add meeting</span><span className="mtr-phone">Add</span></> : 'Add meeting'}</Button>} /></div>
       ) : (<>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 22, flexWrap: 'wrap' }}>
         <div>
@@ -125,7 +125,7 @@ export default function MeetingsList({ meetings, taskCounts, myCircles, canManag
           </p>
         </div>
         <Link href="/meetings/upload" style={{ padding: '10px 16px', borderRadius: 8, background: 'var(--m18)', color: '#fff', fontSize: 14, fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>
-          Upload recording
+          Add meeting
         </Link>
       </div>
       </>)}
@@ -183,7 +183,7 @@ export default function MeetingsList({ meetings, taskCounts, myCircles, canManag
 
       {meetings.length === 0 ? (
         <div style={{ border: '1px solid var(--rule)', borderRadius: 12, padding: '40px 24px', textAlign: 'center', color: 'var(--ink-3)', fontSize: 14, background: 'var(--surface)' }}>
-          No meeting notes yet. Upload a recording and the transcript and summary appear here.
+          No meeting notes yet. Add a recording or a transcript and the notes appear here.
         </div>
       ) : shown.length === 0 ? (
         <div style={{ border: '1px dashed var(--rule)', borderRadius: 12, padding: '28px 24px', textAlign: 'center', color: 'var(--ink-3)', fontSize: 14 }}>

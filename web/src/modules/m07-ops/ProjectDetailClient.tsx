@@ -121,6 +121,9 @@ export default function ProjectDetailClient({
   const [postingUpdate, setPostingUpdate] = useState(false)
 
   // ── Project settings ──────────────────────────────────────────────────────
+  // Name and description (Oscar: "i am not able to edit the name of tasks" — a bigger task's page had no way to rename it)
+  const [editTitle, setEditTitle] = useState(project.title)
+  const [editDescription, setEditDescription] = useState(project.description ?? '')
   const [editStatus, setEditStatus] = useState(project.status)
   const [editOpenCollab, setEditOpenCollab] = useState(project.open_for_collaborators)
   const [editCircle, setEditCircle] = useState<CircleSlug | ''>(circles.has(project.circle) ? project.circle : '')
@@ -345,9 +348,12 @@ export default function ProjectDetailClient({
     if (settingsBlock) { setNotice(settingsBlock); return }
     const circleBlock = circleChangeBlock(editCircle, userRole, leadCircles, circles)
     if (circleBlock) { setNotice(circleBlock); return }
+    if (!editTitle.trim()) { setNotice({ title: 'A task needs a name', message: 'Give it a name before saving.', circle: circles.has(project.circle) ? project.circle : null }); return }
     setSavingSettings(true)
     // RLS rejects silently (0 rows, no error), so ask for the row back to tell
     const { data, error } = await supabase.from('projects').update({
+      title: editTitle.trim().slice(0, 300),
+      description: editDescription.trim() || null,
       status: editStatus,
       open_for_collaborators: editOpenCollab,
       circle: editCircle || null,
@@ -992,6 +998,19 @@ export default function ProjectDetailClient({
                   </button>
                 </div>
               )}
+
+              <div style={{ marginBottom: 12 }}>
+                <label htmlFor="pj-name" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', marginBottom: 6 }}>Name</label>
+                <input id="pj-name" value={editTitle} onChange={e => setEditTitle(e.target.value)} maxLength={300} disabled={!!settingsBlock}
+                  {...rv('v4-input pj5-field', { ...inputStyle, padding: '8px 12px', fontSize: 14, fontWeight: 600 })} />
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <label htmlFor="pj-description" style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', marginBottom: 6 }}>Description</label>
+                <textarea id="pj-description" value={editDescription} onChange={e => setEditDescription(e.target.value)} rows={3} maxLength={5000} disabled={!!settingsBlock}
+                  placeholder="What this task is for, and what done looks like"
+                  {...rv('v4-input pj5-field', { ...inputStyle, padding: '8px 12px', fontSize: 13, resize: 'vertical' })} />
+              </div>
 
               <div style={{ marginBottom: 12 }}>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', marginBottom: 6 }}>Status</label>

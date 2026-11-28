@@ -4,6 +4,18 @@ import Link from 'next/link'
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
   {
+    version: 'v4.154.1',
+    date: '2026-11-28',
+    title: 'Rename a bigger task, and change its description',
+    items: ['A bigger task\'s Settings panel (on its own page) now has its Name and Description, so you can rename it or change what it\'s about. Before, a bigger task\'s name couldn\'t be changed anywhere.'],
+  },
+  {
+    version: 'v4.154.0',
+    date: '2026-11-28',
+    title: 'Add a meeting from a transcript you already have',
+    items: ['Meetings › Add meeting now takes a recording or a transcript. Paste the transcript (or load a text file) and the meeting is in Meetings straight away; the assistant drafts its tasks within a couple of minutes, with no transcription step.', 'Meetings can only be added through the portal\'s own Add meeting page and the Fireflies connection.'],
+  },
+  {
     version: 'v4.153.0',
     date: '2026-11-28',
     title: 'High priority stands out on the board; Change a task\'s priority right on its card',
