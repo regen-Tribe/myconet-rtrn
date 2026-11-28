@@ -2,6 +2,11 @@
 
 ---
 
+## 2026-11-28 — Core v4.149.0 → v4.153.0 (PR #110; deployed bcb9a409)
+- Sonia's v4.149.0–v4.152.0 (#180–#184): explorer Dashboard, joining questions, stay calendar with prices, profile questions, join at once (off here).
+- Oscar's v4.152.1–v4.153.0 (#187–#190): Idea subtasks drawn as tasks, High priority stands out, five board columns with sideways scroll, priority dropdown on cards.
+- **Four core migrations applied first via the Supabase MCP**, read beforehand: `stay_prices`, `admins_approve`, `join_at_once`, `profile_questions`. Checked: columns and tables present, `user_food` RLS on, `community_settings.join_at_once` false, all 16 profiles still shown to members.
+
 ## 2026-11-27 — Core v4.148.1 (PR #108; deployed e9def56f)
 - v4.148.1: "I lead" shows your circles plus tasks you lead or created, in both board views (core #179, Oscar). No migration.
 
