@@ -4,6 +4,30 @@ import Link from 'next/link'
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
   {
+    version: 'v4.151.0',
+    date: '2026-11-28',
+    title: 'Edit profile asks what brings you, daily work, experience, ideas, diet and allergies (communities that host people)',
+    items: ['A community that hosts people can turn on a "You and <community>" tab in Edit profile: what brings you, your daily work, your experience with work exchange, farms or communities, ideas you\'d like to start (each one can become a task idea on the board), and your diet and allergies.', '"Keep me posted" (news and events by email) is a box on Edit profile\'s Links tab.', 'Diet and allergies are private: only you, admins, the people who host guests and the kitchen read them.'],
+  },
+  {
+    version: 'v4.150.0',
+    date: '2026-11-28',
+    title: 'Pick your stay on a calendar that shows what\'s free, with prices and an estimated total',
+    items: ['A place to stay shows its prices (a night, a week, a month) and a calendar of free and taken nights. Tap your check-in day, then your check-out day.', 'Once you pick dates you see an estimated total. It\'s an estimate; whoever approves your stay confirms the price.', 'The calendar shows free and taken nights only. Names are for the people who manage the place.', 'An admin can say that only admins approve a place\'s requests ("Only admins approve" in its Edit form).', 'Admins and circle leads set a place\'s prices in its Edit form, and see how many people and about how much on each request.'],
+  },
+  {
+    version: 'v4.149.1',
+    date: '2026-11-28',
+    title: 'Joining asks "What are the areas you have experience with?"',
+    items: ['Joining and Edit profile ask "What are the areas you have experience with?" instead of "What are you good at?".', 'Joining asks it once: the extra "Happy to share any?" row is gone. Offers are added in Edit profile.'],
+  },
+  {
+    version: 'v4.149.0',
+    date: '2026-11-28',
+    title: 'An explorer\'s Dashboard says what the portal holds, and pages stop sliding sideways on phones',
+    items: ['Before you join, your Dashboard first says what this portal is and what you\'ll find in it (Members, Calendar, The space, and working together once you\'ve joined), then the two steps to join. It fits one phone screen.', 'On a phone, pages no longer slide sideways when you scroll.'],
+  },
+  {
     version: 'v4.148.1',
     date: '2026-11-27',
     title: '"I lead" shows the same in both board views',

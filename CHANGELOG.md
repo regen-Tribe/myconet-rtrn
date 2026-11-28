@@ -5,6 +5,96 @@ change behaviour); major = something communities must act on, with upgrade notes
 A community's history before v4.0.0 is in its own `instance/log.md`. The same notes
 are shown in the app at `/changelog` (`web/src/app/changelog/page.tsx`).
 
+## v4.151.0 — 2026-11-28 — Edit profile asks what brings you, daily work, experience, ideas, diet and allergies (communities that host people)
+
+Sonia, 28 Nov 2026 ("Coming to Protopia", step 2; Protopia first). Behind a new switch, `"hostingQuestions": true`,
+which needs the design review; off for every other community.
+
+- Edit profile (`web/src/app/profile/edit/page.tsx`): a **You and <community>** tab after Offers and requests, three
+  pastel groups, one open at a time (`modules/m01-network/HostingQuestions.tsx`, `hosting-questions.css`), and
+  **Keep me posted** on Links. Phone first: one line of help at most per question, nothing that scrolls sideways.
+- An idea's "Suggest as a task" adds it to the board's Ideas (`projects`, status `pending`, as "Suggest a task"
+  does) and links it from the idea. Explorers see "Suggest them as tasks once you've joined".
+- "Still to add", your profile's next step and the menu's "Finish your profile" count four more checks (what brings
+  you, daily work, diet and allergies, experience): `m01-network/lib/profile-missing.ts`, `core/lib/profile-completion.ts`.
+- Answers shared by the profile and, later, a stay request: `core/lib/hosting-questions.ts`.
+- **Migration** `20270103000000_profile_questions.sql`: `user_intake` (what brings you, daily work, experience, ideas,
+  keep me posted) and `user_food` (diet, allergies), each with its own row-level security; `circles.duties`
+  (`hosting`, `kitchen`) says which circle hosts and which cooks, and a community sets it in its own migration;
+  helpers `private.hosts_guests()` and `private.reads_food_needs()`. Proven on a local Postgres with fake people:
+  `bash supabase/tests/profile-questions-boundary.sh` (37 checks: the person reads and writes their own, admins and
+  hosting leads read both, the kitchen reads diet and allergies only, everyone else and visitors nothing).
+- Decision #108 (`design/decisions.md`), `LEXICON.md`, `instance.example/config.jsonc`.
+
+## v4.150.0 — 2026-11-28 — Pick your stay on a calendar that shows what's free, with prices and an estimated total
+
+Sonia: "improve the booking for the rooms, make it airbnb style with availability visible for people that
+would be booking… and a price list for each", then "I wanted the first option, estimated total".
+
+- **Availability calendar** (`m15-bookings/StayCalendar.tsx`, `stay-calendar.css`): in the v4 look, an
+  accommodation's pop-up replaces the "Booked times" list and the two date fields with two months (one on a
+  phone). Taken nights are crossed out; you can check out on the day the next stay starts; your own stay is
+  marked. No names: a "Who's staying" list under it is for whoever can manage the place. Tools and spaces,
+  and the older look, are unchanged.
+- **Prices**: `booking_items.stay_prices` (jsonb: `night`, `week`, `month`, and `two` for two people sharing),
+  set in the item's Edit form, shown on the card ("$70 a night") and in the pop-up. The community's rules on
+  top are new config, `"stays": { currency, vatPercent, longStay, notes }` (→ `NEXT_PUBLIC_STAY_RULES`).
+- **Estimated total** (`m15-bookings/lib/pricing.ts` › `estimateStay`): whole months, then whole weeks, then
+  nights; a few nights never cost more than the week they'd fill; long-stay discount on whole months; tax last.
+  Always labelled an estimate, and nothing is charged. One function, so a community that charges differently
+  changes it and its config, not the screens.
+- **Guests**: `bookings.guests` (how many people), asked when the place holds two or more; requests in
+  Admin › Bookings show it with "about $…".
+- **Only admins approve** (Sonia: "Admins only"): `booking_items.admins_approve`, a tick in the Edit form only
+  admins see. When on, a circle lead who manages the item can still edit it, but can't approve, decline or
+  change other people's bookings of it, and can't switch approval off. Off by default: nothing changes for
+  an item until an admin turns it on. The requests list and the texts ("needs an admin's approval") follow it.
+- Fix: archiving or restoring an item no longer drops its photos and pin until the next reload.
+
+**Migrations:** `20261230000000_stay_prices.sql` (two columns, two checks; no policy change) and
+`20261231000000_admins_approve.sql` (one column, a new `booking_items_guard` trigger, and `bookings_guard`
+rewritten with the admins-only case; no policy change). The page works before they're applied: prices, guest
+counts and the switch are read on their own. An admin can't save an item until the second one is applied.
+
+**Boundary check** (throwaway local Postgres 17, fake accounts, the baseline's functions and policies): on an
+admins-only item a circle lead who manages it is refused confirm, decline, cancelling someone else's booking,
+confirming their own, turning the switch off or on, and changing "needs approval"; they can still edit the
+item, cancel their own booking and approve requests for other items. A member can still only cancel their
+own. An admin can do all of it.
+
+**Second brain:** prices and stay requests are not written there yet. Follow-up: a note per place under the
+community's knowledge folder with its prices and a link back to the portal, kept in step when an admin edits it.
+
+## v4.149.1 — 2026-11-28 — Joining asks "What are the areas you have experience with?"
+
+Sonia (27 Nov): "\"happy to share any?\" not clear what this means, seems like too much", and "\"what are the areas
+you have experience with?\" replaces what you're good at" (decision #105). Start joining's fourth About you screen
+has the new title and no share row; its picks are saved to `user_bio.skills` only, and joining no longer creates or
+removes `user_offers` rows (`modules/m05-join/JoinReview.tsx`, `app/join/page.tsx` no longer loads offers). Edit
+profile uses the same question and keeps its share row, so offers still come from skills there. Words in
+`LEXICON.md`, `design/decisions.md` #105. No migration.
+
+## v4.149.0 — 2026-11-28 — An explorer's Dashboard says what the portal holds, and pages stop sliding sideways on phones
+
+Sonia, testing on her phone (27 Nov): "this gives little background to what the protopia portal is - we should say what
+people can find here, also always make sure we fit in one screen"; "on mobile when i scroll the margin goes to the right
+so it is not mobile optimized"; "that goes for all screens - it scrolls to the sides".
+
+- **Explorer's Dashboard card** (`m00-dashboard/DashboardV4.tsx`, styles in `m05-join/join-review.css`): the card opens
+  with "<community>'s portal", one line on what it's for (the visitor Welcome's words), then four tiles: Members,
+  Calendar, The space (links) and Work together ("Tasks and decisions, once you've joined", greyed). Below them,
+  "Join in two short steps" and the steps; on a phone the steps show their titles only. The "Or look around first" line
+  is gone (the tiles replace it), and the greeting is one line while this card shows. At 390×660 (an iPhone with
+  Safari's bars) the whole card sits above the bottom tab bar. Decision #104.
+- **No sideways panning on phones** (`app/globals.css`): every page scrolls inside `main.v4-main`, whose
+  `overflow-y: auto` made it a scroller both ways, so on iPhone Safari a slightly diagonal swipe dragged the page
+  sideways. Under 640px it now scrolls vertically only (`overflow-x: hidden`, `overscroll-behavior-x: none`), the
+  root clips sideways too, and chip rows and strips keep their sideways swipe to themselves.
+- **Start joining's steps** (`join-review.css`): the step's own scroll area also scrolled sideways, because the bottom
+  bar reached 16px past it on each side. That area is vertical-only now and the bar stays inside it.
+
+No migration.
+
 ## v4.148.1 — 2026-11-27 — "I lead" shows the same in both board views
 
 Oscar asked what "I lead" showed. In Tasks (project cards) it kept only projects with `lead_user_id` or `created_by` = you,

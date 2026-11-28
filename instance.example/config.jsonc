@@ -35,6 +35,16 @@
   "design": "",
   // With "design": "v4": the design review's look (one title per screen, six text sizes, pill families). Off by default.
   "designReview": false,
+  // With the design review: the community hosts people on site. Edit profile then asks what brings you, daily work,
+  // experience with work exchange, ideas to start, diet and allergies, and "Keep me posted". Say which circle hosts
+  // and which cooks in your own migration (circles.duties: 'hosting', 'kitchen'): they, and admins, are the only
+  // ones who read the answers. Off by default.
+  "hostingQuestions": false,
+
+  // What a stay costs on top of each place's own prices (Admin › Bookings › Edit): the currency, tax added on
+  // top, percent off the whole stay from so many whole months, and plain lines shown under the prices.
+  // Leave it out for no tax and no discounts, in USD.
+  // "stays": { "currency": "USD", "vatPercent": 0, "longStay": [{ "months": 2, "percent": 10 }], "notes": [] },
 
   // Time zone for task times and dates said in meetings ("by Friday")
   "timeZone": "UTC",
