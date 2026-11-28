@@ -49,6 +49,7 @@ export function loadInstance() {
   }
   if (cfg.knowledge?.repo && !/^[\w.-]+\/[\w.-]+$/.test(cfg.knowledge.repo)) problems.push('knowledge.repo: "owner/repo"')
   if (cfg.assistant?.secondBrain && !cfg.knowledge?.repo) problems.push('assistant.secondBrain needs knowledge.repo (the second brain)')
+  if (cfg.hostingQuestions && !(cfg.design === 'v4' && cfg.designReview)) problems.push('hostingQuestions needs "design": "v4" and "designReview": true (the questions sit in the design review\'s Edit profile)')
   const mail = cfg.meetings?.notesEmail
   if (mail) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.from ?? '')) problems.push('meetings.notesEmail.from: an email address')
@@ -97,6 +98,9 @@ function publicEnv(cfg) {
     // Who edits the Blueprint: "admins" = admins only; empty = admins and circle leads (core/lib/roles › canEditBlueprint)
     NEXT_PUBLIC_BLUEPRINT_EDITORS: cfg.blueprintEditors ?? '',
     NEXT_PUBLIC_BRAND_MARK: cfg.brandMark ?? '',
+    // What a stay costs on top of each place's own rates: "stays": { currency, vatPercent, longStay, notes }
+    // (modules/m15-bookings/lib/pricing.ts › STAY_RULES)
+    NEXT_PUBLIC_STAY_RULES: cfg.stays ? JSON.stringify(cfg.stays) : '',
     // The community's time zone, for dates said in meetings ("by Friday") and task times
     COMMUNITY_TIME_ZONE: cfg.timeZone ?? 'UTC',
     // The community's second brain on GitHub (meeting notes are saved there); the token is the
@@ -113,6 +117,9 @@ function publicEnv(cfg) {
     } : {}),
     // The commit this build came from: /api/version reports it, and the deploy check compares it
     NEXT_PUBLIC_GIT_SHA: gitSha(),
+    // The community hosts people on site: Edit profile asks what brings you, daily work, experience, ideas, diet
+    // and allergies, and "Keep me posted" (core/lib/instance.ts › HOSTING_QUESTIONS): "1" = on
+    NEXT_PUBLIC_HOSTING_QUESTIONS: cfg.hostingQuestions ? '1' : '',
   }
 }
 
