@@ -14,7 +14,7 @@ import { Slider } from '@/core/components/ui/slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/core/components/ui/select'
 import { AvatarCropper } from '@/core/components/AvatarCropper'
 import { uploadAvatarBlob } from '@/core/lib/avatar'
-import { COMMUNITY_NAME, DESIGN, DESIGN_REVIEW, HOSTING_QUESTIONS } from '@/core/lib/instance'
+import { COMMUNITY_NAME, DESIGN, DESIGN_REVIEW, HOSTING_QUESTIONS, SECTION_VISIBILITY } from '@/core/lib/instance'
 import { isJoiningOrAbove } from '@/core/lib/roles'
 import { NO_ANSWERS, hostingFacts, loadHostingAnswers, saveHostingAnswers, type HostingAnswers, type Idea } from '@/core/lib/hosting-questions'
 import { HOSTING_FIELD_GROUP, HostingQuestions, KeepPosted, type HostingGroup } from '@/modules/m01-network/HostingQuestions'
@@ -26,11 +26,12 @@ import {
   ArrowLeft, ArrowRight, Save, Loader2, User, Heart, Brain,
   Star, Target, Gift, HelpCircle, MapPin, X, Plus, Check, Camera,
 } from '@/core/components/v4/lucide-compat'
-import { SIGNED_IN_PROFILE_COLUMNS, profileDetailsOf } from '@/core/lib/public-profile'
+import { SIGNED_IN_PROFILE_COLUMNS, profileDetailsOf, loadPillStats, loadMyVisibility, saveMyVisibility, defaultVisibility, type Level, type SectionKey, type Visibility } from '@/core/lib/public-profile'
+import { EyeBar, EyeButton } from '@/modules/m01-network/SectionEye'
 import { PillPicker } from '@/core/components/v4/PillPicker'
 import { HomePicker } from '@/core/components/v4/HomePicker'
 import { homesOf, homesToFields } from '@/core/lib/homes'
-import { DESCRIBES, PILL_GROUPS, groupOfPill, pastel, pillStats, valueList, type PillStats } from '@/core/lib/skills-interests'
+import { DESCRIBES, PILL_GROUPS, groupOfPill, pastel, valueList, type PillStats } from '@/core/lib/skills-interests'
 import { Globe } from '@/core/components/v4/lucide-compat'
 
 /** The design review layer (decisions #60–#64) */
@@ -300,6 +301,9 @@ function computeWizardPct(form: FormData, avatarUrl: string | null, hosting?: Ho
 const JUMPS: Pick<ProfileCheck, 'key' | 'step' | 'field'>[] = [...PROFILE_CHECKS, { key: 'growth' as ProfileCheck['key'], step: 5, field: 'pe-growth' }]
 
 const STEP_LIST = RV ? TABS : STEPS
+/** Each person's own eyes (SECTION_VISIBILITY, Sonia 28 Nov 2026): no wizard. The tabs are the sections, each with an
+ *  eye for who sees it and its own Save; no progress bar, ticks or Previous / Save & continue */
+const EYES = RV && SECTION_VISIBILITY
 const stepOf = (b: Block) => RV ? (TABS.find(t => t.key === BLOCK_STEP[b][1])?.id ?? 0) : BLOCK_STEP[b][0]
 
 /** Values as names, one chip each (#89); stored one per line in values_principles */
@@ -348,6 +352,14 @@ export default function ProfileWizard() {
   const [role, setRole] = useState('explorer')
   const [suggesting, setSuggesting] = useState<string | null>(null)
   const [allMissing, setAllMissing] = useState(false)
+  // Who sees each section (EYES): your choices, whether the eye bar is open, and whether you're shown to members
+  const [vis, setVis] = useState<Visibility>(defaultVisibility())
+  const [eyeOpen, setEyeOpen] = useState(false)
+  const [eyeSaving, setEyeSaving] = useState(false)
+  const [eyeSaved, setEyeSaved] = useState(false)
+  const [eyeError, setEyeError] = useState<string | null>(null)
+  const [shownToMembers, setShownToMembers] = useState(true)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
 
   useEffect(() => {
     if (loading || !userId) return
@@ -375,8 +387,7 @@ export default function ProfileWizard() {
       ])
       // How many people list each skill and interest (counts only), for the picker's suggestions
       if (RV) {
-        const { data: everyone } = await supabase.from('user_bio').select('skills, interests')
-        setStats(pillStats(((everyone ?? []) as { skills: string[] | null; interests: string[] | null }[]).flatMap(x => [x.skills, x.interests])))
+        setStats(await loadPillStats(supabase))
       }
 
       // City, country and kinds of people come from profile_details() (decision #71)
@@ -443,9 +454,18 @@ export default function ProfileWizard() {
       // Skills you offer under their own name count as shared (the picker's "Sharing")
       setShared(((b?.skills ?? []) as string[]).filter(k => (offersRes.data ?? []).some((o: any) => String(o.title).toLowerCase() === k.toLowerCase())))
       setLoading(false)
+      if (EYES) {
+        const [v, shownRes] = await Promise.all([
+          loadMyVisibility(supabase, user.id, growthRes.data?.visibility),
+          supabase.from('user_profiles').select('show_to_members').eq('id', user.id).maybeSingle(),
+        ])
+        setVis(v)
+        setShownToMembers((shownRes.data as { show_to_members?: boolean } | null)?.show_to_members !== false)
+      }
       // Design review: /profile/edit?add=headline opens the step with that field (the profile's next step links here),
-      // ?tab=links opens a tab
+      // ?tab=links opens a tab, &eye=1 with its eye bar open (from the profile's "change")
       const params = RV ? new URLSearchParams(window.location.search) : null
+      if (EYES && params?.get('eye')) setEyeOpen(true)
       const add = params?.get('add')
       const tab = params?.get('tab')
       if (add) jump(add)
@@ -463,6 +483,8 @@ export default function ProfileWizard() {
   function jump(key: string) {
     const j = JUMPS.find(x => x.key === key)
     if (!j) return
+    // With the eyes, who sees your Growth is the Growth tab's eye
+    if (EYES && key === 'growth') { setStep(TAB_PARAM.growth); setEyeOpen(true); return }
     setStep(RV && FIELD_BLOCK[j.field] ? stepOf(FIELD_BLOCK[j.field]) : j.step)
     if (HOSTING_FIELD_GROUP[j.field]) setHqOpen(HOSTING_FIELD_GROUP[j.field])
     setForm(prev => {
@@ -643,6 +665,29 @@ export default function ProfileWizard() {
     setSuggesting(null)
   }
 
+  // The open tab stays in view in the sideways row (a link may open the sixth one)
+  useEffect(() => {
+    if (!EYES || loading) return
+    document.querySelector('.pe4-steps--tabs [aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [step, loading])
+
+  // A tap on the eye bar saves at once
+  async function pickLevel(section: SectionKey, level: Level) {
+    if (!userId) return
+    const next = { ...vis, [section]: level }
+    setVis(next); setEyeSaving(true); setEyeSaved(false); setEyeError(null)
+    const { error } = await saveMyVisibility(supabase, userId, next)
+    setEyeSaving(false)
+    if (error) { setVis(vis); setEyeError('That couldn’t be saved. Try again in a moment.') }
+    else { setEyeSaved(true); setTimeout(() => setEyeSaved(false), 1800) }
+  }
+
+  async function saveSection() {
+    await save()
+    setSavedAt(Date.now())
+    setTimeout(() => setSavedAt(null), 2200)
+  }
+
   async function handleNext() {
     await save()
     if (step < STEP_LIST.length) setStep(s => s + 1)
@@ -708,7 +753,7 @@ export default function ProfileWizard() {
       {V4 && RV && (
         <>
           <PageHeader title="Edit profile"
-            actions={<V4Button variant="secondary" icon="check" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</V4Button>} />
+            actions={EYES ? undefined : <V4Button variant="secondary" icon="check" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</V4Button>} />
           {/* The completion meter lives here now, not in the top bar (decisions #11, #60) */}
           <section className={`pe4-meter${done.missing.length ? '' : ' pe4-meter--done'}`} aria-label="How complete your profile is">
             <div className="pe4-meter__top">Your profile<span>{done.pct}%</span></div>
@@ -733,11 +778,11 @@ export default function ProfileWizard() {
           {!RV && <PageHeader eyebrow="Your profile" title="Edit your profile"
             subtitle={<>Step <b>{step} of {STEP_LIST.length}</b>: {stepData.title}. Saved when you go to the next step.</>}
             actions={<V4Button variant="secondary" icon="check" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save draft'}</V4Button>} />}
-          <div className="pe4-bar" aria-hidden><i style={{ width: `${progress}%` }} /></div>
-          <nav className="v4-chiprow pe4-steps" aria-label="Profile steps">
+          {!EYES && <div className="pe4-bar" aria-hidden><i style={{ width: `${progress}%` }} /></div>}
+          <nav className={`v4-chiprow pe4-steps${EYES ? ' pe4-steps--tabs' : ''}`} aria-label={EYES ? 'Sections of your profile' : 'Profile steps'}>
             {STEP_LIST.map(s => (
-              <button key={s.id} type="button" onClick={() => setStep(s.id)} className={`v4-chip${s.id === step ? ' v4-chip--on' : ''}`} aria-current={s.id === step ? 'step' : undefined}>
-                {s.id < step && <V4Icon name="check" size={13} />}{s.title}
+              <button key={s.id} type="button" onClick={() => { setStep(s.id); setEyeOpen(false) }} className={`v4-chip${s.id === step ? ' v4-chip--on' : ''}`} aria-current={s.id === step ? (EYES ? 'page' : 'step') : undefined}>
+                {!EYES && s.id < step && <V4Icon name="check" size={13} />}{s.title}
               </button>
             ))}
           </nav>
@@ -772,11 +817,28 @@ export default function ProfileWizard() {
 
       <Card className={V4 ? 'border-card-border pe4-card' : 'border-card-border'}>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 pe4-title">
-            <StepIcon className="h-5 w-5 text-primary" />
-            {stepData.title}
-          </CardTitle>
-          <CardDescription className="pe4-desc">{stepData.description}</CardDescription>
+          {EYES ? (() => {
+            const key = (stepData as { key?: string }).key as SectionKey | 'you' | undefined
+            if (!key) return null
+            return (
+              <>
+                <div className="se-head">
+                  <CardTitle className="pe4-title">{stepData.title}</CardTitle>
+                  <EyeButton level={key === 'you' ? null : vis[key]} fixed={key === 'you'} open={eyeOpen} onToggle={() => setEyeOpen(o => !o)} />
+                </div>
+                {eyeOpen && <EyeBar section={key} level={key === 'you' ? null : vis[key]} shownToMembers={shownToMembers} saving={eyeSaving} saved={eyeSaved} onPick={l => key !== 'you' && pickLevel(key, l)} />}
+                {eyeError && <p className="se-bar__line" role="alert">{eyeError}</p>}
+              </>
+            )
+          })() : (
+            <>
+              <CardTitle className="flex items-center gap-2 pe4-title">
+                <StepIcon className="h-5 w-5 text-primary" />
+                {stepData.title}
+              </CardTitle>
+              <CardDescription className="pe4-desc">{stepData.description}</CardDescription>
+            </>
+          )}
         </CardHeader>
         <CardContent className="space-y-6">
 
@@ -854,7 +916,7 @@ export default function ProfileWizard() {
           )}
           {on('hosting') && HOSTING_QUESTIONS && (
             <HostingQuestions value={hq} onChange={setHq} open={hqOpen} onOpen={setHqOpen}
-              onSuggest={isJoiningOrAbove(role) ? suggestIdea : undefined} suggesting={suggesting} />
+              onSuggest={isJoiningOrAbove(role) ? suggestIdea : undefined} suggesting={suggesting} note={!EYES} />
           )}
           {HOSTING_QUESTIONS && (on('hosting') || on('posted')) && (
             !hqReady
@@ -1114,7 +1176,7 @@ export default function ProfileWizard() {
                   className="min-h-[100px]" />
                 <p className="text-xs text-muted-foreground">Optional – share only what feels comfortable</p>
               </div>
-              <div className="space-y-2" id="pe-growth">
+              {!EYES && <div className="space-y-2" id="pe-growth">
                 <Label>Who can see your fears and healing journey?</Label>
                 <div className="flex flex-col gap-2" role="radiogroup" aria-label="Who can see your fears and healing journey">
                   {GROWTH_VISIBILITY.map(o => {
@@ -1130,7 +1192,7 @@ export default function ProfileWizard() {
                     )
                   })}
                 </div>
-              </div>
+              </div>}
             </>
           )}
 
@@ -1312,7 +1374,12 @@ export default function ProfileWizard() {
         </CardContent>
       </Card>
 
-      {V4 ? (
+      {EYES ? (
+        <div className="pe4-nav pe4-nav--save">
+          {savedAt && <span className="pe4-saved" role="status">Saved</span>}
+          <V4Button onClick={saveSection} disabled={saving} icon="check">{saving ? 'Saving…' : 'Save'}</V4Button>
+        </div>
+      ) : V4 ? (
         <div className="pe4-nav">
           <V4Button variant="secondary" icon="left" onClick={() => setStep(s => s - 1)} disabled={step === 1}>Previous</V4Button>
           <V4Button onClick={handleNext} disabled={saving} icon={step === STEP_LIST.length ? 'check' : undefined}>

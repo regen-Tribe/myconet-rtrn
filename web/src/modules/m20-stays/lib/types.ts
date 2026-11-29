@@ -1,0 +1,115 @@
+import type { Stage } from './stages'
+
+/** public.stays, as the screens read it */
+export interface StayRow {
+  id: string
+  ref: string
+  booker_id: string | null
+  created_by: string | null
+  entered_via: 'link' | 'portal' | 'hand'
+  check_in: string | null
+  check_out: string | null
+  item_id: string | null
+  booking_id: string | null
+  nothing_free: boolean
+  wish: string | null
+  hours_per_week: number | null
+  skills: string[]
+  answers: StayAnswers
+  source_channel: string | null
+  source_by: string | null
+  source_note: string | null
+  stage: Stage
+  stage_changed_at: string
+  closed_as: 'declined' | 'cancelled' | null
+  closed_at: string | null
+  total_amount: number | null
+  deposit_amount: number | null
+  currency: string
+  deal_note: string | null
+  /** The Wise payment links an admin made for this stay (deposit or whole stay; balance) */
+  pay_link: string | null
+  balance_link: string | null
+  hold_until: string | null
+  decided_by: string | null
+  decided_at: string | null
+  agreements_version: string | null
+  agreed_at: string | null
+  purge_after: string | null
+  created_at: string
+  updated_at: string
+}
+
+/**
+ * What the guest typed, kept as they typed it. Field names follow the profile's (step 2, user_intake): the booking
+ * copies them to the profile once it has those fields.
+ */
+export interface StayAnswers {
+  /** "Tell us about yourself" (the profile's "What are you up to in this world?") */
+  about?: string
+  what_brings_you?: string
+  daily_work?: 'no' | 'part_time' | 'full_time'
+  exchange_experience?: string
+  /** "How did you hear about us?", only when the link didn't say */
+  heard_from?: string
+  /** "Show my profile to other members?" */
+  show_profile?: boolean
+  /** "I don't have WhatsApp. This is my phone number" (Sonia, 28 Nov): call or text them, never wa.me */
+  no_whatsapp?: boolean
+  /** "Keep me posted": news and events by email (also on the profile, step 2) */
+  keep_posted?: boolean
+  /** "Create your Protopia Portal account?", ticked on Finish booking's first screen */
+  want_account?: boolean
+  /** Finish booking: when each step was confirmed */
+  finish?: { answers_at?: string; room_at?: string; hours_at?: string }
+}
+
+export interface StayPersonRow {
+  id: string
+  stay_id: string
+  profile_id: string | null
+  is_booker: boolean
+  first_name: string
+  last_name: string | null
+  email: string | null
+  is_child: boolean
+  age: number | null
+  link_sent_at: string | null
+  link_opened_at: string | null
+  sort_order: number
+}
+
+export interface StayPaymentRow {
+  id: string
+  stay_id: string
+  kind: 'deposit' | 'balance' | 'full'
+  /** The guest's "I paid", an admin recording money received, or the Wise email reader (later) */
+  source: 'guest' | 'manual' | 'wise-email'
+  amount: number | null
+  currency: string
+  claimed_at: string | null
+  screenshot_path: string | null
+  wise_seen: Record<string, unknown> | null
+  wise_seen_at: string | null
+  checked_by: string | null
+  checked_at: string | null
+  created_at: string
+}
+
+export type StayEventKind =
+  | 'created' | 'stage' | 'note' | 'whatsapp' | 'call' | 'next_step' | 'email' | 'email_not_sent'
+  | 'link_sent' | 'link_opened' | 'changed' | 'confirmed' | 'declined' | 'cancelled' | 'deal'
+  | 'agreed' | 'paid' | 'wise' | 'checked' | 'matched' | 'warning'
+
+export interface StayEventRow {
+  id: number
+  stay_id: string
+  at: string
+  by: string | null
+  kind: StayEventKind
+  body: string | null
+  data: Record<string, unknown>
+}
+
+/** Who someone is for stays (the database decides the same in private.stays_admin / stays_host) */
+export interface StayAccess { admin: boolean; host: boolean }

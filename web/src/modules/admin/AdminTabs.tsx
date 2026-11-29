@@ -15,7 +15,7 @@ export default function AdminTabs({ active, openQuestions }: { active: 'users' |
   )
   return (
     <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--rule)', marginBottom: 24 }}>
-      {DESIGN === 'v4' ? tab('users', '/admin/permissions', 'Permissions') : tab('users', '/admin/users', 'Users')}
+      {DESIGN === 'v4' ? (process.env.NEXT_PUBLIC_STAY_REQUESTS ? tab('users', '/admin/people/roles', 'Roles and circles') : tab('users', '/admin/permissions', 'Permissions')) : tab('users', '/admin/users', 'Users')}
       {tab('questions', '/admin/questions', 'Questions', openQuestions)}
     </div>
   )

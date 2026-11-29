@@ -40,6 +40,14 @@
   // and which cooks in your own migration (circles.duties: 'hosting', 'kitchen'): they, and admins, are the only
   // ones who read the answers. Off by default.
   "hostingQuestions": false,
+  // Each person chooses who sees each section of their profile: an eye on every Edit profile tab, Anyone · Members ·
+  // On site with me · Only me; no wizard. Needs the design review, and community_settings.section_visibility = true
+  // on the database (20270111000000_profile_visibility.sql). Off by default.
+  "sectionVisibility": false,
+  // Member tiers: who is on site (a stay covers today), extended community, guest or explorer, read from stays and
+  // room bookings and corrected by the team. Needs designReview and `community_settings.member_tiers = true` in the
+  // database (20270108000000_member_tiers.sql). Off by default.
+  "tiers": false,
   // Joining is instant: six short screens, no application or steward; people choose to be shown to members
   // (decision #107). Needs designReview and `community_settings.join_at_once = true` in the database.
   "joinAtOnce": false,
@@ -48,6 +56,17 @@
   // top, percent off the whole stay from so many whole months, and plain lines shown under the prices.
   // Leave it out for no tax and no discounts, in USD.
   // "stays": { "currency": "USD", "vatPercent": 0, "longStay": [{ "months": 2, "percent": 10 }], "notes": [] },
+  // In the same "stays": the stays module (core m20-stays): a record per stay, Admin › People and Bookings, a public booking link that
+  // needs no account (Turnstile: "turnstileSiteKey" + the TURNSTILE_SECRET_KEY secret), a private link per request,
+  // Finish booking. Off unless "requests" is true. Emails need the STAYS_SMTP_PASSWORD secret; the daily jobs
+  // (/api/stays/daily) STAYS_DAILY_SECRET.
+  //   "requests": false, "meetLink": "", "deposit": { "max": 500, "percent": 50 }, "holdDays": 3,
+  //   "wise": { "details": [{ "label": "Account holder", "value": "" }] },
+  //   "agreements": { "version": "1.0", "url": "https://…", "title": "Community Agreements" }, "turnstileSiteKey": "",
+  //   "email": { "from": "you@gmail.com", "smtpHost": "smtp.gmail.com", "smtpPort": 465 }
+  //   "food": { "perDay": 0, "fromHours": 20 }   work-trade: from fromHours a week the hours pay for a dorm bed and the
+  //     person pays perDay for food (0 = off) · "teamEmail": "" one shared inbox for the team's emails (empty = admins
+  //     and the hospitality lead) · "sheetName": "" the People grid's button for the team sheet's column order
 
   // Time zone for task times and dates said in meetings ("by Friday")
   "timeZone": "UTC",
@@ -60,6 +79,7 @@
   // Optional: Ask and Do read the second brain too (needs knowledge above). Members: meeting notes and circle
   // boards (Circle-only ones only in that circle); leads and admins: also the notes people write by hand.
   // "assistant": { "secondBrain": true },
+
 
   // Optional: email a meeting's notes to its circle's leads (needs MEETINGS_SMTP_PASSWORD, e.g. a
   // Gmail app password for `from`). alwaysTo: portal usernames who get every meeting's notes.

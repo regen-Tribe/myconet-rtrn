@@ -3,6 +3,8 @@ import { loadBranding } from '@/core/lib/branding-server'
 import { profileDetailsOf } from '@/core/lib/public-profile'
 import { isJoiningOrAbove } from '@/core/lib/roles'
 import JoinNow from './JoinNow'
+import { loadTierCounts } from '@/core/lib/tiers'
+import { MEMBER_TIERS } from '@/core/lib/instance'
 import { SCREENS, type JoinNowProfile, type Screen } from './join-now-screens'
 
 /**
@@ -28,18 +30,21 @@ export default async function JoinNowPage({ searchParams }: { searchParams?: Pro
     ? await supabase.from('user_profiles').select('username, first_name').ilike('username', inviteName).maybeSingle()
     : { data: null }
 
+  // Member tiers: the two numbers anyone may see (null when off)
+  const counts = await loadTierCounts(supabase)
+
   const preview = process.env.NODE_ENV === 'development' ? SCREENS.find(s => s === params.preview) ?? null : null
   if (preview) {
     return <JoinNow preview userId={['welcome', 'signup', 'email'].includes(preview) ? null : 'preview'} role={preview === 'in' ? 'joining' : 'explorer'}
       profile={SAMPLE} email={preview === 'email' ? 'ana@example.com' : null} inviter={(inviter as { username: string; first_name: string | null } | null) ?? null}
-      banner={branding.banner_url ?? null} initialScreen={preview} />
+      banner={branding.banner_url ?? null} initialScreen={preview} counts={counts ?? (MEMBER_TIERS ? { onSite: 12, members: 84 } : null)} />
   }
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
     return <JoinNow userId={null} role="explorer" profile={null} email={null}
       inviter={(inviter as { username: string; first_name: string | null } | null) ?? null}
-      banner={branding.banner_url ?? null} initialScreen={asked === 'signup' ? 'signup' : 'welcome'} />
+      banner={branding.banner_url ?? null} initialScreen={asked === 'signup' ? 'signup' : 'welcome'} counts={counts} />
   }
 
   const [{ data: row }, details, { data: choice }] = await Promise.all([

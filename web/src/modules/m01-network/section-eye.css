@@ -1,0 +1,28 @@
+/* The eye on each Edit profile tab (SectionEye.tsx; SECTION_VISIBILITY). Phone first: the bar's four choices sit in one
+   row at 375 px. Six text sizes only (DESIGN-SYSTEM.md): 15 · 13 · 11. No outlines; controls use --ctl. */
+.se-head { display: flex; align-items: center; gap: 10px; }
+.se-head > :first-child { flex: 1; min-width: 0; }
+.se-eye { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px; border: 0; border-radius: 999px;
+  background: var(--ctl, #eef0f4); color: var(--ink-2, #3a3f4a); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; flex-shrink: 0; }
+.se-eye:hover { background: #e4e7ee; }
+.se-eye--open { background: var(--ink, #111317); color: #fff; }
+.se-eye--open:hover { background: var(--ink, #111317); }
+.se-bar { margin: 12px 0 2px; padding: 6px; border-radius: 16px; background: var(--bg-2, #f3f4f7); }
+.se-bar__opts { display: grid; gap: 4px; }
+.se-opt { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 60px; padding: 8px 4px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--ink-2, #3a3f4a); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; text-align: center; cursor: pointer; }
+.se-opt:hover { background: rgba(255,255,255,.8); }
+.se-opt--on, .se-opt--on:hover { background: var(--ink, #111317); color: #fff; }
+.se-opt:disabled { cursor: progress; }
+.se-bar__line { margin: 8px 8px 4px; font-size: 13px; line-height: 1.4; color: var(--ink-3, #6b7180); display: block; }
+.se-bar__line svg { display: inline-block; vertical-align: -3px; margin-right: 6px; }
+.se-bar__line--small { margin-top: 0; font-size: 11px; }
+.se-bar__saved { color: var(--action-ink, #235c3b); font-weight: 600; }
+@media (max-width: 400px) { .se-opt { font-size: 11px; } }
+
+/* Edit profile without the wizard: the tabs stay one row that scrolls sideways (#91), one Save under the section */
+.pe4-steps.pe4-steps--tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -4px 14px; padding: 0 4px; }
+.pe4-steps.pe4-steps--tabs::-webkit-scrollbar { display: none; }
+.pe4-nav.pe4-nav--save { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+.pe4-saved { font-size: 13px; font-weight: 600; color: var(--action-ink, #235c3b); }
+@media (max-width: 640px) { .pe4-nav.pe4-nav--save .v4-btn { flex: 1; justify-content: center; } }

@@ -1,5 +1,5 @@
 import { createClient } from '@/core/lib/supabase/server'
-import { profileColumns, profileDetailsOf, withProfileDetails } from '@/core/lib/public-profile'
+import { profileColumns, profileDetailsOf, withProfileDetails, loadBios } from '@/core/lib/public-profile'
 import Link from 'next/link'
 import MemberList from '@/modules/m01-network/MemberList'
 import { computeMatch, type Bio, type MatchResult } from '@/modules/m01-network/lib/match-score'
@@ -61,7 +61,7 @@ export default async function NetworkDashboard() {
         .select('id, username, first_name, last_name, avatar_url')
         .match(LISTED)
         .neq('id', user.id),
-      supabase.from('user_bio').select('*'),
+      loadBios(supabase, null).then(data => ({ data })),
       supabase.from('user_bio').select('*').eq('user_id', user.id).maybeSingle(),
     ])
 

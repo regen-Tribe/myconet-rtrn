@@ -4,6 +4,12 @@ import Link from 'next/link'
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
   {
+    version: 'v4.155.0',
+    date: '2026-11-29',
+    title: 'Stays, member tiers and who sees each part of a profile (communities that turn them on)',
+    items: ['Nothing changes unless your community turns these on.', 'Stays (a new module, M20): book a stay from a public link with no account, place first and then the dates, and follow it on a private page; the team runs every request in Admin › People (a CRM with one next action per person) and every bed in Admin › Bookings (a calendar by bed); Finish booking takes the agreements, the deposit and "I paid"; emails for the guest and the team.', 'Member tiers: who is on site now, extended community, guest or explorer, read from stays and room bookings and corrected by the team.', 'Each person chooses who sees each part of their profile, with an eye on every Edit profile tab.', 'Stay with us, Join the portal and Your stay show as buttons on the Welcome, the Dashboard and the menu once Stays is on.'],
+  },
+  {
     version: 'v4.154.1',
     date: '2026-11-28',
     title: 'Rename a bigger task, and change its description',

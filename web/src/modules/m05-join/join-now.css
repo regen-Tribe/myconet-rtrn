@@ -29,6 +29,8 @@ html[data-review] .jn-title { font-family: var(--display); font-size: 24px; font
 html[data-review] .jn-title--big { font-size: 32px; font-weight: 400; letter-spacing: -.04em; line-height: 1.05; }
 html[data-review] .jn-text { font-size: 15px; line-height: 1.5; color: var(--ink-2, #3a3f4a); margin: 0; max-width: 40ch; }
 html[data-review] .jn-title + .jn-text { margin-top: -4px; }
+html[data-review] .jn-text--small { font-size: 13px; color: var(--ink-3, #6b7180); margin-top: -6px; }
+html[data-review] .jn-inline { color: var(--ink, #111317); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 html[data-review] .jn-help { font-size: 13px; color: var(--ink-3, #6b7180); margin: -6px 0 0; }
 html[data-review] .jn-error { font-size: 13px; color: var(--red-ink, #ae3a35); margin: 0; }
 html[data-review] .jn-invited { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 4px 0 0; padding: 6px 12px; border-radius: 999px; background: #f2dce7; font-size: 13px; font-weight: 600; }
@@ -99,3 +101,10 @@ html[data-review] .jn-next b { font-size: 15px; font-weight: 600; line-height: 1
   html[data-review] .jn-hero { border-radius: 28px 28px 28px 28px; margin: 8px 8px 0; }
   html[data-review] .jn-title--big { font-size: 40px; }
 }
+
+/* The Welcome's two ways in with Stays on (Sonia, 28 Nov): Join the portal and Stay with us, as buttons with icons */
+html[data-review] .jn-btn--icon { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* Member tiers: the two numbers a visitor may see on Welcome (core/lib/tiers.ts) */
+html[data-review] .jn-counts { margin: 2px 0 0; font-size: 14px; color: var(--ink-2, #3a3f4a); }
+html[data-review] .jn-counts b { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink, #111317); }

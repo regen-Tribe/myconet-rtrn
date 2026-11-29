@@ -146,3 +146,6 @@ html[data-review] .pfr-panel { display: grid; gap: 14px; min-width: 0; }
 html[data-review] .pfr-empty { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 18px 20px; border-radius: 20px; background: var(--surface, #fff); font-size: 15px; color: var(--ink-3, #6b7180); }
 html[data-review] .pfr-empty a { color: var(--ink, #111317); font-weight: 600; text-decoration: none; }
 html[data-review] .pfr-edit { width: fit-content; color: var(--ink, #111317); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Your own profile, with each person's own eyes (SECTION_VISIBILITY): who sees this tab, above it */
+html[data-review] .pfr-eye { display: flex; flex-wrap: wrap; margin: 0 0 10px; }

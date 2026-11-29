@@ -1,0 +1,269 @@
+/**
+ * Admin › Stays › Contacts (Sonia, 28 Nov: "all contacts in one very well organized table with immediate actions"):
+ * one row per person who asked for or booked a stay (bookers and companions, with or without an account), and with
+ * "Everyone" also the portal's people who have no stay. Server only, after requireStaysTeam(): it reads what the
+ * team may read with their own session, plus the sign-in list (service role, one call) to tell who has an account.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { createServiceClient } from '@/core/lib/supabase/service'
+import { balanceDue } from '../lib/deal'
+import { addDays, fullName, realEmail, sourceLabel, todayKey } from '../lib/show'
+import { GUEST_TYPE_LABEL, guestTypeOf, nightsBetween, type GuestType } from '../lib/guest-type'
+import { kindOf } from '../book/kinds'
+import { stayPrice, workTradeOf, type PricedRoom } from '../lib/work-trade'
+import { toStayPrices } from '@/modules/m15-bookings/lib/pricing'
+import { EVENT_LABEL } from '../lib/event-words'
+import { statusOf, type Stage, type Status } from '../lib/stages'
+import type { StayEventRow, StayPaymentRow, StayRow } from '../lib/types'
+import type { StaysData } from './admin-server'
+
+export type Account = 'guest' | 'account' | 'shown' | 'none'
+export type Needs = 'new' | 'payment' | 'overdue' | 'link' | 'missing'
+
+export interface ContactRow {
+  key: string
+  name: string
+  avatar: string | null
+  email: string | null
+  phone: string | null
+  /** "I don't have WhatsApp" on their stay: call or text, never wa.me */
+  noWhatsapp: boolean
+  profileId: string | null
+  /** The current or next stay, else the latest one; null = no stay */
+  stay: null | {
+    id: string; ref: string; stage: Stage
+    /** The status (Miro's list): the stage, with Declined told apart from Cancelled */
+    status: Status
+    /** Ready to arrive with something still missing (the Miro board's "Missing items"): agreements, balance… */
+    missing: string[]
+    checkIn: string | null; checkOut: string | null; room: string | null
+    nothingFree: boolean; isBooker: boolean; people: number
+    total: number | null; deposit: number | null; currency: string
+    /** Admins confirm a stay that has a room and dates */
+    canConfirm: boolean
+    holdUntil: string | null
+    /** What's still to pay after checked payments */
+    due: number | null
+  }
+  stays: number
+  nextStep: string | null
+  nextStepOn: string | null
+  /** "Deposit due $500", "I paid: check", "Balance due $900", "Paid" */
+  money: { label: string; tone: 'attention' | 'good' | 'neutral' } | null
+  /** The payment an admin can mark checked from the row */
+  toCheck: { id: string; amount: number | null; currency: string } | null
+  cameFrom: string | null
+  account: Account
+  lastTouch: { at: string; what: string } | null
+  needs: Needs[]
+  /** The team's word over the bookings (member tiers, public.presence): on site, away, or a test account; null =
+   *  what the bookings say */
+  presence: { kind: 'on_site' | 'away' | 'test'; note: string; endsOn: string | null } | null
+  /** the team's sheet's columns (Sonia, 28 Nov: "match the files the team is already using"); null without a stay */
+  sheet: null | {
+    guestType: GuestType; guestTypeLabel: string; guestTypeSet: boolean
+    nights: number | null; days: number | null
+    paid: number; toBePaid: number | null
+    /** The kind of place ("Female dorm", "Glass house"), the team sheet's "accommodation" */
+    roomType: string | null
+    /** Only where it was asked: a women's or men's dorm bed */
+    gender: 'F' | 'M' | null
+    hours: number | null
+    /** Work-trade (lib/work-trade.ts): 20+ hours a week cover the bed, and food is $20 a day */
+    covered: boolean
+    /** Food for the stay when the bed is covered (perDay × nights) */
+    food: number | null
+    /** No total set yet: To be paid is what work-trade leaves (#128): "food" for a dorm bed, "difference + food" for a nicer
+     *  place; null = the total is set, or no work-trade */
+    owedNote: 'food' | 'difference + food' | null
+    /** Fully paid, here or gone, but no amount was ever recorded (the stays imported from the room bookings) */
+    noAmount: boolean
+    role: string | null
+    payMethod: string | null
+  }
+}
+
+const EVENT = EVENT_LABEL
+const OPEN: Stage[] = ['new', 'talking', 'call_booked', 'waiting_list', 'confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site']
+
+export async function loadContacts(supabase: SupabaseClient, data: StaysData, everyone: boolean): Promise<ContactRow[]> {
+  const today = todayKey()
+  const stayIds = data.stays.map(s => s.id)
+  const bookerIds = data.people.filter(p => p.is_booker).map(p => p.id)
+  const [{ data: events }, { data: contacts }] = await Promise.all([
+    stayIds.length ? supabase.from('stay_events').select('stay_id, at, kind, body').order('at', { ascending: false }).limit(3000) : Promise.resolve({ data: [] }),
+    bookerIds.length ? supabase.from('stay_contacts').select('person_id, phone, arrival').in('person_id', data.people.map(p => p.id)) : Promise.resolve({ data: [] }),
+  ])
+  const lastEvent = new Map<string, Pick<StayEventRow, 'at' | 'kind' | 'body'>>()
+  for (const e of (events ?? []) as StayEventRow[]) if (!lastEvent.has(e.stay_id)) lastEvent.set(e.stay_id, e)
+  const phoneOf = new Map(((contacts ?? []) as { person_id: string; phone: string | null }[]).map(c => [c.person_id, c.phone]))
+  const arrivalOf = new Map(((contacts ?? []) as { person_id: string; arrival: unknown }[]).map(c => [c.person_id, c.arrival]))
+
+  // Who has an account (a confirmed email that isn't a placeholder): the sign-in list, one call per 1,000 people
+  const accounts = new Map<string, { email: string | null; confirmed: boolean }>()
+  try {
+    const { data: list } = await createServiceClient().auth.admin.listUsers({ page: 1, perPage: 1000 })
+    // Ghost profiles (people from the old sheets, app_metadata.ghost) have no account and no email we can write to
+    for (const u of list?.users ?? []) accounts.set(u.id, { email: realEmail(u.email), confirmed: !!u.email_confirmed_at && !u.user_metadata?.placeholder && !u.app_metadata?.ghost })
+  } catch { /* without it, everyone with a profile shows as "guest" */ }
+
+  // Profiles of everyone on a stay (photo, shown to members), and with "Everyone" the rest of the portal
+  const pids = [...new Set(data.people.map(p => p.profile_id).filter(Boolean))] as string[]
+  const { data: profs } = everyone
+    ? await supabase.from('user_profiles').select('id, first_name, last_name, avatar_url, show_to_members').order('first_name').limit(2000)
+    : pids.length ? await supabase.from('user_profiles').select('id, first_name, last_name, avatar_url, show_to_members').in('id', pids) : { data: [] }
+  const profile = new Map((profs ?? []).map(p => [p.id as string, p as { id: string; first_name: string | null; last_name: string | null; avatar_url: string | null; show_to_members: boolean | null }]))
+
+  // Where they are, by the team's word (readable by admins and the hospitality lead only)
+  const presenceOf = new Map<string, ContactRow['presence']>()
+  {
+    const { data: pres } = await supabase.from('presence').select('profile_id, presence, note, ends_on')
+    for (const p of (pres ?? []) as { profile_id: string; presence: 'on_site' | 'away' | 'test'; note: string; ends_on: string | null }[]) {
+      if (!p.ends_on || p.ends_on >= today) presenceOf.set(p.profile_id, { kind: p.presence, note: p.note, endsOn: p.ends_on })
+    }
+  }
+  const stayById = new Map(data.stays.map(s => [s.id, s]))
+  const payOf = new Map<string, StayPaymentRow[]>()
+  for (const p of data.payments) payOf.set(p.stay_id, [...(payOf.get(p.stay_id) ?? []), p])
+  const staffOf = new Map(data.staff.map(s => [s.stay_id, s]))
+  const roomName = new Map(data.rooms.map(r => [r.id, r.name]))
+  const roomTags = new Map(data.rooms.map(r => [r.id, r.tags ?? []]))
+  const priced = new Map<string, PricedRoom>(data.rooms.map(r => [r.id, { tags: r.tags ?? [], prices: toStayPrices(r.stay_prices) }]))
+  const allPriced = [...priced.values()]
+  const countOn = new Map<string, number>()
+  for (const p of data.people) countOn.set(p.stay_id, (countOn.get(p.stay_id) ?? 0) + 1)
+
+  // One person, many stays: group by profile, else by email, else they're only on that stay
+  const groups = new Map<string, typeof data.people>()
+  for (const p of data.people) {
+    if (p.is_child) continue
+    const key = p.profile_id ?? (p.email ? `e:${p.email}` : `p:${p.id}`)
+    groups.set(key, [...(groups.get(key) ?? []), p])
+  }
+
+  const accountOf = (pid: string | null): Account => {
+    if (!pid) return 'none'
+    if (!accounts.get(pid)?.confirmed) return 'guest'
+    return profile.get(pid)?.show_to_members ? 'shown' : 'account'
+  }
+
+  const rows: ContactRow[] = []
+  for (const [key, list] of groups) {
+    const mine = list.map(p => ({ p, s: stayById.get(p.stay_id) })).filter((x): x is { p: (typeof list)[number]; s: StayRow } => !!x.s)
+    if (!mine.length) continue
+    // Current or next stay: open and not over, soonest first; else the latest
+    const open = mine.filter(x => OPEN.includes(x.s.stage) && (!x.s.check_out || x.s.check_out >= today))
+      .sort((a, b) => (a.s.check_in ?? '9999').localeCompare(b.s.check_in ?? '9999'))
+    const pick = open[0] ?? [...mine].sort((a, b) => b.s.created_at.localeCompare(a.s.created_at))[0]
+    const s = pick.s, person = pick.p
+    const pid = list.find(x => x.profile_id)?.profile_id ?? null
+    const prof = pid ? profile.get(pid) : undefined
+    const pays = payOf.get(s.id) ?? []
+    const pending = pays.find(x => !x.checked_at && (x.claimed_at || x.wise_seen))
+    const due = balanceDue(s.total_amount, pays)
+    let money: ContactRow['money'] = null
+    if (pending) money = { label: pending.claimed_at ? 'I paid: check' : 'Wise received: check', tone: 'attention' }
+    else if (s.stage === 'confirmed' && s.deposit_amount !== null) money = { label: `Deposit due ${fmt(s.deposit_amount, s.currency)}`, tone: 'neutral' }
+    else if (['deposit_paid', 'arriving', 'on_site'].includes(s.stage) && due && due > 0) money = { label: `Balance due ${fmt(due, s.currency)}`, tone: 'neutral' }
+    else if (['fully_paid', 'arriving', 'on_site', 'left'].includes(s.stage) && s.total_amount !== null && due === 0) money = { label: 'Paid', tone: 'good' }
+    const staff = staffOf.get(s.id)
+    const ev = lastEvent.get(s.id)
+    const booker = data.people.find(x => x.stay_id === s.id && x.is_booker)
+    const needs: Needs[] = []
+    if (s.stage === 'new') needs.push('new')
+    if (pending) needs.push('payment')
+    if (staff?.next_step && staff.next_step_on && staff.next_step_on <= today && OPEN.includes(s.stage)) needs.push('overdue')
+    // The Miro board's "Missing items" before arrival: a flag on Ready to arrive
+    const missing: string[] = []
+    if (s.stage === 'arriving') {
+      if (!s.agreed_at) missing.push('agreements')
+      if (due && due > 0) missing.push('balance')
+      if (booker && !arrivalOf.get(booker.id)) missing.push('arrival time')
+      if (booker && !phoneOf.get(booker.id)) missing.push(s.answers?.no_whatsapp ? 'phone number' : 'WhatsApp')
+    }
+    if (missing.length) needs.push('missing')
+    if (person.is_booker && booker?.link_sent_at && !booker.link_opened_at && booker.link_sent_at < addDays(today, -2) && OPEN.includes(s.stage)) needs.push('link')
+    rows.push({
+      key,
+      name: prof ? fullName({ first_name: prof.first_name ?? person.first_name, last_name: prof.last_name ?? person.last_name }) : fullName(person),
+      // The profile's photo, else the one sent with the booking (stay-photos, a signed link)
+      avatar: prof?.avatar_url ?? list.map(x => data.photos?.[x.id]).find(Boolean) ?? null,
+      email: list.map(x => realEmail(x.email)).find(Boolean) ?? (pid ? accounts.get(pid)?.email ?? null : null),
+      phone: list.map(x => phoneOf.get(x.id)).find(Boolean) ?? null,
+      noWhatsapp: s.answers?.no_whatsapp === true,
+      profileId: pid,
+      stay: {
+        id: s.id, ref: s.ref, stage: s.stage, status: statusOf(s.stage, s.closed_as), missing, checkIn: s.check_in, checkOut: s.check_out, room: s.item_id ? roomName.get(s.item_id) ?? null : null,
+        nothingFree: s.nothing_free, isBooker: person.is_booker, people: countOn.get(s.id) ?? 1,
+        total: s.total_amount, deposit: s.deposit_amount, currency: s.currency,
+        canConfirm: !!s.item_id && !!s.check_in && !!s.check_out && ['new', 'talking', 'call_booked', 'waiting_list'].includes(s.stage),
+        holdUntil: s.hold_until, due,
+      },
+      stays: mine.length,
+      nextStep: staff?.next_step ?? null, nextStepOn: staff?.next_step_on ?? null,
+      money,
+      toCheck: pending ? { id: pending.id, amount: pending.amount, currency: pending.currency } : null,
+      cameFrom: s.source_channel || s.source_note ? sourceLabel(s.source_channel, s.source_note, null, s.answers?.heard_from) : null,
+      account: accountOf(pid),
+      lastTouch: ev ? { at: ev.at, what: EVENT[ev.kind] ?? ev.kind } : null,
+      needs,
+      presence: pid ? presenceOf.get(pid) ?? null : null,
+      sheet: sheetOf(s, pays, staff, s.item_id ? roomName.get(s.item_id) ?? null : null, s.item_id ? roomTags.get(s.item_id) ?? [] : [],
+        stayPrice(s.item_id ? priced.get(s.item_id) ?? null : null, allPriced, Math.max(1, (countOn.get(s.id) ?? 1)), s.check_in, s.check_out, s.hours_per_week)),
+    })
+  }
+
+  // Someone the team marked On site (who lives here, with no stay) is listed even without "Everyone" (Sonia, 28 Nov:
+  // "we agreed that [the hospitality lead] is on-site now - where are they here?")
+  const onStays = new Set(rows.map(r => r.profileId).filter(Boolean))
+  if (!everyone) {
+    const missing = [...presenceOf.entries()].filter(([pid, p]) => p?.kind === 'on_site' && !onStays.has(pid)).map(([pid]) => pid)
+    if (missing.length) {
+      const { data: more } = await supabase.from('user_profiles').select('id, first_name, last_name, avatar_url, show_to_members').in('id', missing)
+      for (const p of (more ?? []) as { id: string; first_name: string | null; last_name: string | null; avatar_url: string | null; show_to_members: boolean | null }[]) profile.set(p.id, p)
+    }
+  }
+  {
+    for (const p of profile.values()) {
+      if (!everyone && presenceOf.get(p.id)?.kind !== 'on_site') continue
+      if (onStays.has(p.id)) continue
+      const name = fullName({ first_name: p.first_name ?? '', last_name: p.last_name })
+      rows.push({
+        key: p.id, name: name || 'Someone', avatar: p.avatar_url, email: accounts.get(p.id)?.email ?? null, phone: null, noWhatsapp: false, profileId: p.id,
+        stay: null, stays: 0, nextStep: null, nextStepOn: null, money: null, toCheck: null, cameFrom: null,
+        account: accountOf(p.id), lastTouch: null, needs: [], presence: presenceOf.get(p.id) ?? null, sheet: null,
+      })
+    }
+  }
+  return rows
+}
+
+function sheetOf(s: StayRow, pays: StayPaymentRow[], staff: { guest_type?: string | null; role?: string | null } | undefined, room: string | null, tags: string[], price: ReturnType<typeof stayPrice>): ContactRow['sheet'] {
+  const nights = nightsBetween(s.check_in, s.check_out)
+  const gt = guestTypeOf(nights, s.hours_per_week, staff?.guest_type)
+  const paid = pays.filter(p => p.checked_at).reduce((n, p) => n + Number(p.amount ?? 0), 0)
+  const wt = workTradeOf(s.hours_per_week, nights)
+  const total = s.total_amount === null ? null : Number(s.total_amount)
+  // Without a total yet, work-trade still leaves something to pay (#128): a dorm bed its food, a nicer place the
+  // difference plus food (stayPrice); that's what's to be paid until the team sets the deal
+  const wtTotal = price?.workTrade ? price.total : wt.food
+  const owed = total ?? wtTotal
+  const methods = [...new Set(pays.filter(p => p.checked_at || p.wise_seen).map(p => (p.source === 'wise-email' || p.wise_seen || s.pay_link ? 'Wise' : 'Other')))]
+  return {
+    guestType: gt.type, guestTypeLabel: GUEST_TYPE_LABEL[gt.type], guestTypeSet: gt.set,
+    nights, days: nights === null ? null : nights + 1,
+    paid, toBePaid: owed === null ? null : Math.max(0, owed - paid),
+    roomType: room ? kindOf(room) : null,
+    gender: tags.includes('female') ? 'F' : tags.includes('male') ? 'M' : null,
+    hours: s.hours_per_week, role: staff?.role ?? null,
+    covered: wt.covered, food: wt.food, owedNote: total === null && wtTotal !== null ? (price?.workTrade && !price.workTrade.dorm ? 'difference + food' : 'food') : null,
+    noAmount: total === null && !wt.covered && ['fully_paid', 'arriving', 'on_site', 'left'].includes(s.stage) && !paid,
+    payMethod: methods.length ? methods.join(', ') : s.pay_link ? 'Wise' : null,
+  }
+}
+
+function fmt(n: number, currency: string) {
+  const whole = Math.abs(n - Math.round(n)) < 0.005
+  try { return new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(n) }
+  catch { return `${currency} ${n}` }
+}

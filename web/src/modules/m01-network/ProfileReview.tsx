@@ -15,7 +15,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { Button, Icon, NextStep, Result, Tag } from '@/core/components/v4'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { useCircles } from '@/core/components/CirclesProvider'
-import { socialLinks } from '@/core/lib/public-profile'
+import { LEVELS, socialLinks, type SectionKey, type Visibility } from '@/core/lib/public-profile'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { MyCircles } from '@/modules/m17-org/MyCircles'
 import { factsFromRows, missingWords, profileMissing } from './lib/profile-missing'
@@ -51,6 +51,12 @@ export interface ReviewProfileProps {
   circles: { slug: string; lead: boolean }[]
   /** Your own profile, with "hostingQuestions": which hosting questions are answered */
   hosting?: import('@/core/lib/hosting-questions').HostingFacts | null
+  /** SECTION_VISIBILITY: the sections the database returned for this reader (null = the switch is off: as before) */
+  shown?: SectionKey[] | null
+  /** Your own profile with SECTION_VISIBILITY: who sees each section */
+  visibility?: Visibility | null
+  /** Member tiers: "Mar–May 2026 · Jan 2027", and whether they're here now (null: none, or not for this reader) */
+  stayed?: { line: string; nowHere: boolean } | null
 }
 
 const OCEAN: { key: keyof Ocean; label: string }[] = [
@@ -80,9 +86,11 @@ function monthYear(d?: string) {
   return d ? new Date(d).toLocaleDateString('en', { month: 'short', year: 'numeric' }) : ''
 }
 
-export default function ProfileReview({ profile: p, bio, offers, requests, isOwn, signedIn, full = true, growth, match, circles, hosting }: ReviewProfileProps) {
-  // Before joining (#71): the public card and what they offer; city, matches, circles and the rest open at joining
-  const limited = signedIn && !isOwn && !full
+export default function ProfileReview({ profile: p, bio, offers, requests, isOwn, signedIn, full = true, growth, match, circles, hosting, shown = null, visibility = null, stayed = null }: ReviewProfileProps) {
+  // Before joining (#71): the public card and what they offer; city, matches, circles and the rest open at joining.
+  // With each person's own eyes (SECTION_VISIBILITY) the database already returned only what this reader may see.
+  const eyes = shown != null
+  const limited = !eyes && signedIn && !isOwn && !full
   const circleSet = useCircles()
   const displayName = [p.first_name, p.last_name].filter(Boolean).join(' ') || p.username
   const initial = displayName[0]?.toUpperCase() ?? '?'
@@ -111,6 +119,7 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
         <p className="pfr-meta">
           {location && !limited && <span><Icon name="pin" size={16} />{location}</span>}
           {!isOwn && match && !limited && <span><Icon name="spark" size={16} />{match.score}% match{match.reasons[0] ? ` · ${match.reasons[0]}` : ''}</span>}
+          {stayed && <span><Icon name="home" size={16} />{stayed.nowHere ? 'On site now · ' : ''}Stayed at {COMMUNITY_NAME}: {stayed.line}</span>}
         </p>
       </div>
       {isOwn && <div className="pfr-acts"><Button variant="secondary" icon="pencil" href="/profile/edit">Edit profile</Button></div>}
@@ -134,7 +143,7 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
       text={`Still to add: ${missingWords(done.missing)}`} href={`/profile/edit?add=${done.missing[0].key}`} />
   )
 
-  if (!signedIn) {
+  if (!signedIn && !eyes) {
     return (
       <div className="v4-page v4-page--wide pfr">
         {head}
@@ -221,7 +230,15 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
     { key: 'travel', label: 'Travel', has: travels.length > 0, add: { href: '/profile/edit?add=travel', label: 'Add a trip' } },
     { key: 'links', label: 'Links', has: links.length > 0, add: { href: '/profile/edit?tab=links', label: 'Add your links' } },
   ]
-  const shown = tabs.filter(t => t.has || isOwn)
+  const open = tabs.filter(t => isOwn || (t.has && (!eyes || shown!.includes(t.key))))
+  // Your own profile, with each person's own eyes: who sees this tab, and a way to change it
+  const eyeLine = (key: TabKey) => {
+    if (!isOwn || !visibility) return null
+    const l = LEVELS.find(x => x.id === visibility[key])
+    return l && (
+      <p className="pfr-small pfr-eye"><Icon name="eye" size={16} />{l.id === 'only_me' ? 'Only you see this' : l.id === 'anyone' ? 'Anyone sees this' : l.id === 'members' ? 'Members see this' : 'People on site with you see this'} · <Link href={`/profile/edit?tab=${key}&eye=1`}>change</Link></p>
+    )
+  }
 
   return (
     <div className="v4-page v4-page--wide pfr">
@@ -230,7 +247,8 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
       {next}
       <div className="pfr-split">
         <div className="pfr-main">
-          {shown.length > 0 && <ProfileTabs tabs={shown}>{key => {
+          {open.length > 0 && <ProfileTabs tabs={open}>{key => {
+            const body = (() => {
             const t = tabs.find(x => x.key === key)!
             const empty = !t.has && t.add && (
               <div className="pfr-empty"><span>Nothing here yet.</span><Link href={t.add.href}>{t.add.label} →</Link></div>
@@ -282,7 +300,7 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
                 {bio?.goals?.trim() && <div className="pfr-text"><h3 className="pfr-card__title">Goals</h3><p className="pfr-prose">{bio.goals}</p></div>}
                 {growth?.fears && <div className="pfr-text"><h3 className="pfr-card__title">Fears & challenges</h3><p className="pfr-prose">{growth.fears}</p></div>}
                 {growth?.traumas && <div className="pfr-text"><h3 className="pfr-card__title">Healing journey</h3><p className="pfr-prose">{growth.traumas}</p></div>}
-                {isOwn && growth && (growth.fears || growth.traumas) && <p className="pfr-small"><Icon name="eye" size={16} />{GROWTH_AUDIENCE[growth.visibility] ?? growth.visibility} · <Link href="/profile/edit?add=growth">change</Link></p>}
+                {isOwn && !visibility && growth && (growth.fears || growth.traumas) && <p className="pfr-small"><Icon name="eye" size={16} />{GROWTH_AUDIENCE[growth.visibility] ?? growth.visibility} · <Link href="/profile/edit?add=growth">change</Link></p>}
               </section>
             )
             if (key === 'travel') return empty || (
@@ -302,7 +320,20 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
               </section>
             )
             return empty || <section className="pfr-sec"><Links links={links} /></section>
+            })()
+            return <>{eyeLine(key)}{body}</>
           }}</ProfileTabs>}
+          {eyes && !isOwn && open.length === 0 && (
+            <div className="pfr-locked">
+              <Icon name="lock" size={20} />
+              <span>{signedIn ? `${p.first_name || 'This person'} shares their profile with members of ${COMMUNITY_NAME}.` : 'This profile is for members.'}</span>
+              <div className="pfr-locked__acts">
+                {signedIn
+                  ? (!full && <Button href="/join">Join {COMMUNITY_NAME}</Button>)
+                  : <><Button href="/auth/login?mode=register">Create account</Button><Button variant="secondary" href="/auth/login">Sign in</Button></>}
+              </div>
+            </div>
+          )}
         </div>
 
         <aside className="pfr-side">

@@ -172,6 +172,8 @@ function PersonCard({ p, signedIn }: { p: MemberCard; signedIn: boolean }) {
         {p.you ? <span className="mb4-you">you</span> : p.score != null && <span className="mb4-score" title="Your match with them">{p.score}%</span>}
       </span>
       <b className="mbr-card__name">{p.name}</b>
+      {/* Member tiers: the tier word, only when it's on site (tiers.css › .tr-pill) */}
+      {p.onSite && <span className="tr-pill">On site</span>}
       {line && (
         <span className="mbr-card__line" title={offer ? p.offers.join(' · ') : undefined}>
           {offer && <Icon name="gift" size={16} label="Offers" />}<span>{line}</span>{offer && p.offers.length > 1 && <em>+{p.offers.length - 1}</em>}

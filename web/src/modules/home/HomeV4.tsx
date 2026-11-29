@@ -5,7 +5,8 @@ import { loadMenuState } from '@/core/lib/menu-server'
 import { menuGroups } from '@/core/lib/nav'
 import { isFullMember, isJoiningOrAbove } from '@/core/lib/roles'
 import { ACTIVE_PROJECT_STATUSES } from '@/core/lib/project-status'
-import { COMMUNITY_NAME, DESIGN_REVIEW } from '@/core/lib/instance'
+import { COMMUNITY_NAME, DESIGN_REVIEW, MEMBER_TIERS } from '@/core/lib/instance'
+import { loadOnSite, loadTierCounts } from '@/core/lib/tiers'
 import { Icon, IconTile, NextStep } from '@/core/components/v4'
 import { glanceText } from './lib/at-a-glance'
 import './home-v4.css'
@@ -126,11 +127,17 @@ export default async function HomeV4() {
   const proposals = (proposalsRes.data ?? []) as { id: string; title: string; closes_at: string | null }[]
   const openVotes = proposalsRes.count ?? 0
   const projects = (projectsRes.data ?? []) as { id: string; title: string }[]
-  const faces = ((facesRes.data ?? []) as { id: string; first_name: string | null; avatar_url: string | null }[]).filter(f => f.avatar_url)
+  // Member tiers: the Members tile says the two numbers, and its faces are the people on site you may see (none
+  // for visitors, explorers and guests)
+  const [tierCounts, onSite] = MEMBER_TIERS ? await Promise.all([loadTierCounts(supabase), loadOnSite(supabase, uid)]) : [null, []]
+  const faces = tierCounts
+    ? onSite.filter(p => p.avatar).slice(0, 7).map(p => ({ id: p.id ?? p.name, first_name: p.name, avatar_url: p.avatar }))
+    : ((facesRes.data ?? []) as { id: string; first_name: string | null; avatar_url: string | null }[]).filter(f => f.avatar_url)
 
   // A live number per page, when there is one to show
   const meta: Record<string, string | null> = {
-    members: peopleRes.count ? plural(peopleRes.count, 'person', 'people') : null,
+    members: tierCounts ? `${tierCounts.onSite} on site now · ${plural(tierCounts.members, 'member')}`
+      : peopleRes.count ? plural(peopleRes.count, 'person', 'people') : null,
     calendar: monthRes.count ? `${monthRes.count} in the next 30 days` : null,
     circles: circlesRes.count ? plural(circlesRes.count, 'circle') : null,
     operations: projectsRes.count ? `${plural(projectsRes.count, 'project')} under way` : null,

@@ -123,8 +123,8 @@ export function StayCalendar({ stays, today, checkIn, checkOut, onChange }: {
       </div>
       <div className="stay-cal__months">{month(0)}{month(1)}</div>
       <div className="stay-cal__legend">
-        <span><i className="stay-cal__key" />Free</span>
-        <span><i className="stay-cal__key stay-cal__key--taken" />Taken</span>
+        <span><i className="stay-cal__key" />Available</span>
+        <span><i className="stay-cal__key stay-cal__key--taken" />Booked</span>
         {mine.size > 0 && <span><i className="stay-cal__key stay-cal__key--mine" />Your stay</span>}
         {checkIn && <button type="button" className="stay-cal__clear" onClick={() => onChange('', '')}>Clear dates</button>}
       </div>
