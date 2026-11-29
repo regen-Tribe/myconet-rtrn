@@ -2,6 +2,11 @@
 
 ---
 
+## 2026-11-29 — Core v4.154.0 + v4.154.1 (PR #111; deployed 895546ae)
+- v4.154.0 (Sonia, #191): add a meeting from a transcript you already have. **Migration** `meetings_added_by_server` (drops the direct insert policy) applied first via the Supabase MCP.
+- v4.154.1 (Oscar, #192): rename a bigger task and change its description, in its Settings.
+- Deployed from master synced anonymously with GitHub (brucester's GitHub login is locked); this log entry is committed locally and pushed once GitHub works.
+
 ## 2026-11-28 — Core v4.149.0 → v4.153.0 (PR #110; deployed bcb9a409)
 - Sonia's v4.149.0–v4.152.0 (#180–#184): explorer Dashboard, joining questions, stay calendar with prices, profile questions, join at once (off here).
 - Oscar's v4.152.1–v4.153.0 (#187–#190): Idea subtasks drawn as tasks, High priority stands out, five board columns with sideways scroll, priority dropdown on cards.
