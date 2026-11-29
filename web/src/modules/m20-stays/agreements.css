@@ -1,0 +1,59 @@
+/* The agreements on Finish booking (AgreementText.tsx): values as cards, the text folded to section titles. Phone
+   first; from 1024px the reading screens widen and the two parts sit side by side. */
+
+.ag-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-4); margin: 2px 0 0; }
+.ag-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ag-value { background: var(--surface, #fff); border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.ag-value b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.ag-value span { font-size: 12.5px; line-height: 1.4; color: var(--ink-3); }
+.ag-value__more { display: none; }
+@media (max-width: 479px) {
+  .ag-values { grid-template-columns: minmax(0, 1fr); }
+  .ag-value { padding: 12px 14px; gap: 4px; }
+  .ag-value b { font-size: 15px; }
+  .ag-value span { font-size: 14px; line-height: 1.45; }
+  .ag-value:not(.open) .ag-value__rest { display: none; }
+  .ag-value__more { display: inline; border: 0; background: none; font: inherit; font-weight: 500; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; padding: 0; margin: 0; line-height: inherit; vertical-align: baseline; }
+  .ag-value:has(.ag-value__more) { cursor: pointer; }
+}
+
+.ag-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 14px; color: var(--ink-2); margin: 10px 0 0; }
+.ag-head b { font-weight: 600; color: var(--ink); }
+.ag-head span { font-size: 12px; color: var(--ink-3); }
+.ag-head .ag-draft { background: var(--ctl, #e3e8f4); color: var(--ink-2); border-radius: 999px; padding: 1px 8px; }
+
+.ag-intro { font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.ag-intro p { margin: 0 0 6px; }
+.ag-intro strong { color: var(--ink-2); font-weight: 600; }
+.ag-doc { display: grid; gap: 8px; }
+.ag-all { justify-self: end; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink-2); text-decoration: underline; cursor: pointer; padding: 4px 2px; }
+.ag-parts { display: grid; gap: 14px; }
+.ag-part { display: grid; gap: 6px; align-content: start; }
+.ag-part h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-3); margin: 2px 0 0; }
+
+.ag-sec { background: var(--surface, #fff); border-radius: 14px; }
+.ag-sec > button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 500; color: var(--ink); text-align: left; padding: 12px 14px; cursor: pointer; min-height: 44px; }
+.ag-sec > button .v4-icon { flex: none; color: var(--ink-3); }
+.ag-body { padding: 0 14px 12px; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
+.ag-body p { margin: 0 0 8px; }
+.ag-body ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.ag-body strong { color: var(--ink); font-weight: 600; }
+.ag-body a { color: var(--ink); }
+.ag-card .sb-line { padding: 8px 0; }
+.ag-card .sb-line span { grid-template-columns: minmax(0, 42%) minmax(0, 1fr); column-gap: 12px; align-items: baseline; width: 100%; }
+.ag-card .sb-line small { font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--ink-3); }
+.ag-card .sb-line b { font-size: 14px; -webkit-line-clamp: 3; }
+.ag-card p { font-size: 13px; line-height: 1.45; color: var(--ink-3); margin: 8px 2px 0; }
+
+.ag-table { overflow-x: auto; }
+.ag-table table { border-collapse: collapse; font-size: 13px; width: 100%; }
+.ag-table th, .ag-table td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--rule-soft, rgba(17,19,23,.08)); vertical-align: top; }
+
+.ag-tick { align-items: flex-start; font-size: 14px; line-height: 1.45; }
+.ag-tick input { flex: none; margin-top: 1px; }
+
+@media (min-width: 1024px) {
+  .sx-main:has(.sb--finish :is(.ag-values, .ag-part + .ag-part)) { max-width: 920px; }
+  .ag-values { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ag-parts:has(> .ag-part + .ag-part) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+}

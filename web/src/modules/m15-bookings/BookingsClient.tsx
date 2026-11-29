@@ -19,7 +19,7 @@ import BookingsV4 from './BookingsV4'
 import { Icon, InlineIcon } from '@/core/components/v4'
 
 export default function BookingsClient({
-  scope, initialItems, initialBookings, userId, me, role, leadCircles, initialTab, initialCategory, initialItemId, admin = false, siteMapUrl = null, around = [],
+  scope, initialItems, initialBookings, userId, me, role, leadCircles, initialTab, initialCategory, initialItemId, admin = false, embedded = false, siteMapUrl = null, around = [],
 }: {
   scope: BookingScope
   initialItems: BookingItem[]
@@ -33,6 +33,8 @@ export default function BookingsClient({
   initialItemId: string | null
   /** Admin › Bookings (v4): only the requests and the inventory, at /admin/bookings */
   admin?: boolean
+  /** Inside another admin page (Stays › Rooms): no page header of its own */
+  embedded?: boolean
   /** The picture of the land for the Amenities map (v4.43.0) */
   siteMapUrl?: string | null
   /** Map places with nothing to book, listed under Spaces */
@@ -45,7 +47,7 @@ export default function BookingsClient({
   const [bookings, setBookings] = useState(initialBookings)
   const isManager = canAddItems(role)
   const [tab, setTab] = useState<BookingsTab>(admin ? 'manage' : initialTab === 'manage' && !isManager ? 'browse' : initialTab)
-  const path = admin ? '/admin/bookings' : scopeMeta.path
+  const path = admin ? (scope === 'stays' ? '/admin/bookings/rooms' : scope === 'resources' ? '/admin/bookings/tools' : '/admin/bookings') : scopeMeta.path
   const [category, setCategory] = useState<BookingCategory | null>(initialCategory)
   const [tag, setTag] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -108,7 +110,7 @@ export default function BookingsClient({
       return { text: `In use until ${new Date(current.ends_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`, color: '#b45309' }
     }
     if (holding.length) return { text: `Free now · next booking ${new Date(holding[0].starts_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, color: '#16a34a' }
-    return { text: 'Free now', color: '#16a34a' }
+    return { text: 'Available now', color: '#16a34a' }
   }
 
   async function book(item: BookingItem, startsAt: Date, endsAt: Date, note: string, guests = 1): Promise<string | null> {
@@ -274,7 +276,7 @@ export default function BookingsClient({
       <BookingsV4
         modals={modals}
         vm={{
-          admin, heading: scopeMeta.heading, categories: CATEGORIES, activeItems, scopeItems, shown, bookings, itemById, tagsHere,
+          admin, embedded, scope, heading: scopeMeta.heading, categories: CATEGORIES, activeItems, scopeItems, shown, bookings, itemById, tagsHere,
           myUpcoming, myPast, pending, now, userId, role, leadCircles, isManager, canBookHere: canBook(role),
           tab, category, tag, query, toast, availability,
           setTab, setCategory, setTag, setQuery,

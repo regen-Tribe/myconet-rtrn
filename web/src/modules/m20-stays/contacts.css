@@ -1,0 +1,112 @@
+/* Admin › Stays › Contacts. Phone first: a card per person; from 960 a table. Never scrolls sideways. */
+
+.ct { display: grid; gap: 10px; min-width: 0; }
+.ct-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ct-search { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 999px; background: var(--ctl, #e3e8f4); color: var(--ink-3); min-width: 0; }
+.ct .ct-search .v4-input { flex: 1; min-width: 0; border: 0; background: none; box-shadow: none; font: inherit; font-size: 15px; color: var(--ink); outline: 0; padding: 0; height: auto; }
+.ct-sort { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-3); }
+.ct .ct-sort .v4-select { height: 32px; font-size: 13px; font-weight: 500; }
+.ct-stages { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.ct-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--surface, #fff); font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer; text-decoration: none; white-space: nowrap; }
+.ct-chip span { color: var(--ink-4); }
+.ct-chip.on { background: var(--ink); color: #fff; }
+.ct-chip.on span { color: rgba(255,255,255,.7); }
+.ct-chip--go { background: var(--btn, #2e6b45); color: #fff; }
+.ct-chip--bad { background: var(--red, #ffe0db); color: var(--red-ink, #a3321f); }
+.ct-chip:disabled { opacity: .55; cursor: default; }
+.ct-empty { color: var(--ink-3); font-size: 15px; }
+.ct-empty button { border: 0; background: none; font: inherit; text-decoration: underline; color: var(--ink); cursor: pointer; padding: 0; }
+
+/* A card per person (phones and tablets) */
+.ct-table { display: grid; gap: 8px; min-width: 0; }
+.ct-head { display: none; }
+.ct-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; background: var(--surface, #fff); border-radius: 16px; padding: 12px 14px; min-width: 0; }
+.ct-row--needs { box-shadow: inset 3px 0 0 var(--st-review-ink, #a3321f); }
+.ct-name { grid-column: 1 / -1; display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.ct-name img, .ct-name i { width: 36px; height: 36px; border-radius: 999px; flex: none; object-fit: cover; background: var(--ctl, #e3e8f4); display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-weight: 600; color: var(--ink-2); }
+.ct-name > span { display: grid; gap: 1px; min-width: 0; }
+.ct-name b { font-size: 15px; font-weight: 600; }
+.ct-name small, .ct-c small { display: block; font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; }
+.ct-name .ct-needs { color: var(--red-ink, #a3321f); }
+.ct-name .ct-mail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.ct-c { font-size: 13px; color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.ct-c:empty { display: none; }
+.ct-c::before { content: attr(data-label); display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-4); margin-bottom: 1px; }
+.ct-stage { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.ct-stage::before { flex-basis: 100%; }
+.ct-late { color: var(--red-ink, #a3321f) !important; font-weight: 600; }
+.ct-act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ct-main { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--btn, #2e6b45); color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; max-width: 100%; }
+.ct-main em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-main--quiet { background: var(--ctl, #e3e8f4); color: var(--ink); }
+.ct-more { display: inline-flex; align-items: center; gap: 4px; height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.ct-btns { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; text-decoration: none; }
+.ct-btn em { font-style: normal; }
+.ct-done { display: inline-flex; align-items: center; gap: 4px; color: var(--action-ink, #235c3b); font-size: 13px; font-weight: 600; }
+/* Pastel stage tags (asked for by Sonia's planning session, 28 Nov): the stay's stage, not a task status */
+.ct-st { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ct-st--new { background: var(--blue, #d6e4ff); color: var(--blue-ink, #2350b0); }
+.ct-st--talk, .ct-st--wait { background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }
+.ct-st--book { background: var(--green, #d3f1dc); color: var(--green-ink, #2e7a4a); }
+.ct-st--here { background: var(--violet, #e5dcff); color: var(--violet-ink, #5b3fb0); }
+.ct-st--over, .ct-st--none { background: var(--grey, #ebeef7); color: var(--grey-ink, #5d6380); }
+.ct-st--no { background: var(--red, #ffe0db); color: var(--red-ink, #a3321f); }
+.ct-sec { display: grid; gap: 8px; margin-bottom: 18px; }
+.ct-wide-only { display: none; }
+.ct-panel { grid-column: 1 / -1; background: var(--bg, #f1f4fc); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
+.ct-form { display: grid; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.ct-line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ct-line .v4-input, .ct-line .v4-select { flex: 1 1 160px; min-width: 0; height: 40px; font-size: 15px; }
+.ct-line .ct-date { flex: 0 1 160px; }
+.ct-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-error { color: var(--red-ink, #a3321f); font-size: 13px; margin: 0; }
+
+/* A table on computers: the columns share the width (text wraps; nothing scrolls sideways); each row's next action and
+   More sit on a line of their own under it, so they never squeeze the columns. The short lists (Today, Payments) stay
+   cards everywhere. */
+@media (min-width: 960px) {
+  .ct-table:not(.ct-table--list) { gap: 0; background: var(--surface, #fff); border-radius: 20px; padding: 4px 0; }
+  .ct-table:not(.ct-table--list) .ct-head, .ct-table:not(.ct-table--list) .ct-row {
+    grid-template-columns: minmax(170px, 1.6fr) minmax(96px, .8fr) minmax(110px, 1fr) minmax(110px, 1.1fr) minmax(100px, .9fr) minmax(80px, .8fr) minmax(80px, .7fr) minmax(90px, .8fr);
+    gap: 0 12px; padding: 12px 16px;
+  }
+  .ct-table:not(.ct-table--list) .ct-head { display: grid; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-4); padding-top: 12px; padding-bottom: 8px; }
+  .ct-table:not(.ct-table--list) .ct-row { border-radius: 0; background: none; align-items: start; row-gap: 10px; }
+  .ct-table:not(.ct-table--list) .ct-row + .ct-row, .ct-table:not(.ct-table--list) .ct-head + .ct-row { border-top: 1px solid var(--rule-soft, rgba(17,19,23,.08)); }
+  .ct-table:not(.ct-table--list) .ct-name { grid-column: auto; }
+  .ct-table:not(.ct-table--list) .ct-c::before { display: none; }
+  .ct-table:not(.ct-table--list) .ct-c:empty, .ct-table:not(.ct-table--list) .ct-wide-only { display: block; }
+  .ct-table:not(.ct-table--list) .ct-act { padding-left: 46px; }
+  .ct-table:not(.ct-table--list) .ct-main { height: 32px; font-size: 13px; }
+  .ct-table:not(.ct-table--list) .ct-more { height: 32px; }
+  .ct-table:not(.ct-table--list) .ct-btn { height: 30px; font-size: 12px; }
+  .ct-table:not(.ct-table--list) .ct-panel { margin-left: 46px; }
+  .ct-table--list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ct-table--list .ct-row { align-content: start; }
+}
+.ct-c .v4-result { white-space: normal; height: auto; min-height: 24px; max-width: 100%; line-height: 1.25; padding-top: 3px; padding-bottom: 3px; }
+.ct-st--lead { background: var(--ctl, #e3e8f4); color: var(--blue-ink, #2350b0); box-shadow: inset 0 0 0 1px var(--blue, #d6e4ff); }
+/* "Missing items" before arrival (the Miro board): a flag on Ready to arrive, not a status */
+.ct-st--miss { background: #fff; color: var(--red-ink, #a3321f); box-shadow: inset 0 0 0 1px var(--red, #ffe0db); }
+
+/* Applications to review: a horizontal strip of compact cards on computers, a short list on phones (decision #116) */
+.rv { display: grid; gap: 8px; margin-bottom: 18px; min-width: 0; }
+.rv-strip { display: grid; gap: 8px; }
+.rv-card { display: grid; gap: 6px; align-content: start; background: var(--surface, #fff); border-radius: 16px; padding: 12px 14px; box-shadow: inset 3px 0 0 var(--st-review-ink, #a3321f); cursor: pointer; min-width: 0; }
+.rv-card .ct-st { justify-self: start; }
+.rv-card small { font-size: 13px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rv-who img, .rv-who i { width: 28px; height: 28px; border-radius: 999px; object-fit: cover; flex: none; background: var(--ctl, #e3e8f4); display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.rv-who b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-go { justify-self: start; display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--btn, #2e6b45); color: #fff; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 769px) {
+  .rv-strip { grid-auto-flow: column; grid-auto-columns: 248px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .rv-card { scroll-snap-align: start; }
+}
+
+/* The filter bar, read as a sentence */
+.ct-fbar { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 13px; color: var(--ink-3); }
+.ct-fbar label { display: inline-flex; align-items: center; gap: 6px; }
+.ct .ct-fbar .v4-select { height: 30px; font-size: 13px; font-weight: 500; }
+.ct-clear { border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink); text-decoration: underline; cursor: pointer; padding: 0; }

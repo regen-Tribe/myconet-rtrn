@@ -1,10 +1,11 @@
 'use client'
+import { StayButtons } from '@/modules/m20-stays/StayButtons'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { isCircleAdmin, isJoiningOrAbove, ROLE_LABELS } from '@/core/lib/roles'
 import { isMenuActive, menuGroups, tabKeys, type MenuItem } from '@/core/lib/nav'
-import { COMMUNITY_NAME, DESIGN_REVIEW } from '@/core/lib/instance'
+import { COMMUNITY_NAME, DESIGN_REVIEW, JOIN_AT_ONCE } from '@/core/lib/instance'
 import { VERSION } from '@/core/lib/version'
 import type { MenuState } from '@/core/lib/menu-server'
 import { Icon } from '@/core/components/v4'
@@ -138,6 +139,9 @@ function Item({ item, active, locked, count, onClose, collapsed, signedIn = true
   )
 }
 
+/** With Stays on, Applications shows in the Admin menu only while one is pending (Sonia, 28 Nov) */
+const STAYS_MENU = !!process.env.NEXT_PUBLIC_STAY_REQUESTS
+
 export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, collapsed = false, onToggleCollapse }: {
   mobileOpen?: boolean; onClose?: () => void; role: string; isLoggedIn: boolean; state: MenuState
   collapsed?: boolean; onToggleCollapse?: () => void
@@ -193,7 +197,9 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
   const countFor = (key: string): number | undefined => {
     if (key === 'dashboard') return joined ? state.counts.tasks : undefined
     if (key === 'applications') return state.counts.applications || undefined
-    if (key === 'bookings') return state.counts.bookings || undefined
+    if (key === 'bookings' || key === 'places') return state.counts.bookings || undefined
+    // Protopia core exception (behind "stays"): stay requests waiting for the team's review
+    if (key === 'people') return state.counts.people || undefined
     return undefined
   }
 
@@ -215,11 +221,17 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
 
       {/* My dashboard shows its own next step (DashboardV4), so the menu doesn't repeat it there (O3) */}
       {pathname !== '/dashboard' && <NextStepCard state={state} onClose={onClose} collapsed={rail} />}
+      {/* Join the portal / Stay with us / Your stay, as buttons (Sonia, 28 Nov); the Dashboard has its own */}
+      {state.cta && pathname !== '/dashboard' && (rail
+        ? <Link href={state.cta.stay ? '/stay/me' : '/book'} onClick={onClose} className="mv4-next mv4-next--rail" data-tip={state.cta.stay ? 'Your stay' : 'Stay with us'} aria-label={state.cta.stay ? 'Your stay' : 'Stay with us'}><Icon name="bed" size={17} /></Link>
+        : <StayButtons cta={state.cta} size="sm" className="mv4-stay" />)}
 
       <div className="mv4-groups">
         {menuGroups(COMMUNITY_NAME).map(g => {
           // Design review: a visitor's home is About, so My dashboard (which would send them there) isn't listed
-          const items = g.items.filter(i => (!i.admin || isCircleAdmin(role)) && !(DESIGN_REVIEW && !isLoggedIn && i.key === 'dashboard'))
+          const items = g.items.filter(i => (!i.admin || isCircleAdmin(role)) && !(DESIGN_REVIEW && !isLoggedIn && i.key === 'dashboard')
+            // With joining at once nobody waits for a steward: Applications leaves the menu once none is pending (the page still opens)
+            && !((JOIN_AT_ONCE || STAYS_MENU) && i.key === 'applications' && !state.counts.applications))
           if (!items.length) return null
           return (
             <div key={g.label} role="group" aria-label={g.label} className="mv4-group">
@@ -240,7 +252,7 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
           <Link href={state.me.username ? `/u/${state.me.username}` : '/profile/edit'} className="mv4-me" onClick={onClose}
             data-tip={rail ? state.me.name : undefined} aria-label={rail ? state.me.name : undefined}>
             {state.me.avatar ? <img loading="lazy" decoding="async" src={state.me.avatar} alt="" className="mv4-av" /> : <span className="mv4-av">{state.me.name.slice(0, 1).toUpperCase()}</span>}
-            <span className="mv4-me__txt"><b>{state.me.name}</b><small>{ROLE_LABELS[role] ?? 'Explorer'}</small></span>
+            <span className="mv4-me__txt"><b>{state.me.name}</b><small>{state.me.tier ?? ROLE_LABELS[role] ?? 'Explorer'}</small></span>
             <span className="mv4-me__go"><Icon name="right" size={15} /></span>
           </Link>
         ) : null}

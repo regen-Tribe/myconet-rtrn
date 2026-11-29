@@ -56,10 +56,12 @@ function userDisplayName(u: AdminUserRow): string {
   return fl || u.username || 'Unnamed user'
 }
 
-export default function UsersAdminClient({ initialUsers, openQuestions = 0, circleUnits = [], initialMemberOf = {}, title = 'Users', readOnly = false }: {
+export default function UsersAdminClient({ initialUsers, openQuestions = 0, circleUnits = [], initialMemberOf = {}, title = 'Users', readOnly = false, embedded = false }: {
   initialUsers: AdminUserRow[]; openQuestions?: number
   /** "Permissions" in the v4 menu; circle leads see it read-only (only admins change roles and circles) */
   title?: string; readOnly?: boolean
+  /** Inside People › Roles (with Stays on): no page header of its own */
+  embedded?: boolean
   /** Each circle's org-chart unit, and the circles each person is a member of (v4.35.0) */
   circleUnits?: { id: string; circle: string }[]
   initialMemberOf?: Record<string, string[]>
@@ -144,7 +146,7 @@ export default function UsersAdminClient({ initialUsers, openQuestions = 0, circ
 
   // The v4 look (Admin › Permissions): same data and saves, the shared building blocks
   if (DESIGN === 'v4') {
-    return <PermissionsV4 {...{ users, filtered, filter, setFilter, readOnly, openQuestions, circles, circleUnits, memberOf, toggleMember, toggleCircle, updateLocal, saveUser, approveUser, savingId, savedId, errorId }} />
+    return <PermissionsV4 {...{ title, embedded, users, filtered, filter, setFilter, readOnly, openQuestions, circles, circleUnits, memberOf, toggleMember, toggleCircle, updateLocal, saveUser, approveUser, savingId, savedId, errorId }} />
   }
 
   return (
@@ -302,8 +304,8 @@ export default function UsersAdminClient({ initialUsers, openQuestions = 0, circ
 
 /* ─── Admin › Permissions in the v4 look ─────────────────────────── */
 
-function PermissionsV4({ users, filtered, filter, setFilter, readOnly, openQuestions, circles, circleUnits, memberOf, toggleMember, toggleCircle, updateLocal, saveUser, approveUser, savingId, savedId, errorId }: {
-  users: AdminUserRow[]; filtered: AdminUserRow[]; filter: string; setFilter: (v: string) => void; readOnly: boolean; openQuestions: number
+function PermissionsV4({ title, embedded, users, filtered, filter, setFilter, readOnly, openQuestions, circles, circleUnits, memberOf, toggleMember, toggleCircle, updateLocal, saveUser, approveUser, savingId, savedId, errorId }: {
+  title: string; embedded?: boolean; users: AdminUserRow[]; filtered: AdminUserRow[]; filter: string; setFilter: (v: string) => void; readOnly: boolean; openQuestions: number
   circles: ReturnType<typeof useCircles>; circleUnits: { id: string; circle: string }[]; memberOf: Record<string, string[]>
   toggleMember: (id: string, c: CircleSlug) => void; toggleCircle: (id: string, c: CircleSlug) => void
   updateLocal: (id: string, patch: Partial<AdminUserRow>) => void; saveUser: (id: string) => void; approveUser: (id: string) => void
@@ -316,15 +318,20 @@ function PermissionsV4({ users, filtered, filter, setFilter, readOnly, openQuest
   const shown = filtered.filter(u => roleFilter === 'waiting' ? u.approved === false : !roleFilter || (u.role ?? 'explorer') === roleFilter)
 
   return (
-    <div className="v4-page">
-      <PageHeader
+    <div className={embedded ? undefined : 'v4-page'}>
+      {embedded ? (
+        <div className="v4-toolbar">
+          <p className="sty-quiet" style={{ margin: 0, flex: 1 }}>{readOnly ? <>Everyone’s role and circles. <b>Only admins change them.</b></> : <>Each person’s role, the circles they lead and the circles they’re in. <b>{users.length} people.</b></>}</p>
+          {!readOnly && <Button size="sm" variant="secondary" href="/admin/questions" icon="chat">Join questions{openQuestions ? ` · ${openQuestions}` : ''}</Button>}
+        </div>
+      ) : <PageHeader
         eyebrow="Admin"
-        title="Permissions"
+        title={title}
         subtitle={readOnly
           ? <>Everyone’s role and circles. <b>Only admins change them.</b></>
           : <>Each person’s role, the circles they lead and the circles they’re in. <b>{users.length} people.</b></>}
         actions={!readOnly ? <Button variant="secondary" href="/admin/questions" icon="chat">Questions{openQuestions ? ` · ${openQuestions}` : ''}</Button> : undefined}
-      />
+      />}
 
       <div className="v4-toolbar">
         <ChipRow>

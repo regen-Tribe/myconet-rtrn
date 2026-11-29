@@ -45,9 +45,28 @@ Where its names differ from the table above, these win, and each has its own add
 | **About {community}** | `/about` | Blueprint as the page's name. "The Blueprint" is the document it's built from ("Edit Blueprint") |
 | **Amenities & tools** | `/amenities` | Accommodation and Resources (one page now), Our place |
 | **The space** | menu item (`/amenities`, `/map`) | the one menu item for Amenities & tools and the Map (v4.102.0); each page keeps its own name. Under the design review both pages are headed **The space**, with the views **Places · Map · My bookings** (decision #23). There is no Manage view (decision #43): whoever can manage a thing has an **Edit** button on its photo, and the requests and the inventory are in Admin › **Bookings** |
-| **Applications** | `/admin/applications` | join applications in the menu, Join › admin review |
-| **Bookings** | `/admin/bookings` | Manage (the booking requests and the inventory) |
-| **Permissions** | `/admin/permissions` | Users (admin) |
+| **People** | `/admin/people` | with Stays on, the CRM (the team's CRM sheet; Sonia, 28 Nov): **Applications to review** on top (only when some wait), then **Contacts**; tabs **Contacts · Pipeline · Payments · Log · Months · Roles**. Without Stays, everyone's role and circles. `/admin/stays` opens here | Stays (as the admin page), CRM, Permissions, Users |
+| **Roles** | `/admin/people/roles` | roles, the circles each person leads and is in, and the **Join questions**. `/admin/permissions` and `/admin/users` open here | Permissions, Users (admin) |
+| **Bookings** | `/admin/bookings` | with Stays on, the team's Availability and Occupancy sheet: **Calendar** (a month by bed) · **Arriving & leaving** · **Work-trade** · **Rooms** · **Tools & spaces**. Without Stays, booking requests and the inventory. `/admin/places` opens here | Places, Manage, inventory (on screen) |
+| **Status** (of a stay) | People | one list, from the Miro board's CRM sketch, in this order: **Lead** · **Applied** · **In review** · **Call booked** · **Approved** · **Waitlist** · **Declined** · **Deposit paid** · **Fully paid** · **Cancelled** · **Ready to arrive** · **On site** · **Departed**. **On site** is the same word as the member tier and Where they are (it was Staying until 28 Nov). Grouped on screen as **Asking** (Lead, Applied, In review, Call booked, Waitlist) · **Booked** (Approved, Deposit paid, Fully paid, Ready to arrive) · **On site** · **Done** (Departed, Cancelled, Declined). **Missing items** is a flag on Ready to arrive, not a status. Guests keep their own words on their private page (Request sent, Confirmed, You're coming…) | Stage, New, Talking, Confirmed, Waiting list, Not coming, Arriving, Staying, Here, Left (on screen) |
+| **Lead** | People | someone the team added by hand from a DM or a chat, with no request yet | Prospect, contact (as a status) |
+| **Applications to review** | top of People | stay requests and join applications waiting for someone, each with its status and one next action | Today, Inbox |
+| **Grid** / **Cards** | People › Contacts | Grid: one row per person, Name and Status pinned. **Team view** (default: status, next action, arrival, departure, type, **Hours a week**, **To be paid**, **Food**, then the rest) · **the team's sheet** (the team's CRM sheet's columns in its order, with hours and food after) · **Columns** · **All columns** · **Download as CSV** · **Copy for Google Sheets**. The next action shows only when there is one (filled = due now, outlined = can wait); otherwise the row says **Arrives in 5 days** / **Leaves tomorrow** / **Left 28 Nov**. A value nobody recorded says **not recorded** (or **not asked** for hours), never 0. Clicking a row opens the side panel with every field. Cards: every action in the row | Table, Spreadsheet, list view, Sheet view |
+| **Type** (of a stay) | People | **Guest**, **Digital nomad**, **Volunteer**, **Apprentice**, **Event**: worked out from nights and hours (a worked-out type shows a **?**), or set by the team. Open (Sonia): the Type **Guest** (a stay with no hours) and the tier **Guest** (a person with a stay coming) share a word | Guest type (on screen; the export keeps the sheet's "Guest type or event") |
+| **Months** / **Log** · **Work-trade** | People tabs · a Bookings tab | the team sheet's Monthly Arrivals and Totals · the team sheet's Interactions Log · the team sheet's Contributions tab (everyone who gives hours: room, dates, hours a week, where they'd help, role). `?view=contributions` still opens it | Monthly totals, Interactions, Volunteers, Contributions (for the hours) |
+| **work-trade** | Bookings, the stay page, the team's emails | the arrangement: a guest gives hours a week to the community for a lower price or their room. Lowercase inside a sentence, with the hyphen ("10 hours a week of work-trade"); the arrangement, never a module's name. A guest's earlier "work exchange" elsewhere (Workaway, farms) keeps the travellers' word in the question they answer | Contributions, volunteering (for the arrangement), work exchange (for ours) |
+| **Arriving & leaving** | a Bookings tab (`?view=arrivals`) | who comes and goes in the next seven days, with what the team needs on the day: date and arrival time, room, nights, still to pay, WhatsApp, and for a leaver whether the bed is taken again that day. Diet only when given | Arrivals (for both lists) |
+| **Rooms** / **Tools & spaces** | `/admin/bookings/rooms` · `/admin/bookings/tools` | the places to stay (prices, photos, approval, who stays where, room requests) · the tools and spaces (requests and inventory) | Places, Bookings › Manage |
+| **Applications** | `/admin/applications` | join applications; with joining at once it shows in the menu only while one is pending | join applications in the menu, Join › admin review |
+| **Stay with us** | `/book`: a button (v4 primary or secondary), never a text link or menu row: the menu's top, a strip under the top bar on phones, the top of the Dashboard, the Welcome, the space page | Plan a stay, Book a stay, Booking (as the invitation). A room's pop-up keeps **Plan a stay here** |
+| **Your stay** | `/stay/me`: the button (with short dates, "Your stay · 10–24 Jan") that replaces Stay with us once someone has a current or upcoming stay | My booking, My stay |
+| **Join the portal** | a button for visitors and explorers, first, beside Stay with us (the Welcome, the menu, the phone strip, the Dashboard) | Sign up (as the choice), Create account (as this button) |
+| **Approve** / **Approved** | the team's yes to a stay (the button, the status, the team's emails and log); **Approve or decline** on the stay page | Confirm, Confirmed (team side). Guests read **Confirmed** on their page and emails; other requests (join, a booking request) keep **Accept / Decline** |
+| **On site** · **Away** | Where they are: the status On site, the tier On site and the team's word (**Where they are**: From bookings · On site · Away · Test account) are one word. Someone the team marks On site with no stay (who lives here) shows under On site in People | Staying, Here, here now, resident, living here (for a person) |
+| **Hours a week** · **Bed and food** · **Food** | work-trade in numbers (lib/work-trade.ts, #128): **20+ hours a week pay for a dorm bed** and the stay pays **food, $20 a day**; a nicer place costs **the difference from a dorm bed plus food** (Sonia, 28 Nov, to align with the hospitality lead). Under 20 the room's price applies (what fewer hours take off is the pricing proposal, not decided). People shows Hours a week and Food; To be paid is what work-trade leaves (marked **food** or **difference + food**) until the team sets a total | Time (as a label), full exchange, contribution (for the hours) |
+| **hospitality lead** | the lead of the circle that hosts stays (`circles.duties = 'hosting'`): sees and moves stays before an admin's yes, never approves. In the team's emails: "an admin or the hospitality lead" | host, the hosting circle's lead |
+| **the team** | to a guest, everyone who looks after their stay ("Write to the team") | names of roles in what a guest reads |
+| **Booker** · **Placeholder profile** | on the stay page: the person who sent the request; a profile made for someone with no account yet | Booked (for the person), Guest profile |
 
 With v4, the old addresses (`/blueprint`, `/accommodation`, `/resources`, `/admin/users`) redirect permanently to
 these. Without v4 they stay as they are. Achievements leaves the menu (under your name, until badges show on
@@ -80,7 +99,7 @@ board. Table and column names stay as they are; only the words change.
 | **agreement** | An offer to help on a task, with what you give and get: proposed → **accepted** / **declined** | collaboration proposal, support |
 | **proposal** | Only in Governance: something put to a decision | |
 | **decision** | A proposal that was approved; also its note in the second brain | |
-| **Accept / Decline** | Answering any request | Reject, Rejected |
+| **Accept / Decline** | Answering a request (join, a booking request); a stay is **Approved** / **Declined** | Reject, Rejected |
 
 ## Governance
 
@@ -110,13 +129,14 @@ The way in, the same words on Join, the menu's next step and My dashboard (desig
 | **visitor** | Someone looking around who isn't signed in | guest |
 | **Start joining** | The button, and the Join page's heading | Join application, M05 |
 | **Get to know us · About you** | The two join steps (decisions #80, #90, #93; three with **Apply** without the design review): read the values and agree to honor them (**I agree to honor these values**, #101); About you in three short screens (about you · what you're good at and curious about · what you'd like and what you value), the last ending with **Join the community** (#103); until 25 Nov a third step, Apply: send your application. As titles: "Get to know us", "Tell us about you", "Send your application" | Values · Profile · Application (until 23 Nov), buddy matching (dropped) |
-| **steward** | An admin who welcomes new people and reviews join applications (Sonia, 2026-11-22). Same family as **Community stewards**. Lowercase on screens: "A steward reads your application". Which admins are stewards is the community's, never named in core | the community team, the team, reviewer |
+| **steward** | An admin who welcomes new people and reviews join applications (Sonia, 2026-11-22). Same family as **Community stewards**. Lowercase on screens: "A steward reads your application". Which admins are stewards is the community's, never named in core | the community team, the team, reviewer, a circle lead (for joining). "The team" stays the word for a guest's hosts (see **the team**) |
 | **{community} Portal** · **your {community} Portal account** | What people call the portal and their account on every screen and email they read ("Protopia Portal", "your Protopia Portal account"). The community's name comes from the config, never from core. Sonia, 2026-11-28 | MyCoNet (that's the software's name: code, docs and core only), the platform, your MyCoNet account |
 | **Joining at once** (`joinAtOnce`) | Joining the portal online is instant: Welcome, then six short screens, **Sign up · Check your email · A photo and one line · What are you up to in this world? · A bit more about you · You're in**. Finishing makes the person a **joining member** straight away: no application, no steward (decision #107). Values are agreed to when booking a stay, not here (Sonia, 28 Nov) | Join application, Send application, steward review (for this way in) |
 | **Sign up** | The onboarding's own name for making a **{community} Portal account**: name, email, password, nothing else. Every **Create account** link opens it | Register, Join the community (as a button here) |
 | **Look around** | On Welcome: go on without an account (About) | Browse as guest |
 | **Skip for now** | From the photo screen on, every screen can be skipped | Later (except the top bar's way out, **Later**) |
 | **Show me to other members** | The person's own switch on **You're in** (and later on the profile): off until they choose. On, they are listed on Members, in search and in the counts. Not the admins' **approved**, which is about people an admin added (`show_to_members` in the database) | Make my profile public, visible, approved |
+| **Who sees this** · **Anyone** · **Members** · **On site with me** · **Only me** | The eye on each section of Edit profile (`sectionVisibility`) and its four levels: **Anyone** also people who aren't signed in; **Members** everyone who has joined, here or away (the extended community and people on site); **On site with me** only people staying here while you are, and only while you both are; **Only me** nobody else, the team neither. Short on the eye button: Anyone · Members · On site · Only me. **You and {community}** says **Team** (you and the team). While **Show me to other members** is off, nothing goes beyond people on site. Your own profile: "Members see this · change" | Public, private, visibility, privacy settings, audience, Full members / Joining members and up / Everyone signed up (Growth's old five)
 | **invited by** | Whose invite link someone signed up from (`/join?invite=<username>`), kept on the profile, never asked. **Invite someone** on You're in copies your own link | referrer, sponsor, how did you hear (for members) |
 | **Join the community** / **You've asked to join** | The last button of About you, and the state while a steward welcomes you (decision #103). Joining means the extended community: part of it even when you're not there in person. Stewards still call it an application (Admin › Applications) | Send application, Your application is in, Submit, Under review |
 
@@ -132,9 +152,12 @@ Not "Seeks", not "Needs". A skill you tap **share** becomes an offer (#90).
 | **Personality and signs** | Myers-Briggs, Big Five, Sun, Moon and Rising, Human Design, Gene Key, Mayan sign: one profile tab (#91) | Archetypes as a tab name |
 | **Your values** | A person's values as names, a word or two each (#92) | Core Values & Principles |
 | **Where do you call home?** · **city** | The places a person calls home, picked from a list of cities or typed; several allowed (#97, #98) | town, location, based in |
-| **About · Skills and interests · Offers and requests · Personality and signs · Growth · Travel · Links** | The profile's seven tabs, the same in Edit profile (#91) | Basic Info, Values & Purpose, Goals & Growth | A booking that needs approval is a **booking request**.
+| **About · Skills and interests · Offers and requests · Personality and signs · Growth · Travel · Links** | The profile's seven tabs, the same in Edit profile (#91) | Basic Info, Values & Purpose, Goals & Growth |
 | **You and {community}** | Edit profile's tab for a community that hosts people (`hostingQuestions`, #108), after Offers and requests. Three groups: **Coming here** (What brings you to {community}? · Do you have daily work commitments? No · Yes, part-time · Yes, full-time), **Food** (Diet: No restrictions · Vegetarian · Vegan · Gluten-free · Other; Allergies, or None), **Experience and ideas** (Experience with work exchange, farms or communities; Ideas or projects you'd like to start here, each one **Suggest as a task**). A stay request asks the same questions, filled in | Intake, onboarding form, dietary requirements |
 | **Keep me posted** | "News and events by email": a box on Edit profile's Links tab (and later on a stay's last screen) | Newsletter, subscribe, mailing list |
+| **Explorer** · **Guest** · **On site** · **Extended community** | Where someone is, with member tiers on (#114): **Explorer** hasn't joined and has no stay; **Guest** has a stay coming and hasn't joined; **On site** a stay or room booking covers today; **Extended community** joined, or stayed before, and isn't here now. Shown instead of "Joining member" and "Member"; roles still decide voting and leading | Visitor (as a label), resident, alumni, tier names in code |
+| **On site now** · **members** | The two numbers everyone may see, visitors too: people on site now (children and companions included) and members (everyone who has joined) | residents, population |
+| **Stayed at {community}: Mar–May 2026** | The months of someone's stays on their profile, never the room or the price | Past bookings, stay history |
 
 ## Recognition
 
@@ -143,7 +166,7 @@ Not "Seeks", not "Needs". A skill you tap **share** becomes an offer (#90).
 | **badge** | Something you earn, shown on Achievements | award |
 | **points** | Logged in `points_log`; shown only where the community turns on the `points` switch | |
 | — | Reputation isn't stored or shown | reputation |
-| **contribute** | A plain verb ("what you'll contribute") | Contributions (as a module) |
+| **contribute** | A plain verb ("what you'll contribute", "contribute time") | Contributions (as a module, or for work-trade) |
 
 ## Places and things
 
@@ -157,6 +180,12 @@ always shown in plain words (`web/src/modules/m15-bookings/lib/tag-labels.ts`, t
 `dorm-1` → **Dorm 1**, `dorm-2` → **Dorm 2**, `dorm-bed` → **Dorm bed**, `main-space` → **Main space**,
 `private-room` → **Private room**, `female` → **Women only**, `male` → **Men only**; any other tag is sentence-cased
 (`outdoor` → **Outdoor**). Never show the slug.
+
+**available** for a place to stay (or a tool) that nobody has booked: "Glass house 1 is available", "Available from
+28 Nov", "When it's available", "Available beds", "Nothing they wanted was available"; its opposite on a calendar is
+**booked** (the key: Available · Booked). Never **free** for this: next to prices it reads as no charge (Sonia,
+2026-11-28: "use 'available' when talking about accommodation availability, free is confusing when also listing
+prices"). **free** only means no charge.
 
 ## Knowledge and the assistant
 

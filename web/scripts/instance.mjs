@@ -49,11 +49,21 @@ export function loadInstance() {
   }
   if (cfg.knowledge?.repo && !/^[\w.-]+\/[\w.-]+$/.test(cfg.knowledge.repo)) problems.push('knowledge.repo: "owner/repo"')
   if (cfg.assistant?.secondBrain && !cfg.knowledge?.repo) problems.push('assistant.secondBrain needs knowledge.repo (the second brain)')
+  if (cfg.sectionVisibility && !(cfg.design === 'v4' && cfg.designReview)) problems.push('sectionVisibility needs "design": "v4" and "designReview": true (the eyes sit in the design review\'s Edit profile)')
   if (cfg.hostingQuestions && !(cfg.design === 'v4' && cfg.designReview)) problems.push('hostingQuestions needs "design": "v4" and "designReview": true (the questions sit in the design review\'s Edit profile)')
   const mail = cfg.meetings?.notesEmail
   if (mail) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.from ?? '')) problems.push('meetings.notesEmail.from: an email address')
     if (!mail.smtpHost) problems.push('meetings.notesEmail.smtpHost is required (e.g. "smtp.gmail.com")')
+  }
+  const sr = cfg.stays
+  if (sr) {
+    if (sr.meetLink && !/^https:\/\//.test(sr.meetLink)) problems.push('stays.meetLink: an https:// link')
+    if (sr.agreements?.url && !/^https:\/\//.test(sr.agreements.url)) problems.push('stays.agreements.url: an https:// link')
+    if (sr.deposit && !(Number(sr.deposit.max) >= 0 && Number(sr.deposit.percent) >= 0 && Number(sr.deposit.percent) <= 100)) problems.push('stays.deposit: { "max": 500, "percent": 50 }')
+    if (sr.holdDays !== undefined && !(Number.isInteger(sr.holdDays) && sr.holdDays >= 1 && sr.holdDays <= 30)) problems.push('stays.holdDays: a whole number of days, 1–30')
+    if (sr.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sr.email.from ?? '')) problems.push('stays.email.from: an email address')
+    if (sr.teamEmail !== undefined && !((typeof sr.teamEmail === 'string' || Array.isArray(sr.teamEmail)) && teamEmails(sr).every(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))) problems.push('stays.teamEmail: an email address, or a list of them')
   }
   if (problems.length) throw new Error(`instance/config.jsonc:\n  - ${problems.join('\n  - ')}`)
   return cfg
@@ -81,6 +91,30 @@ function gitSha() {
   try { return execSync('git rev-parse HEAD', { cwd: WEB, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch { return '' }
 }
 
+/** "stays.teamEmail": one address or a list, as a list (empty when unset) */
+function teamEmails(sr) {
+  const v = sr?.teamEmail
+  return (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).map(e => String(e).trim()).filter(Boolean)
+}
+
+/** What the browser may see of the stays module's settings ("stays"; nothing secret lives there): the known keys only */
+function staysPublic(sr) {
+  const details = Array.isArray(sr.wise?.details) ? sr.wise.details.filter(d => d && typeof d.label === 'string').map(d => ({ label: d.label, value: String(d.value ?? '') })) : []
+  return {
+    meetLink: sr.meetLink ?? '',
+    deposit: { max: Number(sr.deposit?.max ?? 500), percent: Number(sr.deposit?.percent ?? 50) },
+    holdDays: Number(sr.holdDays ?? 3),
+    wise: { details },
+    turnstileSiteKey: sr.turnstileSiteKey ?? '',
+    agreements: {
+      version: String(sr.agreements?.version ?? ''), url: sr.agreements?.url ?? '', title: sr.agreements?.title ?? 'Community Agreements',
+      note: sr.agreements?.note ?? '', stayNote: sr.agreements?.stayNote ?? '',
+    },
+    food: { perDay: Number(sr.food?.perDay ?? 0), fromHours: Number(sr.food?.fromHours ?? 20) },
+    sheetName: typeof sr.sheetName === 'string' ? sr.sheetName.slice(0, 40) : '',
+  }
+}
+
 function publicEnv(cfg) {
   return {
     NEXT_PUBLIC_SUPABASE_URL: cfg.supabase.url,
@@ -97,14 +131,18 @@ function publicEnv(cfg) {
     NEXT_PUBLIC_DESIGN_REVIEW: cfg.designReview ? '1' : '',
     // Joining is instant, in six short screens, with no steward (core/lib/instance.ts › JOIN_AT_ONCE): "1" = on
     NEXT_PUBLIC_JOIN_AT_ONCE: cfg.joinAtOnce ? '1' : '',
+    // Member tiers: who is on site and who is extended community, and who sees whom (core/lib/instance.ts › MEMBER_TIERS)
+    NEXT_PUBLIC_MEMBER_TIERS: cfg.tiers ? '1' : '',
     // Who edits the Blueprint: "admins" = admins only; empty = admins and circle leads (core/lib/roles › canEditBlueprint)
     NEXT_PUBLIC_BLUEPRINT_EDITORS: cfg.blueprintEditors ?? '',
     NEXT_PUBLIC_BRAND_MARK: cfg.brandMark ?? '',
     // What a stay costs on top of each place's own rates: "stays": { currency, vatPercent, longStay, notes }
     // (modules/m15-bookings/lib/pricing.ts › STAY_RULES)
-    NEXT_PUBLIC_STAY_RULES: cfg.stays ? JSON.stringify(cfg.stays) : '',
+    NEXT_PUBLIC_STAY_RULES: cfg.stays ? JSON.stringify({ currency: cfg.stays.currency, vatPercent: cfg.stays.vatPercent, longStay: cfg.stays.longStay, notes: cfg.stays.notes }) : '',
     // The community's time zone, for dates said in meetings ("by Friday") and task times
     COMMUNITY_TIME_ZONE: cfg.timeZone ?? 'UTC',
+    // The same for the browser, so a time drawn on the server and in the browser is the same (hydration, React #418)
+    NEXT_PUBLIC_COMMUNITY_TIME_ZONE: cfg.timeZone ?? 'UTC',
     // The community's second brain on GitHub (meeting notes are saved there); the token is the
     // SECOND_BRAIN_GITHUB_TOKEN secret
     ...(cfg.knowledge?.repo ? { KNOWLEDGE_REPO: cfg.knowledge.repo, KNOWLEDGE_BRANCH: cfg.knowledge.branch ?? 'main', KNOWLEDGE_MEETINGS_FOLDER: cfg.knowledge.meetingsFolder ?? 'operations/meetings', KNOWLEDGE_BOARD_FOLDER: cfg.knowledge.boardFolder ?? 'operations/board' } : {}),
@@ -117,11 +155,21 @@ function publicEnv(cfg) {
       MEETINGS_SMTP_PORT: String(cfg.meetings.notesEmail.smtpPort ?? 465),
       MEETINGS_EMAIL_ALWAYS_TO: (cfg.meetings.notesEmail.alwaysTo ?? []).join(','),
     } : {}),
+    // The stays module (modules/m20-stays/lib/config.ts): its public settings, only when "stays.requests" is on
+    NEXT_PUBLIC_STAY_REQUESTS: cfg.stays?.requests === true ? JSON.stringify(staysPublic(cfg.stays)) : '',
+    // Its emails (server only; the password is the STAYS_SMTP_PASSWORD secret)
+    ...(cfg.stays?.requests === true && cfg.stays.email ? {
+      STAYS_EMAIL_FROM: cfg.stays.email.from, STAYS_SMTP_HOST: cfg.stays.email.smtpHost ?? 'smtp.gmail.com', STAYS_SMTP_PORT: String(cfg.stays.email.smtpPort ?? 465),
+    } : {}),
+    // Where the team's emails go (lib/mail.ts › teamEmails), comma-separated; empty = every admin and the hospitality lead(s)
+    ...(cfg.stays?.requests === true ? { STAYS_TEAM_EMAIL: teamEmails(cfg.stays).join(',') } : {}),
     // The commit this build came from: /api/version reports it, and the deploy check compares it
     NEXT_PUBLIC_GIT_SHA: gitSha(),
     // The community hosts people on site: Edit profile asks what brings you, daily work, experience, ideas, diet
     // and allergies, and "Keep me posted" (core/lib/instance.ts › HOSTING_QUESTIONS): "1" = on
     NEXT_PUBLIC_HOSTING_QUESTIONS: cfg.hostingQuestions ? '1' : '',
+    // Who sees each section of a profile, chosen per section (core/lib/instance.ts › SECTION_VISIBILITY): "1" = on
+    NEXT_PUBLIC_SECTION_VISIBILITY: cfg.sectionVisibility ? '1' : '',
   }
 }
 

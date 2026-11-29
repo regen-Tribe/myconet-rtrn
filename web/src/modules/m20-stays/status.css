@@ -1,0 +1,32 @@
+/* One colour per status (decision #116). Asking: blues · Booked: yellow to green to teal · Here: violet, solid ·
+   Done: greys and reds. Use with `stc stc--<status>`; read var(--st-bg) and var(--st-ink). */
+.stc--lead { --st-bg: #eef1fb; --st-ink: #4a5b8c; --st-dot: #8d9cc9; }
+.stc--new { --st-bg: #d6e4ff; --st-ink: #2350b0; --st-dot: #3d6fe0; }
+.stc--talking { --st-bg: #d4f0fb; --st-ink: #1f6f8b; --st-dot: #2ea3c9; }
+.stc--call_booked { --st-bg: #dfe2ff; --st-ink: #3d47a8; --st-dot: #5c66d6; }
+.stc--confirmed { --st-bg: #fff0b3; --st-ink: #7a5b00; --st-dot: #e0b400; }
+.stc--waiting_list { --st-bg: #ffe4cc; --st-ink: #8a4b12; --st-dot: #e8873a; }
+.stc--deposit_paid { --st-bg: #e6f5c9; --st-ink: #4d6b12; --st-dot: #8bbf2a; }
+.stc--fully_paid { --st-bg: #d3f1dc; --st-ink: #2e7a4a; --st-dot: #3bab68; }
+.stc--arriving { --st-bg: #ccefe8; --st-ink: #1d6b5c; --st-dot: #2aa58e; }
+.stc--on_site { --st-bg: #7c4ddb; --st-ink: #ffffff; --st-dot: #7c4ddb; }
+.stc--left { --st-bg: #ebeef7; --st-ink: #5d6380; --st-dot: #9aa0b8; }
+.stc--not_coming { --st-bg: #f3e8ea; --st-ink: #8a5a63; --st-dot: #c49aa2; }
+.stc--declined { --st-bg: #ffe0db; --st-ink: #a3321f; --st-dot: #e0533a; }
+
+/* A pill in its status's colours */
+.ct-st.stc { background: var(--st-bg); color: var(--st-ink); }
+/* A dot in its status's colour (chips, legend) */
+.stc-dot { display: inline-block; width: 9px; height: 9px; border-radius: 999px; background: var(--st-dot); flex: none; }
+/* Filter chips that are also the legend: grouped by phase, coloured when on */
+.phs { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.phs-group { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.phs-group > b { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-4); font-weight: 600; margin-right: 2px; }
+.phs .ct-chip { gap: 6px; height: 30px; }
+.phs .ct-chip.stc.on { background: var(--st-bg); color: var(--st-ink); box-shadow: inset 0 0 0 1.5px var(--st-dot); }
+.phs .ct-chip.stc.on span { color: inherit; opacity: .75; }
+@media (max-width: 640px) { .phs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; } .phs-group { flex-wrap: nowrap; } }
+/* Pipeline: each column topped with its status's colour */
+.sty-col.stc { box-shadow: inset 0 3px 0 var(--st-dot); }
+.sty-col.stc h3 { display: flex; align-items: center; gap: 6px; }
+.sty-pipe__pick button { display: inline-flex; align-items: center; gap: 6px; }

@@ -16,6 +16,7 @@ import { Button, Icon, IconTile, InlineIcon, StatusPill, Tag } from '@/core/comp
 import { CATEGORY_ICON } from './BookingsV4'
 import { PhotoStrip } from '@/core/components/PhotoStrip'
 import { StayCalendar } from './StayCalendar'
+import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { STAY_RULES, estimateStay, fmtMoney, ratesFor } from './lib/pricing'
 
 const sectionLabel: React.CSSProperties = {
@@ -152,9 +153,9 @@ export function ItemModal({
             <div>
               <div className="v4-eyebrow">Availability</div>
               {!userId ? (
-                <p className="v4-hint"><Link href="/auth/login">Sign in</Link> to see when it’s free and book it.</p>
+                <p className="v4-hint"><Link href="/auth/login">Sign in</Link> to see when it’s available and book it.</p>
               ) : !canSee ? (
-                <p className="v4-hint">You’ll see which nights are free once you’ve joined.</p>
+                <p className="v4-hint">You’ll see which nights are available once you’ve joined.</p>
               ) : (
                 <StayCalendar today={now} checkIn={start} checkOut={end}
                   stays={upcoming.map(b => ({ starts_at: b.starts_at, ends_at: b.ends_at, mine: b.user_id === userId }))}
@@ -178,7 +179,7 @@ export function ItemModal({
           <div>
             <div className="v4-eyebrow">Booked times</div>
             {!userId ? (
-              <p className="v4-hint"><Link href="/auth/login">Sign in</Link> to see when it’s free and book it.</p>
+              <p className="v4-hint"><Link href="/auth/login">Sign in</Link> to see when it’s available and book it.</p>
             ) : !canBook(role) && upcoming.length === 0 ? (
               <p className="v4-hint">The schedule is visible to joining members and above.</p>
             ) : upcoming.length === 0 ? (
@@ -196,7 +197,15 @@ export function ItemModal({
           </div>
           )}
 
-          {userId && item.is_active && (
+          {/* Stays (M20): with the module on, a place to stay is asked for through Plan a stay (a stay record, the
+              team's yes, Finish booking), with this room and the picked dates filled in; no booking straight from here */}
+          {onCalendar && STAYS_ON && item.is_active && (
+            <div className="stay-plan">
+              <Button icon="bed" href={`/book?room=${item.id}${start && end ? `&from=${start}&to=${end}` : ''}`}>Plan a stay here</Button>
+              <span className="v4-hint">{start && end ? 'Your dates come with you.' : 'Pick your dates on the next screen.'}</span>
+            </div>
+          )}
+          {!(onCalendar && STAYS_ON) && userId && item.is_active && (
             canBook(role) ? (
               done ? (
                 <div className="v4-done"><Icon name="check" size={18} /><span>{done}</span></div>
@@ -293,7 +302,7 @@ export function ItemModal({
         <div>
           <div style={sectionLabel}>Booked times</div>
           {!userId ? (
-            <div style={{ fontSize: 13, color: 'var(--ink-3)' }}><Link href="/auth/login" style={{ color: 'var(--bk-accent)', fontWeight: 600 }}>Sign in</Link> to see when it’s free and book it.</div>
+            <div style={{ fontSize: 13, color: 'var(--ink-3)' }}><Link href="/auth/login" style={{ color: 'var(--bk-accent)', fontWeight: 600 }}>Sign in</Link> to see when it’s available and book it.</div>
           ) : !canBook(role) && upcoming.length === 0 ? (
             <div style={{ fontSize: 13, color: 'var(--ink-3)' }}>The schedule is visible to joining members and above.</div>
           ) : upcoming.length === 0 ? (

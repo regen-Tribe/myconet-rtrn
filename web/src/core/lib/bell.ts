@@ -4,6 +4,7 @@ import { isAdmin, isCircleAdmin, isFullMember, isJoiningOrAbove } from './roles'
 import { evalLayers, type Vote } from './proposal-checks'
 import { fmtTaskWhen, isTaskOverdue, taskDate } from './tasks'
 import { moduleOn } from './modules'
+import { BOOKING_REQUESTS } from './nav'
 
 /**
  * What the bell in the top bar shows (AppTopBar › BellPanel). Nothing is stored for it:
@@ -119,7 +120,7 @@ export async function loadBell(supabase: SupabaseClient, userId: string, role: s
   const apps = appsRes.count ?? 0
   if (apps) needs.push({ key: 'applications', icon: 'inbox', title: `${plural(apps, 'join application')} to review`, line: 'Circle leads and admins', href: '/admin/applications' })
   const bookings = bookingsRes.count ?? 0
-  if (bookings) needs.push({ key: 'bookings', icon: 'bed', title: `${plural(bookings, 'booking request')} to answer`, line: 'Admins', href: '/admin/bookings' })
+  if (bookings) needs.push({ key: 'bookings', icon: 'bed', title: `${plural(bookings, 'booking request')} to answer`, line: 'Admins', href: BOOKING_REQUESTS.href })
 
   // ── Activity (last 7 days) ──
   const weekAgo = Date.now() - 7 * DAY

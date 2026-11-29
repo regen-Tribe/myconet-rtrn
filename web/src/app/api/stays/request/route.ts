@@ -1,0 +1,103 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { chosenLabel } from '@/modules/m20-stays/book/kinds'
+import { createClient } from '@/core/lib/supabase/server'
+import { createServiceClient } from '@/core/lib/supabase/service'
+import { STAYS_ON } from '@/modules/m20-stays/lib/config'
+import { createStay } from '@/modules/m20-stays/lib/create'
+import { clientIp, publicBookingOpen, turnstileOk, withinLimits } from '@/modules/m20-stays/lib/guard'
+import { parseStayInput, parseVia } from '@/modules/m20-stays/lib/input'
+import { appUrl, sendStayMessage } from '@/modules/m20-stays/lib/mail'
+import { toGuest, toTeam } from '@/modules/m20-stays/lib/messages'
+import { sourceLabel, todayKey } from '@/modules/m20-stays/lib/show'
+import { stayLink } from '@/modules/m20-stays/lib/tokens'
+import { keepStayPhoto, readPhoto, setAvatar } from '@/modules/m20-stays/lib/photo'
+
+/**
+ * A stay request: from the public booking link (no account: Turnstile and limits per email and per address; nothing
+ * joins a profile until the private link is opened) or Plan a stay (signed in: the booker is the person). Sends
+ * "We got your request" with the private link, and tells admins and the hospitality lead.
+ */
+export async function POST(req: NextRequest) {
+  if (!STAYS_ON) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const mine = await createClient()
+  const { data: { user } } = await mine.auth.getUser()
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>
+  const ip = clientIp(req)
+  const service = createServiceClient()
+
+  // Signed in, the booker is the account: their name and email come from it, not the form
+  if (user) {
+    const { data: me } = await mine.from('user_profiles').select('first_name, last_name').eq('id', user.id).maybeSingle()
+    const people = Array.isArray(body.people) ? [...body.people] : []
+    people[0] = { ...(people[0] as object ?? {}), firstName: (people[0] as { firstName?: string })?.firstName || me?.first_name || 'Me', lastName: me?.last_name ?? '', email: user.email, isChild: false }
+    body.people = people
+  } else if (!publicBookingOpen()) {
+    return NextResponse.json({ error: 'Booking online opens soon. Write to us on WhatsApp, or sign in to plan a stay.' }, { status: 403 })
+  } else if (!(await turnstileOk(body.turnstile, ip))) {
+    return NextResponse.json({ error: 'We could not check that you are not a robot. Please try again.' }, { status: 400 })
+  }
+
+  const parsed = parseStayInput(body, { needEmail: true, needPhone: true, needAbout: true, today: todayKey() })
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+  // The photo (optional), checked before anything is saved
+  const photo = readPhoto(body.photo)
+  if (photo && !photo.ok) return NextResponse.json({ error: photo.error }, { status: 400 })
+  const input = parsed.value
+  if (!user) {
+    const over = await withinLimits(service, 'request', ip, input.people[0].email)
+    if (over) return NextResponse.json({ error: over }, { status: 429 })
+  }
+
+  // The room must be a place to stay that's open for booking
+  // For the team's email: the place as they chose it. A shared kind ("Female dorm") with several beds or rooms: the
+  // system picked one, so it says "Female dorm, any bed" rather than naming that bed. A whole place (a glass house, the
+  // bamboo house: the "cabin" tag) is chosen as itself, so it's named: "Glass house 2"
+  let roomName: string | null = null
+  if (input.itemId) {
+    const { data: item } = await service.from('booking_items').select('name, category, is_active, tags, capacity').eq('id', input.itemId).maybeSingle()
+    if (!item || item.category !== 'accommodation' || !item.is_active) return NextResponse.json({ error: 'That room can no longer be booked. Pick another.' }, { status: 400 })
+    const { data: all } = await service.from('booking_items').select('name, tags').eq('category', 'accommodation').eq('is_active', true)
+    roomName = chosenLabel({ name: item.name, tags: (item.tags as string[] | null) ?? [], capacity: item.capacity as number | null },
+      (all ?? []).map(x => ({ name: x.name as string, tags: (x.tags as string[] | null) ?? [] })))
+  }
+
+  // Where it came from: the link says (a channel, or the member who shared it); a signed-in person needs no link
+  const via = parseVia(body.via)
+  let sourceBy: string | null = null
+  if (via.username) {
+    const { data: p } = await service.from('user_profiles').select('id').eq('username', via.username).maybeSingle()
+    sourceBy = p?.id ?? null
+  }
+  const source = user && !via.channel ? { channel: 'portal', by: null, note: null } : { channel: via.channel ?? (input.answers.heard_from ? 'asked' : null), by: sourceBy, note: via.note }
+
+  let stay: { id: string; ref: string; token: string }
+  try {
+    stay = await createStay(service, input, {
+      enteredVia: user ? 'portal' : 'link', createdBy: user?.id ?? null, vouched: !!user, bookerProfileId: user?.id ?? null, source,
+    })
+  } catch (e) {
+    console.error('stay request', e)
+    return NextResponse.json({ error: 'We could not save your request. Please try again in a minute.' }, { status: 500 })
+  }
+
+  // Signed in: their profile photo (when they chose one here); otherwise kept privately with the stay, for the team
+  if (photo?.ok) {
+    if (user) await setAvatar(service, user.id, photo)
+    else {
+      const { data: booker } = await service.from('stay_people').select('id').eq('stay_id', stay.id).eq('is_booker', true).maybeSingle()
+      if (booker) await keepStayPhoto(service, stay.id, booker.id, photo)
+    }
+  }
+
+  const link = stayLink(appUrl(), stay.token)
+  const s = { check_in: input.checkIn, check_out: input.checkOut }
+  const waiting = input.nothingFree && !input.itemId
+  await sendStayMessage(service, stay.id, [input.people[0].email!], waiting ? toGuest.waitingList(s, link) : toGuest.requestSent(s, link), 'guest')
+  const name = [input.people[0].firstName, input.people.length > 1 ? `+ ${input.people.length - 1}` : ''].filter(Boolean).join(' ')
+  await sendStayMessage(service, stay.id, 'team',
+    toTeam.newRequest(name, [input.people[0].firstName, input.people[0].lastName].filter(Boolean).join(' '), s, roomName, input.hoursPerWeek,
+      sourceLabel(source.channel, source.note, null, input.answers.heard_from), `${appUrl()}/admin/stays/${stay.id}`), 'team')
+
+  // Signed in, the request is theirs already: they go straight to it. Otherwise only the email holds the link
+  return NextResponse.json({ ok: true, email: input.people[0].email, waiting, link: user ? `/stay/${stay.token}` : null })
+}

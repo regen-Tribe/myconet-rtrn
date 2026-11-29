@@ -9,13 +9,14 @@ import {
   type IconName, type Status,
 } from '@/core/components/v4'
 import type { Booking, BookingCategory, BookingItem, BookingsTab, AroundPlace } from './types'
-import { CATEGORY_META, STATUS_META, canManageItem, fmtBookingRange, personName } from './lib/inventory'
+import { CATEGORY_META, STATUS_META, canManageItem, fmtBookingRange, personName, type BookingScope } from './lib/inventory'
 import AmenitiesMap from './AmenitiesMap'
 import { KIND_META, isKind } from '@/modules/m19-map/lib/places'
 import { SpaceTabs } from '@/core/components/SpaceTabs'
 import { tagLabel } from './lib/tag-labels'
 import { estimateStay, fmtMoney, fromPrice, ratesFor } from './lib/pricing'
 import { PhotoEdit, SPACE_PURPOSE, SPACE_TITLE, SpaceBar, SpaceNote, type FilterGroup, type SpaceView } from './SpaceReview'
+import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 
 /**
  * Amenities & tools and Admin › Bookings in the v4 look (Sonia's prototype, 19 Nov). Same data, rules and
@@ -33,6 +34,9 @@ const STATUS_PILL: Record<Booking['status'], Status> = { pending: 'review', conf
 
 export type BookingsV4Model = {
   admin: boolean
+  /** Inside Stays › Rooms: no page header of its own */
+  embedded?: boolean
+  scope?: BookingScope
   heading: string
   categories: BookingCategory[]
   activeItems: BookingItem[]
@@ -82,13 +86,19 @@ export default function BookingsV4({ vm, modals }: { vm: BookingsV4Model; modals
   if (DESIGN_REVIEW && !vm.admin) return <SpaceReviewPage vm={vm} modals={modals} />
 
   return (
-    <div className="v4-page">
-      <PageHeader
+    <div className={vm.embedded ? undefined : 'v4-page'}>
+      {!vm.embedded && <PageHeader
         eyebrow={vm.admin ? 'Admin' : 'Community'}
-        title={vm.admin ? 'Bookings' : vm.heading}
-        subtitle={vm.admin ? 'Who stays where, the requests waiting for you, and the inventory.' : counts}
-        actions={vm.isManager ? <Button icon="plus" onClick={vm.add}>Add item</Button> : undefined}
-      />
+        title={vm.admin ? (!STAYS_ON ? 'Bookings' : vm.scope === 'resources' ? 'Tools and spaces' : 'Places') : vm.heading}
+        subtitle={vm.admin
+          ? !STAYS_ON ? 'Who stays where, the requests waiting for you, and the inventory.'
+          : vm.scope === 'resources' ? <>Tools and spaces, who uses them when, and the requests for them. The rooms are in <Link href="/admin/bookings/rooms">Bookings › Rooms</Link>.</> : 'Rooms and their prices, tools and spaces, who stays where, and the requests for them.'
+          : counts}
+        actions={(STAYS_ON && !vm.admin) || vm.isManager ? <>
+          {STAYS_ON && !vm.admin && <Button icon="bed" href="/book">Stay with us</Button>}
+          {vm.isManager && <Button icon="plus" variant={STAYS_ON && !vm.admin ? 'secondary' : 'primary'} onClick={vm.add}>Add item</Button>}
+        </> : undefined}
+      />}
       {!vm.admin && <SpaceTabs on="amenities" />}
 
       {!vm.admin && !vm.userId && (
@@ -105,6 +115,7 @@ export default function BookingsV4({ vm, modals }: { vm: BookingsV4Model; modals
             <Chip on={adminView === 'requests'} onClick={() => setAdminView('requests')} count={vm.pending.length || undefined}>Requests</Chip>
             <Chip on={adminView === 'inventory'} onClick={() => setAdminView('inventory')}>Inventory</Chip>
             <Chip on={adminView === 'map'} onClick={() => setAdminView('map')}>Map</Chip>
+            {vm.embedded && vm.isManager && <Button size="sm" icon="plus" variant="secondary" onClick={vm.add}>Add a room</Button>}
           </ChipRow>
           {adminView === 'calendar' && <BookingsCalendar vm={vm} />}
           {adminView === 'requests' && <Requests vm={vm} />}
@@ -141,7 +152,7 @@ export default function BookingsV4({ vm, modals }: { vm: BookingsV4Model; modals
 function SpaceReviewPage({ vm, modals }: { vm: BookingsV4Model; modals: React.ReactNode }) {
   const router = useRouter()
   // An old link to /amenities?tab=manage opens Admin › Bookings, where requests and the inventory now live
-  useEffect(() => { if (vm.tab === 'manage') router.replace('/admin/bookings') }, [vm.tab, router])
+  useEffect(() => { if (vm.tab === 'manage') router.replace(STAYS_ON ? '/admin/bookings/tools' : '/admin/bookings') }, [vm.tab, router])
   const kindCount = (c: BookingCategory) => vm.activeItems.filter(i => i.category === c).length + (c === 'spaces' ? vm.around.length : 0)
   const inKind = (c: BookingCategory | null) => vm.activeItems.filter(i => !c || i.category === c)
   const on: SpaceView = vm.tab === 'mine' ? 'mine' : 'places'
@@ -184,7 +195,11 @@ function SpaceReviewPage({ vm, modals }: { vm: BookingsV4Model; modals: React.Re
           eyebrow="Community"
           title={SPACE_TITLE}
           subtitle={<>{SPACE_PURPOSE}<span className="spr-counts">{vm.categories.map(c => `${CATEGORY_META[c].label} ${kindCount(c)}`).join(' · ')}</span></>}
-          actions={vm.isManager ? <Button icon="plus" onClick={vm.add}>Add item</Button> : undefined}
+          actions={(STAYS_ON || vm.isManager) ? <>
+            {/* Stays (M20): Plan a stay opens the booking with its calendar of free nights */}
+            {STAYS_ON && <Button icon="bed" href="/book">Stay with us</Button>}
+            {vm.isManager && <Button icon="plus" variant={STAYS_ON ? 'secondary' : 'primary'} onClick={vm.add}>Add item</Button>}
+          </> : undefined}
         />
       </div>
 
@@ -277,7 +292,7 @@ function GroupCard({ vm, group }: { vm: BookingsV4Model; group: GroupEntry }) {
   const where = first.location ?? first.place?.name ?? null
   return (
     <div className="v4-card v4-item v4-item--group">
-      <ItemMedia photo={photo} category={first.category} badge={vm.now ? (free === 0 ? 'All in use now' : `${free} of ${group.items.length} free now`) : null} busy={free === 0} />
+      <ItemMedia photo={photo} category={first.category} badge={vm.now ? (free === 0 ? 'All in use now' : `${free} of ${group.items.length} available now`) : null} busy={free === 0} />
       <div className="v4-item__body">
         <b>{group.title}</b>
         <small>{[`${group.items.length} ${group.unit}s`, cap ? `${cap} ${cap === 1 ? 'person' : 'people'} each` : null, where, fromPrice(first.stay_prices)].filter(Boolean).join(' · ')}</small>

@@ -1,5 +1,5 @@
 import { createClient } from '@/core/lib/supabase/server'
-import { profileColumns, withProfileDetails } from '@/core/lib/public-profile'
+import { profileColumns, withProfileDetails, loadBios } from '@/core/lib/public-profile'
 import DiscoverClient from '@/modules/m01-network/DiscoverClient'
 import { LISTED } from '@/core/lib/listed'
 
@@ -18,7 +18,7 @@ export default async function DiscoverPage() {
   const [profilesRes, biosRes, myBioRes] = await Promise.all([
     profilesQuery,
     user
-      ? supabase.from('user_bio').select('*')
+      ? loadBios(supabase, null).then(data => ({ data }))
       : Promise.resolve({ data: [] }),
     user
       ? supabase.from('user_bio').select('*').eq('user_id', user.id).maybeSingle()

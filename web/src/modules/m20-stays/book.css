@@ -1,0 +1,451 @@
+/* Booking a stay and the private link (M20): phone first, one screen per step (decisions #96, #102 for Start
+   joining, the same rule for booking: Sonia, 28 Nov). Only the step's own content may scroll. */
+
+.sx { height: 100dvh; display: flex; flex-direction: column; background: var(--bg, #f1f4fc); overflow: hidden; }
+.sx-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; flex: none; }
+.sx-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 15px; min-width: 0; }
+.sx-brand img { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; }
+.sx-links { display: inline-flex; align-items: center; gap: 12px; font-size: 13px; }
+.sx-links a { color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+.sx-links a.sx-strong { font-weight: 600; color: var(--ink); }
+.sx-main { flex: 1; display: flex; flex-direction: column; min-height: 0; width: 100%; max-width: 560px; margin: 0 auto; overflow-y: auto; }
+/* A stay's private page inside the portal's shell (signed in): the shell's main scrolls, so the column fills the screen
+   under the top bar and lets the page grow; Back and Continue stay pinned to the bottom of the screen */
+.sx-main--shell { flex: none; min-height: calc(100dvh - var(--topbar-h)); overflow: visible; padding-top: 16px; }
+
+.sb { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.sb-progress { height: 3px; margin: 0 16px; border-radius: 3px; background: var(--ctl, #e3e8f4); flex: none; overflow: hidden; }
+.sb-progress span { display: block; height: 100%; background: var(--ink); transition: width .2s; }
+.sb-body { flex: 1; overflow-y: auto; padding: 16px 16px 8px; min-height: 0; }
+.sb-title { font-size: 24px; line-height: 1.2; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; text-wrap: balance; }
+.sb-help { font-size: 15px; color: var(--ink-3); margin: 0 0 14px; }
+.sb-note { font-size: 13px; color: var(--ink-3); margin: 8px 0 0; }
+.sb-label { font-size: 13px; color: var(--ink-3); margin: 12px 0 6px; }
+.sb-error { color: var(--red-ink, #a3321f); font-size: 13px; margin: 0; padding: 0 16px 6px; flex: none; }
+
+.sb-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg, #f1f4fc); }
+.sb-back { border: 0; background: none; font: inherit; font-size: 15px; color: var(--ink-2); padding: 12px 4px; cursor: pointer; }
+.sb-go { border: 0; border-radius: 999px; background: var(--btn, #2e6b45); color: #fff; font: inherit; font-size: 15px; font-weight: 600; height: 48px; padding: 0 26px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+.sb-go:disabled { opacity: .6; cursor: default; }
+
+.sb-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sb-chip { border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); height: 40px; padding: 0 16px; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.sb-chip.on { background: var(--ink); color: #fff; }
+.sb-tick { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--ink); margin: 12px 0 8px; cursor: pointer; }
+.sb-tick input { width: 20px; height: 20px; accent-color: var(--ink); }
+
+.sb-fields { display: grid; gap: 10px; }
+.sb-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.sb .v4-input { font-size: 16px; min-height: 48px; }
+.sb textarea.v4-input { min-height: 0; }
+
+.sb-rooms { display: grid; gap: 8px; }
+.sb-room { display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: 16px; background: var(--surface, #fff); text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.sb-room.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.sb-room img, .sb-room__ph { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; flex: none; background: var(--ctl, #e3e8f4); display: inline-flex; align-items: center; justify-content: center; }
+.sb-room__txt { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.sb-room__txt b { font-size: 15px; font-weight: 600; }
+.sb-room__txt small { font-size: 13px; color: var(--ink-3); }
+
+.sb-who { display: grid; gap: 8px; }
+.sb-person { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: center; }
+.sb-person--you { display: flex; gap: 8px; align-items: center; font-weight: 600; padding: 10px 2px; }
+.sb-age { max-width: 90px; }
+.sb-x { border: 0; background: none; width: 36px; height: 36px; border-radius: 999px; color: var(--ink-3); cursor: pointer; }
+
+.sb-check { display: grid; gap: 2px; background: var(--surface, #fff); border-radius: 16px; padding: 4px 14px; }
+.sb-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; }
+.sb-line + .sb-line { border-top: 1px solid var(--rule-soft, rgba(17,19,23,.08)); }
+.sb-line span { display: grid; gap: 1px; min-width: 0; }
+.sb-line small { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-4); }
+.sb-line b { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.sb-line button { border: 0; background: none; font: inherit; font-size: 13px; text-decoration: underline; color: var(--ink-2); cursor: pointer; flex: none; }
+.sb-turnstile { margin-top: 12px; }
+
+.sb-done { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
+.sb-done__mark { width: 56px; height: 56px; border-radius: 999px; background: var(--action, #d4f0dd); color: var(--action-ink, #235c3b); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+
+/* The private request page */
+.sp { padding: 8px 16px 24px; display: grid; gap: 12px; }
+.sp-card { background: var(--surface, #fff); border-radius: 20px; padding: 16px; display: grid; gap: 8px; }
+.sp-state { display: inline-flex; align-self: start; justify-self: start; border-radius: 6px; padding: 3px 8px; font-size: 13px; font-weight: 600; background: var(--ctl, #e3e8f4); color: var(--ink-2); }
+.sp-state--good { background: var(--action, #d4f0dd); color: var(--action-ink, #235c3b); }
+.sp-state--bad { background: var(--red, #ffe0db); color: var(--red-ink, #a3321f); }
+.sp h1 { font-size: 24px; line-height: 1.2; font-weight: 600; margin: 0; }
+.sp p { margin: 0; font-size: 15px; color: var(--ink-2); }
+.sp dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; font-size: 15px; }
+.sp dt { color: var(--ink-3); font-size: 13px; padding-top: 2px; }
+.sp dd { margin: 0; overflow-wrap: anywhere; }
+.sp-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sp-quiet { border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink-3); text-decoration: underline; cursor: pointer; padding: 8px 0; }
+.sp-field { display: grid; gap: 8px; }
+
+/* Finish booking */
+.sp-h2 { font-size: 18px; font-weight: 600; margin: 0; }
+.sb-go--sm { height: 40px; padding: 0 18px; font-size: 15px; justify-self: start; align-self: flex-start; }
+.sb-values .sb-line span em { font-style: normal; font-size: 13px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sb-values { max-height: 46dvh; overflow-y: auto; }
+.sb-doc { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--ink); text-decoration: underline; }
+.sb-file { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 12px; background: var(--ctl, #e3e8f4); font-size: 15px; cursor: pointer; overflow: hidden; }
+.sb-file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.sb-account { display: grid; gap: 8px; font-size: 15px; color: var(--ink-2); }
+.sb-account b { color: var(--ink); font-weight: 600; }
+
+/* The room step, one row per kind; the bed or room itself only if it matters to them */
+.sb-kind { display: grid; gap: 8px; }
+.sb-kind.on { background: var(--surface, #fff); border-radius: 16px; padding-bottom: 12px; }
+.sb-kind.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.sb-kind.on .sb-room { background: none; box-shadow: none; }
+.sb-units { display: grid; gap: 8px; padding: 0 12px; }
+.sb-units__label { font-size: 13px; color: var(--ink-3); }
+.sb-units .sb-chip { height: 36px; padding: 0 14px; font-size: 14px; }
+.sb-link { justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 14px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.sb-units .sb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* The place first (Sonia, 28 Nov): one card per kind, a pop-up with everything about it, then the dates */
+.pl-cards { display: grid; gap: 10px; }
+.pl-card { background: var(--surface, #fff); border-radius: 18px; overflow: hidden; display: grid; }
+.pl-card.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.pl-card__pick { display: grid; grid-template-columns: 96px 1fr auto; gap: 12px; align-items: center; border: 0; background: none; padding: 8px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.pl-card__pick img, .pl-card__ph { width: 96px; height: 80px; border-radius: 12px; object-fit: cover; background: var(--ctl, #e3e8f4); display: grid; place-items: center; color: var(--ink-3); }
+.pl-card__txt { display: grid; gap: 3px; min-width: 0; }
+.pl-card__txt b { font-size: 16px; font-weight: 600; }
+.pl-card__line { font-size: 13px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-card__price { font-size: 14px; color: var(--ink); font-weight: 500; }
+.pl-card__on { width: 28px; height: 28px; border-radius: 999px; background: var(--ink); color: #fff; display: grid; place-items: center; margin-right: 6px; }
+.pl-card__more { border: 0; border-top: 1px solid var(--rule-soft, rgba(17,19,23,.07)); background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink-2); padding: 10px 14px; text-align: left; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.pl-none { margin-top: 12px; }
+.sb-bar .pl-none { display: none; }
+.pl-ok { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--green, #d3f1dc); color: var(--green-ink, #2e7a4a); font-size: 15px; font-weight: 500; }
+.pl-nf { display: grid; gap: 8px; margin-top: 12px; }
+.pl-nf__say { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); font-size: 15px; font-weight: 500; }
+.pl-nf__list { display: grid; gap: 8px; }
+.pl-nf__alt { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; border: 0; border-radius: 14px; background: var(--surface, #fff); padding: 8px 12px 8px 8px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.pl-nf__alt img, .pl-nf__alt .pl-card__ph { width: 52px; height: 44px; border-radius: 10px; object-fit: cover; }
+.pl-nf__alt span { display: grid; gap: 2px; }
+.pl-nf__alt small { color: var(--ink-3); font-size: 13px; }
+.pl-nf .sb-row { flex-wrap: wrap; }
+/* The pop-up: one screen on a phone, scrolling inside */
+.pl-pop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: end center; }
+.pl-pop__scrim { position: absolute; inset: 0; border: 0; background: rgba(17,19,23,.4); cursor: pointer; }
+.pl-pop__box { position: relative; width: 100%; max-width: 560px; height: min(92dvh, 820px); background: var(--bg, #f1f4fc); border-radius: 24px 24px 0 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+.pl-pop__x { position: absolute; top: 12px; right: 12px; z-index: 2; width: 38px; height: 38px; border: 0; border-radius: 999px; background: rgba(255,255,255,.92); display: grid; place-items: center; cursor: pointer; color: var(--ink); }
+.pl-pop__scroll { overflow-y: auto; }
+.pl-pop__photos, .pl-pop .v4-strip__one { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.pl-pop__ph { display: grid; place-items: center; height: 180px; background: var(--ctl, #e3e8f4); color: var(--ink-3); }
+.pl-pop__body { padding: 16px 20px 20px; display: grid; gap: 8px; }
+.pl-pop__body h2 { margin: 0; font-size: 22px; font-weight: 600; }
+.pl-pop__body h3 { margin: 10px 0 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-4); font-weight: 600; }
+.pl-pop__desc { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); white-space: pre-line; }
+.pl-pop__inc { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 15px; }
+.pl-pop__inc li { display: flex; gap: 8px; align-items: center; }
+.pl-pop__prices { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface, #fff); border-radius: 14px; overflow: hidden; }
+.pl-pop__prices th, .pl-pop__prices td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--rule-soft, rgba(17,19,23,.07)); }
+.pl-pop__prices thead th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-4); font-weight: 600; }
+.pl-pop__prices th[scope="row"], .pl-pop__prices thead th:first-child { text-align: left; }
+.pl-pop__prices tr:last-child > * { border-bottom: 0; }
+.pl-pop__map { position: relative; border-radius: 14px; overflow: hidden; }
+.pl-pop__map img { width: 100%; display: block; }
+.pl-pop__map i { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 999px; background: #e0533a; box-shadow: 0 0 0 4px rgba(255,255,255,.85), 0 2px 8px rgba(0,0,0,.3); }
+.pl-pop__foot { padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: var(--surface, #fff); display: flex; }
+.pl-pop__choose { flex: 1; justify-content: center; }
+@media (min-width: 640px) {
+  .pl-pop { place-items: center; }
+  .pl-pop__box { border-radius: 24px; height: min(88dvh, 820px); }
+  .pl-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pl-card__pick { grid-template-columns: 1fr; }
+  .pl-card__pick img, .pl-card__ph { width: 100%; height: 150px; }
+  .pl-card__on { position: absolute; margin: 10px; }
+  .pl-card { position: relative; }
+  .pl-card__pick { position: relative; }
+  .pl-card__on { top: 0; right: 0; }
+}
+
+/* The wizard's visual pass (Sonia, 28 Nov: "in general all slides of wizard should be nicer", more visual; decision
+   #117): a mark per screen, a stepped track, big tiles for a choice, a segmented control for a short one, cards for
+   people, Check and send as a summary card. Still one phone screen per step (#102). */
+.sb-progress--steps { height: auto; background: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.sb-progress--steps > span { display: grid; gap: 6px; min-width: 0; height: auto; align-content: start; background: none; transition: none; }
+.sb-progress--steps i { height: 4px; border-radius: 4px; background: var(--ctl, #e3e8f4); }
+.sb-progress--steps .on > i { background: var(--ink); }
+/* The private page's bars are bare <i> (no step names under them): a finished one is dark too */
+.sb-progress--steps > i.on { background: var(--ink); }
+.sb-progress__name { display: none; }
+@media (min-width: 1024px) {
+  .sb-progress__name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--ink-4); text-align: left; }
+  .sb-progress--steps button.sb-progress__name { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; font-weight: 500; color: var(--ink-3); cursor: pointer; }
+  .sb-progress--steps button.sb-progress__name:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+  .sb-progress--steps [aria-current='step'] .sb-progress__name { color: var(--ink); font-weight: 600; }
+}
+.sb-head { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; }
+.sb-step { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-4); }
+.sb-badge { width: 40px; height: 40px; border-radius: 999px; flex: none; display: grid; place-items: center; color: var(--ink); background: var(--blue, #d6e4ff); }
+.sb-badge--violet { background: var(--violet, #e5dcff); }
+.sb-badge--yellow { background: var(--yellow, #fff0b3); }
+.sb-badge--green { background: var(--green, #d3f1dc); }
+.sb-chip svg { flex: none; }
+.sb-back { display: inline-flex; align-items: center; gap: 6px; }
+.sb-go { gap: 8px; }
+.sb-label--wa { display: flex; align-items: center; gap: 6px; margin: 4px 0 -2px; }
+
+/* A choice as two big tiles */
+.sb-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sb-tile { position: relative; display: grid; justify-items: start; align-content: start; gap: 4px; padding: 14px; border: 0; border-radius: 20px; background: var(--surface, #fff); text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.sb-tile .sb-badge { margin-bottom: 6px; }
+.sb-tile b { font-size: 15px; font-weight: 600; }
+.sb-tile small { font-size: 13px; color: var(--ink-3); }
+.sb-tile.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.sb-tile__on { position: absolute; top: 12px; right: 12px; width: 24px; height: 24px; border-radius: 999px; background: var(--ink); color: #fff; display: grid; place-items: center; }
+
+/* Hours a week: number tiles */
+.sb-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: 8px; }
+.sb-num { display: grid; justify-items: center; gap: 0; padding: 8px 0; border: 0; border-radius: 14px; background: var(--surface, #fff); font: inherit; color: var(--ink); cursor: pointer; }
+.sb-num b { font-size: 18px; font-weight: 600; line-height: 1.2; }
+.sb-num small { font-size: 11px; color: var(--ink-3); }
+.sb-num.on { background: var(--ink); color: #fff; }
+.sb-num.on small { color: rgba(255,255,255,.75); }
+
+/* A short choice: one segmented control */
+.sb-seg { display: grid; gap: 4px; padding: 4px; border-radius: 999px; background: var(--ctl, #e3e8f4); }
+.sb-seg button { height: 40px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 15px; color: var(--ink-2); cursor: pointer; }
+.sb-seg button.on { background: var(--surface, #fff); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(17,19,23,.08); }
+
+/* The panel that opens under a Yes */
+.sb-panel { display: grid; gap: 6px; margin-top: 10px; padding: 12px; border-radius: 16px; background: var(--surface, #fff); }
+.sb-panel label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+
+/* People as cards */
+.sb-who { display: grid; gap: 8px; }
+.sb-card { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 18px; background: var(--surface, #fff); color: var(--ink); }
+.sb-card > svg { color: var(--ink-3); flex: none; }
+.sb-card__txt { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; }
+.sb-card__txt b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-card__txt small { font-size: 13px; color: var(--ink-3); line-height: 1.35; }
+.sb-av { width: 40px; height: 40px; border-radius: 999px; flex: none; display: grid; place-items: center; background: var(--green, #d3f1dc); color: var(--ink); font-weight: 600; font-size: 16px; }
+.sb-av--violet { background: var(--violet, #e5dcff); }
+.sb-av--yellow { background: var(--yellow, #fff0b3); }
+.sb-card.sb-person { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px 10px; }
+.sb-card.sb-person .sb-av { grid-row: span 2; align-self: start; margin-top: 4px; }
+.sb-card.sb-person .sb-x { grid-column: 3; grid-row: 1; }
+.sb-card.sb-person .sb-person__email, .sb-card.sb-person .sb-age { grid-column: 2 / 4; }
+.sb-card.sb-person .sb-age { max-width: 110px; }
+.sb-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sb-add button { height: 48px; border: 1.5px dashed var(--rule, rgba(17,19,23,.18)); border-radius: 16px; background: none; font: inherit; font-size: 15px; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+
+
+/* A question above its field */
+.sb-q { display: grid; gap: 6px; }
+.sb-q > span { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+
+/* Who sees you: the name card, then the switch */
+.sb-share { display: grid; gap: 10px; }
+.sb-switch { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border: 0; border-radius: 20px; background: var(--surface, #fff); font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.sb-switch__track { flex: none; width: 52px; height: 32px; border-radius: 999px; background: var(--ink-4, #9aa0ad); padding: 3px; box-sizing: border-box; transition: background .15s; }
+.sb-switch__track i { display: block; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sb-switch[aria-checked='true'] .sb-switch__track { background: var(--btn, #2e6b45); }
+.sb-switch[aria-checked='true'] .sb-switch__track i { transform: translateX(20px); }
+.sb-switch:focus-visible, .sb-tile:focus-visible, .sb-num:focus-visible, .sb-seg button:focus-visible { outline: 2px solid var(--blue-ink, #2350b0); outline-offset: 2px; }
+
+/* Check and send: one summary card */
+.sb-sum { background: var(--surface, #fff); border-radius: 20px; overflow: hidden; }
+.sb-sum__place { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px; background: var(--blue, #d6e4ff); }
+.sb-sum__place img, .sb-sum__ph { width: 88px; height: 72px; border-radius: 12px; object-fit: cover; display: grid; place-items: center; background: rgba(255,255,255,.6); color: var(--ink-3); }
+.sb-sum__txt { display: grid; gap: 2px; min-width: 0; }
+.sb-sum__txt small { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-3); }
+.sb-sum__txt b { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sb-sum__txt em { font-style: normal; font-size: 13px; color: var(--ink-2); }
+.sb-sum__edit, .sb-sum .sb-line button { border: 0; background: none; font: inherit; font-size: 13px; text-decoration: underline; color: var(--ink-2); cursor: pointer; flex: none; padding: 6px 2px; }
+.sb-sum__rows { padding: 2px 14px 4px; }
+.sb-sum .sb-line { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; padding: 7px 0; }
+.sb-sum .sb-line b { -webkit-line-clamp: 2; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.sb-line__icon { width: 32px; height: 32px; border-radius: 999px; background: var(--ctl, #e3e8f4); display: grid; place-items: center; color: var(--ink-2); }
+.sb-sum .sb-line__txt { display: grid; gap: 1px; min-width: 0; }
+.sb-sum .sb-turnstile { margin: 4px 14px 12px; }
+
+/* Wider screens: a little more room around the step */
+@media (min-width: 640px) {
+  .sb-body { padding: 20px 24px 8px; }
+  .sb-progress { margin: 0 24px; }
+  .sb-bar { padding-left: 24px; padding-right: 24px; }
+  .sb-badge { width: 44px; height: 44px; }
+  .sb-title { font-size: 28px; }
+}
+/* Short phones (667 tall): the mark and track tighter, so the step fits */
+@media (max-height: 700px) {
+  .sb-head { margin-bottom: 6px; }
+  .sb-badge { width: 34px; height: 34px; }
+  .sb-title { font-size: 22px; }
+  .sb-help { margin-bottom: 10px; }
+}
+
+/* A question inside the answers (Sonia, 28 Nov: "questions should be slightly bigger"): one style for every step */
+.sb-ask { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 17px; line-height: 1.3; font-weight: 600; color: var(--ink); }
+.sb-ask small { font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.sb-fields > .sb-ask:first-child, .sb-time > .sb-ask:first-child, .sb-about > .sb-q:first-child .sb-ask { margin-top: 0; }
+.sb-about { gap: 0; }
+.sb-about .sb-q { margin-top: 18px; }
+.sb-about .sb-q:first-child { margin-top: 0; }
+.sb-about .sb-q .sb-ask { margin: 0 0 8px; }
+.sb-miss { margin: 6px 0 0; font-size: 13px; color: var(--red-ink, #a3321f); }
+.sb .v4-input[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--red-ink, #a3321f); }
+
+/* Where would you like to help: each circle with its seal; picked is filled, with a check */
+.sb-circles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sb-circle { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px 8px 8px; border: 0; border-radius: 16px; background: var(--surface, #fff); font: inherit; font-size: 14px; font-weight: 500; line-height: 1.25; color: var(--ink); text-align: left; cursor: pointer; }
+.sb-circle > svg, .sb-circle > span:first-child { flex: none; }
+.sb-circle.on { background: var(--ink); color: #fff; }
+.sb-circle__on { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 999px; background: #fff; color: var(--ink); display: grid; place-items: center; }
+.sb-circle.on span:last-of-type { padding-right: 18px; }
+.sb-circle:focus-visible { outline: 2px solid var(--blue-ink, #2350b0); outline-offset: 2px; }
+.sb-time .sb-ask + .sb-tiles { margin-top: 0; }
+
+/* The private page (StayStatus): the reference with Copy, where the stay is in the journey */
+.rs-ref { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; padding: 10px 12px 10px 14px; border-radius: 16px; background: var(--surface, #fff); }
+.rs-ref span { display: grid; gap: 1px; }
+.rs-ref small { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-4); }
+.rs-ref b { font-size: 18px; font-weight: 600; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.rs-ref button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.rs-next { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 0; }
+.rs-next li { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; color: var(--ink-3); }
+.rs-next li + li::before { content: ''; position: absolute; left: 11px; top: -6px; height: 12px; width: 2px; background: var(--ctl, #e3e8f4); }
+.rs-next i { width: 24px; height: 24px; flex: none; border-radius: 999px; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 600; background: var(--ctl, #e3e8f4); color: var(--ink-3); }
+.rs-next li.done { color: var(--ink); }
+.rs-next li.done i { background: var(--green, #d3f1dc); color: var(--green-ink, #2e7a4a); }
+.rs-next li.now { color: var(--ink); font-weight: 600; }
+.rs-next li.now i { background: var(--ink); color: #fff; }
+.rs-ask { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--ink-2); flex-wrap: wrap; }
+
+/* Desktop (Sonia, 28 Nov: "this should be desktop size on desktop and mobile maintained"; decision #118). Phones and
+   tablets keep the one column above. From 1024px the wizard uses the screen: the place step is a gallery under its
+   title (four cards a row); every other step puts the question on the left and the answers on the right, with Back
+   and Continue right under the answers. Still one screen per step (#102): only the answers scroll. */
+@media (min-width: 1024px) {
+  /* More margin around the wizard on a desktop (Sonia, 28 Nov: "we do not want the whole screen to be filled") */
+  .sx-main:has(.sb--flow) { max-width: 1080px; }
+  /* The place step is as wide as three cards whose photos keep their shape (16:10) and still fit two rows on the
+     screen: a shorter screen gets smaller cards, never flatter photos (Sonia: "we dont want them horizontal") */
+  /* A photo's height: what's left for two rows of cards (271px: the top bar, title, Continue; 131px: a card's text,
+     price and More about it, measured), at most 230px; the width follows at 16:10 */
+  .sx-main:has(.sb--gallery) { --pl-h: clamp(90px, calc((100dvh - 271px) / 2 - 131px), 230px); max-width: min(1080px, calc(3 * (var(--pl-h) * 1.6 + 16px) + 28px + 96px)); }
+  /* The private page: the steps' column holds the reference and what happens next */
+  .rs .sb-content { padding-top: 72px; }
+  /* The page scrolls, never a box inside it (Sonia, 28 Nov: "i cannot scroll down"; decision #119): the step grows with
+     its answers, the page (.sx-main) scrolls, and Back and Continue stay pinned to the bottom of the screen */
+  .sb--flow { flex: 1 0 auto; display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; column-gap: 56px; padding: 4px 48px 0; }
+  .sb--flow .sb-progress { grid-column: 1 / -1; grid-row: 1; margin: 0 0 24px; }
+  .sb--flow .sb-body { display: contents; }
+  .sb--flow .sb-intro { grid-column: 1; grid-row: 2 / -1; align-self: start; position: sticky; top: 16px; }
+  .sb--flow .sb-content { grid-column: 2; grid-row: 2; padding: 4px 4px 8px; }
+  .sb--flow .sb-error { grid-column: 2; grid-row: 3; padding: 4px 4px 0; background: var(--bg, #f1f4fc); }
+  .sb--flow .sb-bar { grid-column: 2; grid-row: 4; position: sticky; bottom: 0; z-index: 2; justify-content: flex-end; gap: 20px; padding: 12px 4px 20px; }
+  .sb--flow .sb-head { margin-bottom: 16px; }
+  .sb--flow .sb-badge { width: 52px; height: 52px; }
+  .sb--flow .sb-title { font-size: 34px; line-height: 1.12; letter-spacing: -0.02em; margin-bottom: 10px; }
+  .sb--flow .sb-help { font-size: 15px; line-height: 1.5; }
+  /* Answers keep a readable width; the calendar and the summary use the whole column */
+  .sb--split .sb-tile { padding: 18px; }
+
+  /* The place step: a compact title, then three places a row, sized from the screen's height so both rows, the title and
+     Continue fit on a laptop (1280x720 and up); a shorter screen scrolls the page */
+  .sb--gallery { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto 1fr; }
+  .sb--gallery .sb-progress { margin-bottom: 16px; }
+  .sb--gallery .sb-intro { grid-row: 2; position: static; display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; align-items: center; margin-bottom: 14px; }
+  .sb--gallery .sb-head { display: contents; }
+  .sb--gallery .sb-badge { grid-column: 1; grid-row: 1 / 3; width: 40px; height: 40px; }
+  .sb--gallery .sb-step { grid-column: 2; grid-row: 1; }
+  .sb--gallery .sb-title { grid-column: 2; grid-row: 2; font-size: 28px; margin: 0; }
+  .sb--gallery .sb-help { grid-column: 2; grid-row: 3; margin: 4px 0 0; }
+  .sb--gallery .sb-content { grid-column: 1; grid-row: 3; }
+  .sb--gallery .sb-error { grid-column: 1; grid-row: 4; }
+  .sb--gallery .sb-bar { grid-column: 1; grid-row: 5; justify-content: space-between; }
+  .sb--gallery .pl-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .sb--gallery .pl-card__pick { gap: 10px; padding: 8px 8px 10px; }
+  .sb--gallery .pl-card__pick img, .sb--gallery .pl-card__ph { width: 100%; height: auto; aspect-ratio: 16 / 10; }
+  .sb--gallery .pl-card__txt { padding: 0 6px; }
+  /* A laptop's short screen: the card's one-line description goes, so the photos stay a good size */
+  @media (max-height: 760px) {
+    .sx-main:has(.sb--gallery) { --pl-h: clamp(90px, calc((100dvh - 271px) / 2 - 114px), 230px); }
+    .sb--gallery .pl-card__line { display: none; }
+  }
+  /* More about it on its own small line under the price */
+  .sb--gallery .pl-card__more { border: 0; padding: 0 14px 10px; font-size: 13px; }
+  .sb--gallery .pl-card__more:hover { color: var(--ink); text-decoration: underline; }
+  /* "None of these work for me" moves into the bar, beside Continue */
+  .sb--gallery:has(.sb-bar .pl-none) .sb-content > .pl-none { display: none; }
+  .sb--gallery .sb-bar .pl-none { display: inline-flex; margin: 0; }
+  .sb--gallery .sb-content > .v4-input { max-width: 560px; margin-top: 14px; display: block; }
+
+  /* Two-column steps, centred (Sonia, 28 Nov: "can we center this better?"): the block sits in the middle of the space
+     under the track, the answers column's top on the question's line, the column a set width so tiles fill it, Back and
+     Continue at its right edge. A tall step (the calendar, Check and send) starts at the top and the page scrolls. */
+  .sb--split { grid-template-columns: minmax(240px, 320px) minmax(0, 660px); justify-content: center; grid-template-rows: auto 1fr auto auto auto 1fr; }
+  .sb--split .sb-intro { grid-row: 3 / 6; }
+  .sb--split .sb-content { grid-row: 3; padding-top: 72px; }
+  .sb--split .sb-error { grid-row: 4; }
+  .sb--split .sb-bar { grid-row: 5; }
+  .sb--split .sb-progress { margin-bottom: 8px; }
+  .sb--split :is(.sb-fields, .sb-who, .sb-time, .sb-share) { max-width: none; }
+  .sb--split .sb-circles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .sb--split .sb-ask { font-size: 18px; }
+  .sb--split .sb-about textarea.v4-input { min-height: 8.6em; }
+  .sb--split .sb-panel textarea.v4-input { min-height: 6em; }
+
+  /* Check and send: the place larger, the answers in two columns */
+  .sb--split .sb-sum__place { grid-template-columns: 160px minmax(0, 1fr) auto; padding: 12px; }
+  .sb--split .sb-sum__place img, .sb--split .sb-sum__ph { width: 160px; height: 112px; }
+  .sb--split .sb-sum__txt b { font-size: 18px; }
+  .sb--split .sb-sum__rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; padding: 4px 18px 8px; }
+  .sb--split .sb-sum .sb-line { border-top: 1px solid var(--rule-soft, rgba(17,19,23,.08)); padding: 10px 0; }
+  .sb--split .sb-sum .sb-line:nth-child(-n+2) { border-top: 0; }
+  .sb--split .sb-sum .sb-turnstile { margin: 4px 18px 14px; }
+}
+
+/* More about it: when it's available (Sonia, 28 Nov: "display availability here underneath"), a month at a time */
+.pl-av { display: grid; gap: 8px; }
+.pl-av__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pl-av__head b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.pl-av__nav { width: 36px; height: 36px; border: 0; border-radius: 999px; display: grid; place-items: center; background: var(--surface, #fff); color: var(--ink); cursor: pointer; }
+.pl-av__nav:disabled { opacity: .35; cursor: default; }
+.pl-av__say { margin: 0; font-size: 15px; color: var(--ink); font-weight: 500; }
+.pl-av__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.pl-av__wd { font-size: 11px; color: var(--ink-4); text-align: center; text-transform: uppercase; letter-spacing: .06em; }
+.pl-av__d { position: relative; display: grid; place-items: center; height: 34px; border-radius: 8px; font-size: 12px; color: var(--ink-2); background: var(--surface, #fff); }
+.pl-av__d small { position: absolute; top: 2px; right: 4px; font-size: 9px; font-weight: 700; color: var(--green-ink, #2e7a4a); }
+.pl-av__d--free { background: var(--green, #d3f1dc); color: var(--green-ink, #2e7a4a); font-weight: 600; }
+.pl-av__d--some { background: color-mix(in srgb, var(--green, #d3f1dc) 45%, var(--surface, #fff)); color: var(--green-ink, #2e7a4a); }
+.pl-av__d--taken { color: var(--ink-4); text-decoration: line-through; background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(17,19,23,.05) 5px 7px), var(--surface, #fff); }
+.pl-av__d--past { background: none; color: var(--ink-4); opacity: .5; }
+.pl-av__key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; font-size: 12px; color: var(--ink-3); }
+.pl-av__key i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; }
+
+/* A card's marks: a desk, a private bathroom (tags "desk", "private-bathroom") */
+.pl-card__name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pl-card__name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-marks { display: inline-flex; gap: 4px; flex: none; }
+.pl-mark { width: 24px; height: 24px; border-radius: 999px; display: grid; place-items: center; background: var(--blue, #d6e4ff); color: var(--ink); }
+.pl-mark--some { background: none; box-shadow: inset 0 0 0 1px var(--rule, rgba(17,19,23,.18)); color: var(--ink-3); }
+.rs .sb-bar .sb-back { font-size: 14px; white-space: nowrap; }
+.rs .sb-bar .sb-go { padding: 0 18px; white-space: nowrap; }
+
+/* "Add a photo of you" (optional), on Tell us about yourself */
+.sb-photo { display: flex; align-items: center; gap: 14px; padding: 12px; margin-bottom: 18px; border-radius: 18px; background: var(--surface, #fff); }
+.sb-photo__pic { width: 72px; height: 72px; flex: none; border-radius: 999px; overflow: hidden; display: grid; place-items: center; background: var(--violet, #e5dcff); color: var(--ink-2); }
+.sb-photo__pic img { width: 100%; height: 100%; object-fit: cover; }
+.sb-photo__txt { display: grid; gap: 4px; min-width: 0; }
+.sb-photo__txt b { font-size: 16px; font-weight: 600; }
+.sb-photo__txt b small { font-size: 13px; font-weight: 400; color: var(--ink-3); }
+.sb-photo__txt > small { font-size: 13px; color: var(--ink-3); line-height: 1.35; }
+.sb-photo__btns { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.sb-photo__btns .sb-chip { height: 36px; font-size: 14px; }
+/* The private page's next step while a request waits: explore the portal, or go back to it */
+.rs-go { display: grid; gap: 10px; margin-top: 16px; padding: 14px; border-radius: 20px; background: var(--surface, #fff); }
+.rs-go__btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.rs-go__btns .sb-go { gap: 8px; }
+.rs-go__soft { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 999px; background: var(--ctl, #e3e8f4); color: var(--ink); font-size: 15px; font-weight: 600; text-decoration: none; }
+.rs-go__line { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; color: var(--ink-2); }
+@media (max-width: 420px) { .rs .rs-long { display: none; } }
+/* The private page in its other states (StayStatus): a red mark for cancelled or declined, what's still to pay, the
+   news and account boxes */
+.sb-badge--red { background: var(--red, #ffd9d6); color: var(--red-ink, #a3321f); }
+.rs-note { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); font-size: 15px; font-weight: 500; }
+.rs-extra { display: grid; gap: 10px; margin-top: 16px; padding: 14px; border-radius: 20px; background: var(--surface, #fff); }

@@ -5,6 +5,37 @@ change behaviour); major = something communities must act on, with upgrade notes
 A community's history before v4.0.0 is in its own `instance/log.md`. The same notes
 are shown in the app at `/changelog` (`web/src/app/changelog/page.tsx`).
 
+## v4.155.0 — 2026-11-29 — Stays, member tiers and who sees each part of a profile (communities that turn them on)
+
+From the Protopia community repo (protopia-community/myconet-protopia), where these were built behind switches as
+core exceptions between 26 and 29 Nov 2026 (Sonia; Protopia first). Sent together so the Core drift check is green
+again and core releases stop conflicting with Protopia. Every part is **off by default**:
+
+- **Stays (M20, `web/src/modules/m20-stays/`, README is the spec):** on only with `"stays": { "requests": true }` in
+  `instance/config.jsonc`; otherwise its pages answer 404 and nothing in the menu mentions it. Public booking link
+  (`/book`, Cloudflare Turnstile), a private link per request (`/stay/<token>`, inside the portal's menu when signed in), Admin › **People** (applications to
+  review, contacts as a grid with a side panel, Pipeline, Payments, Log, Months, Roles) and Admin › **Bookings**
+  (Calendar by bed, Arriving & leaving, Work-trade, Manage places), the stay page in sections, Finish booking
+  (agreements read from the second brain with a saved copy, deposit, "I paid", "You're coming!"), work-trade pricing
+  (`stays.food`) and a Work-trade list (Here now · Coming · Asking, hours set in the list), payments found by the
+  guest's full name in the reference as well as by the stay's code, a Calendar that scrolls sideways over three
+  months, shared rooms, a stay and its bed kept in step, team emails (to one shared inbox with
+  `stays.teamEmail`), a morning job (`POST /api/stays/daily`, `STAYS_DAILY_SECRET`) and an optional Wise payments
+  reader (`payments-reader/`, `STAYS_PAYMENTS_SECRET`). New settings: `stays.requests`, `meetLink`, `deposit`,
+  `holdDays`, `wise.details`, `agreements`, `turnstileSiteKey`, `email`, `teamEmail`, `food`, `sheetName`
+  (`instance.example/config.jsonc`). Secrets: `TURNSTILE_SECRET_KEY`, `STAYS_SMTP_PASSWORD`, `STAYS_DAILY_SECRET`,
+  `STAYS_PAYMENTS_SECRET`. The reference prefix lives in the database (`stay_settings.ref_prefix`, default `STAY`).
+- **Member tiers:** `"tiers": true` and `community_settings.member_tiers = true` (`core/lib/tiers.ts`,
+  `core/components/tiers/`). A room confirmed in Bookings makes a stay only with tiers on.
+- **Profile visibility:** `"sectionVisibility": true` and `community_settings.section_visibility = true`
+  (`core/lib/public-profile.ts`, `m01-network/SectionEye.tsx`).
+- With Stays on, `/admin/users` and `/admin/permissions` open People › Roles; Admin is Bookings, then People.
+
+**Migrations (13, core numbers):** `20270104000000_stays` to `20270116000000_stays_agreement_copies`, plus
+`20270108000000_member_tiers` and `20270111000000_profile_visibility`. They add tables, functions, two storage
+buckets (`stay-payments`, `stay-photos`) and two `community_settings` columns that default to false; nothing runs for a community that never
+switches them on. Database boundary tests in `supabase/tests/` (`run.sh`).
+
 ## v4.154.1 — 2026-11-28 — Rename a bigger task, and change its description
 
 Oscar: "i am not able to edit the name of tasks" (Protopia, a project's page). `ProjectDetailClient` (M07): the project

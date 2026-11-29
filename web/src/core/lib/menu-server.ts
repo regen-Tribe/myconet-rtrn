@@ -1,13 +1,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { isAdmin, isCircleAdmin, isFullMember, isJoiningOrAbove } from './roles'
 import { fmtTaskWhen } from './tasks'
+import { BOOKING_REQUESTS } from './nav'
 import { DESIGN_REVIEW, JOIN_AT_ONCE } from './instance'
 import { JOIN_REVIEWER, loadJoinPath } from './join-path'
 import { loadProfileCompletion, missingLine } from './profile-completion'
+// Protopia core exception (instance/LOCAL-CHANGES.md, behind "stays"): the count of stay requests beside People
+import { loadStaysToReview } from '@/modules/m20-stays/lib/review-count'
 
 /**
  * What the v4 menu shows for one person: the green next step on top and the
- * counts beside My dashboard, Applications and Bookings. Loaded once per page
+ * counts beside My dashboard, Applications, Bookings and People (stay requests to review). Loaded once per page
  * in layout.tsx, only when the community uses the v4 look. Every query runs
  * with the viewer's own session, so RLS decides what they can count.
  */
@@ -26,15 +29,18 @@ export interface MenuState {
   journey: 0 | 1 | 2 | null
   /** Design review: the join path's three steps, shown as marks on the next step instead of the role journey */
   progress?: { label: string; done: boolean }[]
-  counts: { tasks: number; applications: number; bookings: number }
+  /** people: stay requests waiting for the team's review (m20-stays › review-count), for admins and the hospitality lead */
+  counts: { tasks: number; applications: number; bookings: number; people: number }
+  /** Stays: which of Join the portal / Stay with us / Your stay to show (set in layout.tsx; m20-stays › stayCta) */
+  cta?: import('@/modules/m20-stays/lib/my-stay').StayCta | null
   /** Who's signed in, for the foot of the menu (set in layout.tsx) */
-  me?: { name: string; avatar: string | null; username: string | null } | null
+  me?: { name: string; avatar: string | null; username: string | null; tier?: string | null } | null
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 export async function loadMenuState(supabase: SupabaseClient, userId: string | null, role: string): Promise<MenuState> {
-  const counts = { tasks: 0, applications: 0, bookings: 0 }
+  const counts = { tasks: 0, applications: 0, bookings: 0, people: 0 }
 
   if (!userId) {
     return {
@@ -47,7 +53,7 @@ export async function loadMenuState(supabase: SupabaseClient, userId: string | n
   if (DESIGN_REVIEW) return reviewMenuState(supabase, userId, role)
 
   const lead = isCircleAdmin(role)
-  const [tasksRes, myTaskRes, appsRes, bookingsRes] = await Promise.all([
+  const [tasksRes, myTaskRes, appsRes, bookingsRes, stays] = await Promise.all([
     supabase.from('deliverables').select('id', { count: 'exact', head: true }).eq('assignee_id', userId).neq('status', 'done'),
     isFullMember(role)
       ? supabase.from('deliverables').select('id, title, project_id, due_date, due_time, projects(title)')
@@ -56,7 +62,9 @@ export async function loadMenuState(supabase: SupabaseClient, userId: string | n
       : Promise.resolve({ data: null }),
     lead ? supabase.from('applications').select('id', { count: 'exact', head: true }).eq('status', 'pending') : Promise.resolve({ count: 0 }),
     lead ? supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('status', 'pending') : Promise.resolve({ count: 0 }),
+    loadStaysToReview(supabase, userId, role),
   ])
+  counts.people = stays.count
   counts.tasks = tasksRes.count ?? 0
   counts.applications = appsRes.count ?? 0
   counts.bookings = bookingsRes.count ?? 0
@@ -87,9 +95,12 @@ export async function loadMenuState(supabase: SupabaseClient, userId: string | n
     }
   }
 
-  // Leads and admins: what's waiting for them first
+  // Leads and admins: what's waiting for them first (a new stay request first: nobody has answered it yet)
+  if (counts.people) {
+    return { next: { title: plural(counts.people, 'stay request'), line: 'Waiting for an answer in People.', href: '/admin/people' }, journey: 2, counts }
+  }
   if (isAdmin(role) && counts.bookings) {
-    return { next: { title: plural(counts.bookings, 'booking request'), line: 'Answer them in Bookings.', href: '/admin/bookings' }, journey: 2, counts }
+    return { next: { title: plural(counts.bookings, 'booking request'), line: `Answer them in ${BOOKING_REQUESTS.where}.`, href: BOOKING_REQUESTS.href }, journey: 2, counts }
   }
   if (lead && counts.applications) {
     return { next: { title: plural(counts.applications, 'join application'), line: 'Accept or decline them this week.', href: '/admin/applications' }, journey: 2, counts }
@@ -135,14 +146,15 @@ async function reviewMenuState(supabase: SupabaseClient, userId: string, role: s
   const lead = isCircleAdmin(role)
   const admin = isAdmin(role)
   const member = isFullMember(role)
-  const [tasksRes, appsRes, bookingsRes] = await Promise.all([
+  const [tasksRes, appsRes, bookingsRes, stays] = await Promise.all([
     supabase.from('deliverables').select('id', { count: 'exact', head: true }).eq('assignee_id', userId).neq('status', 'done'),
     lead ? supabase.from('applications').select('created_at', { count: 'exact' }).eq('status', 'pending').order('created_at').limit(1)
       : Promise.resolve({ data: [] as { created_at: string }[], count: 0 }),
     admin ? supabase.from('bookings').select('created_at', { count: 'exact' }).eq('status', 'pending').order('created_at').limit(1)
       : Promise.resolve({ data: [] as { created_at: string }[], count: 0 }),
+    loadStaysToReview(supabase, userId, role),
   ])
-  const counts = { tasks: tasksRes.count ?? 0, applications: appsRes.count ?? 0, bookings: bookingsRes.count ?? 0 }
+  const counts = { tasks: tasksRes.count ?? 0, applications: appsRes.count ?? 0, bookings: bookingsRes.count ?? 0, people: stays.count }
 
   // Explorer: the three join steps. With the design review every step happens inside Start joining, one focused
   // flow (Sonia, 24 Nov; About opens in a new tab from there); without it, the profile is in Edit profile
@@ -202,11 +214,13 @@ async function reviewMenuState(supabase: SupabaseClient, userId: string, role: s
     const waiting = ([
       ['application', counts.applications, (appsRes.data?.[0]?.created_at as string | undefined) ?? null],
       ['booking', counts.bookings, (bookingsRes.data?.[0]?.created_at as string | undefined) ?? null],
+      ['stay', counts.people, stays.oldest],
       ['draft', drafts.count, drafts.oldest],
     ] as const).filter(([, n, at]) => n > 0 && at).sort((a, b) => a[2]!.localeCompare(b[2]!))
     const [kind, n, at] = waiting[0] ?? []
     if (kind === 'application') return { next: { title: plural(n!, 'join application'), line: `Oldest from ${ago(at!)}`, href: '/admin/applications' }, journey: 2, counts }
-    if (kind === 'booking') return { next: { title: plural(n!, 'booking request'), line: `Oldest from ${ago(at!)}`, href: '/admin/bookings' }, journey: 2, counts }
+    if (kind === 'stay') return { next: { title: plural(n!, 'stay request'), line: `To review in People · oldest from ${ago(at!)}`, href: '/admin/people' }, journey: 2, counts }
+    if (kind === 'booking') return { next: { title: plural(n!, 'booking request'), line: `Oldest from ${ago(at!)}`, href: BOOKING_REQUESTS.href }, journey: 2, counts }
     if (kind === 'draft') {
       // The arrow opens that draft's pop-up (same address as the task pop-up's own link); Oscar's to-decide list is untouched
       const d = drafts.first!
