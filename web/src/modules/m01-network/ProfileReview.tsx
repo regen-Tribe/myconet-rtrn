@@ -15,7 +15,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { Button, Icon, NextStep, Result, Tag } from '@/core/components/v4'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { useCircles } from '@/core/components/CirclesProvider'
-import { socialLinks } from '@/core/lib/public-profile'
+import { LEVELS, socialLinks, type SectionKey, type Visibility } from '@/core/lib/public-profile'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { MyCircles } from '@/modules/m17-org/MyCircles'
 import { factsFromRows, missingWords, profileMissing } from './lib/profile-missing'
@@ -51,6 +51,12 @@ export interface ReviewProfileProps {
   circles: { slug: string; lead: boolean }[]
   /** Your own profile, with "hostingQuestions": which hosting questions are answered */
   hosting?: import('@/core/lib/hosting-questions').HostingFacts | null
+  /** SECTION_VISIBILITY: the sections the database returned for this reader (null = the switch is off: as before) */
+  shown?: SectionKey[] | null
+  /** Your own profile with SECTION_VISIBILITY: who sees each section */
+  visibility?: Visibility | null
+  /** Member tiers: "Mar–May 2026 · Jan 2027", and whether they're here now (null: none, or not for this reader) */
+  stayed?: { line: string; nowHere: boolean } | null
 }
 
 const OCEAN: { key: keyof Ocean; label: string }[] = [
@@ -80,9 +86,11 @@ function monthYear(d?: string) {
   return d ? new Date(d).toLocaleDateString('en', { month: 'short', year: 'numeric' }) : ''
 }
 
-export default function ProfileReview({ profile: p, bio, offers, requests, isOwn, signedIn, full = true, growth, match, circles, hosting }: ReviewProfileProps) {
-  // Before joining (#71): the public card and what they offer; city, matches, circles and the rest open at joining
-  const limited = signedIn && !isOwn && !full
+export default function ProfileReview({ profile: p, bio, offers, requests, isOwn, signedIn, full = true, growth, match, circles, hosting, shown = null, visibility = null, stayed = null }: ReviewProfileProps) {
+  // Before joining (#71): the public card and what they offer; city, matches, circles and the rest open at joining.
+  // With each person's own eyes (SECTION_VISIBILITY) the database already returned only what this reader may see.
+  const eyes = shown != null
+  const limited = !eyes && signedIn && !isOwn && !full
   const circleSet = useCircles()
   const displayName = [p.first_name, p.last_name].filter(Boolean).join(' ') || p.username
   const initial = displayName[0]?.toUpperCase() ?? '?'
@@ -111,6 +119,7 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
         <p className="pfr-meta">
           {location && !limited && <span><Icon name="pin" size={16} />{location}</span>}
           {!isOwn && match && !limited && <span><Icon name="spark" size={16} />{match.score}% match{match.reasons[0] ? ` · ${match.reasons[0]}` : ''}</span>}
+          {stayed && <span><Icon name="home" size={16} />{stayed.nowHere ? 'On site now · ' : ''}Stayed at {COMMUNITY_NAME}: {stayed.line}</span>}
         </p>
       </div>
       {isOwn && <div className="pfr-acts"><Button variant="secondary" icon="pencil" href="/profile/edit">Edit profile</Button></div>}
@@ -134,7 +143,7 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
       text={`Still to add: ${missingWords(done.missing)}`} href={`/profile/edit?add=${done.missing[0].key}`} />
   )
 
-  if (!signedIn) {
+  if (!signedIn && !eyes) {
     return (
       <div className="v4-page v4-page--wide pfr">
         {head}
@@ -152,7 +161,7 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
     )
   }
 
-  const offersBlock = (offers.length > 0 || isOwn) && (
+  const offersBlock = offers.length > 0 && (
     <section className="pfr-sec" aria-labelledby="pfr-offers">
       <div className="v4-sec"><h2 id="pfr-offers">Offers</h2>{isOwn && <Link href="/profile/edit?add=offer">+ Add offer</Link>}</div>
       {offers.length > 0 && (
@@ -189,7 +198,7 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
     )
   }
 
-  const requestsBlock = (requests.length > 0 || isOwn) && (
+  const requestsBlock = requests.length > 0 && (
     <section className="pfr-sec" aria-labelledby="pfr-requests">
       <div className="v4-sec"><h2 id="pfr-requests">Requests</h2>{isOwn && <Link href="/profile/edit?add=request">+ Add request</Link>}</div>
       {requests.length > 0 && (
@@ -221,88 +230,160 @@ export default function ProfileReview({ profile: p, bio, offers, requests, isOwn
     { key: 'travel', label: 'Travel', has: travels.length > 0, add: { href: '/profile/edit?add=travel', label: 'Add a trip' } },
     { key: 'links', label: 'Links', has: links.length > 0, add: { href: '/profile/edit?tab=links', label: 'Add your links' } },
   ]
-  const shown = tabs.filter(t => t.has || isOwn)
+  const open = tabs.filter(t => isOwn || (t.has && (!eyes || shown!.includes(t.key))))
+  // Your own profile, with each person's own eyes: who sees this tab, and a way to change it
+  const eyeLine = (key: TabKey) => {
+    if (!isOwn || !visibility) return null
+    const l = LEVELS.find(x => x.id === visibility[key])
+    return l && (
+      <p className="pfr-small pfr-eye"><Icon name="eye" size={16} />{l.id === 'only_me' ? 'Only you see this' : l.id === 'anyone' ? 'Anyone sees this' : l.id === 'members' ? 'Members see this' : 'People on site with you see this'} · <Link href={`/profile/edit?tab=${key}&eye=1`}>change</Link></p>
+    )
+  }
+
+  /** One section's content; `empty` (your own profile only) when there's nothing in it yet */
+  const sectionBody = (key: TabKey): React.ReactNode => {
+    const t = tabs.find(x => x.key === key)!
+    const empty = !t.has && t.add && (
+      <div className="pfr-empty"><span>Nothing here yet.</span><Link href={t.add.href}>{t.add.label} →</Link></div>
+    )
+    if (key === 'about') return empty || (
+      <section className="v4-card pfr-card">
+        {p.public_bio?.trim() && <div className="pfr-text"><h3 className="pfr-card__title">{isOwn ? 'What I’m up to' : p.first_name ? `What ${p.first_name}’s up to` : 'What they’re up to'}</h3><p className="pfr-prose">{p.public_bio}</p></div>}
+        {bio?.values_principles?.trim() && (
+          <div className="pfr-text"><h3 className="pfr-card__title">Values</h3>
+            {values ? <div className="v4-tags">{values.map(v => <Tag key={v}>{v}</Tag>)}</div> : <p className="pfr-prose">{bio.values_principles}</p>}
+          </div>
+        )}
+        {bio?.what_creating?.trim() && <div className="pfr-text"><h3 className="pfr-card__title">Creating</h3><p className="pfr-prose">{bio.what_creating}</p></div>}
+      </section>
+    )
+    if (key === 'skills') return empty || (
+      <section className="pfr-sec">
+        {skills.length > 0 && <><div className="pfr-label">Good at</div><div className="v4-tags">{skills.map(s => <Tag key={s}>{s}</Tag>)}</div></>}
+        {interests.length > 0 && <><div className="pfr-label">Curious about</div><div className="v4-tags">{interests.map(s => <Tag key={s}>{s}</Tag>)}</div></>}
+        {isOwn && <Link className="pfr-small pfr-edit" href="/profile/edit?add=skills">Change</Link>}
+      </section>
+    )
+    if (key === 'offers') return <>{offersBlock}{requestsBlock}</>
+    if (key === 'personality') return empty || (
+      <section className="v4-card pfr-card">
+        {pd?.myersBriggs && <p className="pfr-mbti">{pd.myersBriggs}</p>}
+        {ocean && (
+          <div className="pfr-ocean">
+            {OCEAN.map(({ key: k, label }) => {
+              const v = ocean[k] ?? 50
+              return (
+                <div key={k} className="pfr-ocean__row">
+                  <span>{label}</span><span className="pfr-ocean__n">{v}%</span>
+                  <i className="pfr-ocean__bar" aria-hidden><i style={{ width: `${v}%` }} /></i>
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {(astro.length > 0 || otherArc.length > 0) && (
+          <dl className="pfr-facts">
+            {[...astro, ...otherArc].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+        )}
+      </section>
+    )
+    if (key === 'growth') return empty || (
+      <section className="v4-card pfr-card">
+        {bio?.goals?.trim() && <div className="pfr-text"><h3 className="pfr-card__title">Goals</h3><p className="pfr-prose">{bio.goals}</p></div>}
+        {growth?.fears && <div className="pfr-text"><h3 className="pfr-card__title">Fears & challenges</h3><p className="pfr-prose">{growth.fears}</p></div>}
+        {growth?.traumas && <div className="pfr-text"><h3 className="pfr-card__title">Healing journey</h3><p className="pfr-prose">{growth.traumas}</p></div>}
+        {isOwn && !visibility && growth && (growth.fears || growth.traumas) && <p className="pfr-small"><Icon name="eye" size={16} />{GROWTH_AUDIENCE[growth.visibility] ?? growth.visibility} · <Link href="/profile/edit?add=growth">change</Link></p>}
+      </section>
+    )
+    if (key === 'travel') return empty || (
+      <section className="pfr-sec">
+        <div className="v4-list">
+          {travels.map((t, i) => (
+            <div key={i} className="v4-row pfr-row">
+              <span className="v4-row__lead"><Icon name="plane" size={20} /></span>
+              <span className="v4-row__main">
+                <b>{t.location}</b>
+                {(t.startDate || t.endDate) && <small>{[monthYear(t.startDate), monthYear(t.endDate)].filter(Boolean).join(' – ')}</small>}
+                {t.notes && <span className="pfr-row__text">{t.notes}</span>}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+    )
+    return empty || <section className="pfr-sec"><Links links={links} /></section>
+  }
+
+  // Your own profile: what members see (sections with something in them that aren't Only me), what only you see,
+  // and what isn't there yet
+  const mineOnly = (k: TabKey) => !!visibility && visibility[k] === 'only_me'
+  const seen = tabs.filter(t => t.has && !mineOnly(t.key))
+  const hidden = tabs.filter(t => t.has && mineOnly(t.key))
+  const missing = tabs.filter(t => !t.has && t.add)
+  const mine = isOwn && (
+    <section className="pfr-mine" aria-labelledby="pfr-mine">
+      <div className="pfr-mine__top">
+        <h2 id="pfr-mine">Just for you</h2>
+        <p>Nobody else sees this part of the page.</p>
+      </div>
+      {next}
+      {hidden.map(t => (
+        <div key={t.key} className="pfr-mine__part">
+          <div className="pfr-mine__head"><b>{t.label}</b><span><Icon name="lock" size={14} />Only you · <Link href={`/profile/edit?tab=${t.key}&eye=1`}>change</Link></span></div>
+          {sectionBody(t.key)}
+        </div>
+      ))}
+      {missing.length > 0 && (
+        <div className="pfr-mine__part">
+          <div className="pfr-mine__head"><b>Not on your profile yet</b></div>
+          <div className="v4-list">
+            {missing.map(t => (
+              <Link key={t.key} href={t.add!.href} className="v4-row v4-row--click">
+                <span className="v4-row__lead"><Icon name="plus" size={20} /></span>
+                <span className="v4-row__main"><b>{t.label}</b><small>{t.add!.label}</small></span>
+                <Icon name="right" size={20} />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+      {hosting && (
+        <Link href="/profile/edit?tab=you" className="v4-row v4-row--click pfr-mine__you">
+          <span className="v4-row__lead"><Icon name="lock" size={20} /></span>
+          <span className="v4-row__main"><b>You and {COMMUNITY_NAME}</b><small>What brings you, food, experience: only you and the team see it</small></span>
+          <Icon name="right" size={20} />
+        </Link>
+      )}
+    </section>
+  )
 
   return (
     <div className="v4-page v4-page--wide pfr">
       {head}
       {tags}
-      {next}
+      {!isOwn && next}
       <div className="pfr-split">
         <div className="pfr-main">
-          {shown.length > 0 && <ProfileTabs tabs={shown}>{key => {
-            const t = tabs.find(x => x.key === key)!
-            const empty = !t.has && t.add && (
-              <div className="pfr-empty"><span>Nothing here yet.</span><Link href={t.add.href}>{t.add.label} →</Link></div>
-            )
-            if (key === 'about') return empty || (
-              <section className="v4-card pfr-card">
-                {p.public_bio?.trim() && <div className="pfr-text"><h3 className="pfr-card__title">{isOwn ? 'What I’m up to' : p.first_name ? `What ${p.first_name}’s up to` : 'What they’re up to'}</h3><p className="pfr-prose">{p.public_bio}</p></div>}
-                {bio?.values_principles?.trim() && (
-                  <div className="pfr-text"><h3 className="pfr-card__title">Values</h3>
-                    {values ? <div className="v4-tags">{values.map(v => <Tag key={v}>{v}</Tag>)}</div> : <p className="pfr-prose">{bio.values_principles}</p>}
-                  </div>
-                )}
-                {bio?.what_creating?.trim() && <div className="pfr-text"><h3 className="pfr-card__title">Creating</h3><p className="pfr-prose">{bio.what_creating}</p></div>}
-              </section>
-            )
-            if (key === 'skills') return empty || (
-              <section className="pfr-sec">
-                {skills.length > 0 && <><div className="pfr-label">Good at</div><div className="v4-tags">{skills.map(s => <Tag key={s}>{s}</Tag>)}</div></>}
-                {interests.length > 0 && <><div className="pfr-label">Curious about</div><div className="v4-tags">{interests.map(s => <Tag key={s}>{s}</Tag>)}</div></>}
-                {isOwn && <Link className="pfr-small pfr-edit" href="/profile/edit?add=skills">Change</Link>}
-              </section>
-            )
-            if (key === 'offers') return <>{offersBlock}{requestsBlock}</>
-            if (key === 'personality') return empty || (
-              <section className="v4-card pfr-card">
-                {pd?.myersBriggs && <p className="pfr-mbti">{pd.myersBriggs}</p>}
-                {ocean && (
-                  <div className="pfr-ocean">
-                    {OCEAN.map(({ key: k, label }) => {
-                      const v = ocean[k] ?? 50
-                      return (
-                        <div key={k} className="pfr-ocean__row">
-                          <span>{label}</span><span className="pfr-ocean__n">{v}%</span>
-                          <i className="pfr-ocean__bar" aria-hidden><i style={{ width: `${v}%` }} /></i>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-                {(astro.length > 0 || otherArc.length > 0) && (
-                  <dl className="pfr-facts">
-                    {[...astro, ...otherArc].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-                  </dl>
-                )}
-              </section>
-            )
-            if (key === 'growth') return empty || (
-              <section className="v4-card pfr-card">
-                {bio?.goals?.trim() && <div className="pfr-text"><h3 className="pfr-card__title">Goals</h3><p className="pfr-prose">{bio.goals}</p></div>}
-                {growth?.fears && <div className="pfr-text"><h3 className="pfr-card__title">Fears & challenges</h3><p className="pfr-prose">{growth.fears}</p></div>}
-                {growth?.traumas && <div className="pfr-text"><h3 className="pfr-card__title">Healing journey</h3><p className="pfr-prose">{growth.traumas}</p></div>}
-                {isOwn && growth && (growth.fears || growth.traumas) && <p className="pfr-small"><Icon name="eye" size={16} />{GROWTH_AUDIENCE[growth.visibility] ?? growth.visibility} · <Link href="/profile/edit?add=growth">change</Link></p>}
-              </section>
-            )
-            if (key === 'travel') return empty || (
-              <section className="pfr-sec">
-                <div className="v4-list">
-                  {travels.map((t, i) => (
-                    <div key={i} className="v4-row pfr-row">
-                      <span className="v4-row__lead"><Icon name="plane" size={20} /></span>
-                      <span className="v4-row__main">
-                        <b>{t.location}</b>
-                        {(t.startDate || t.endDate) && <small>{[monthYear(t.startDate), monthYear(t.endDate)].filter(Boolean).join(' – ')}</small>}
-                        {t.notes && <span className="pfr-row__text">{t.notes}</span>}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )
-            return empty || <section className="pfr-sec"><Links links={links} /></section>
-          }}</ProfileTabs>}
+          {isOwn ? <>
+            {/* Your own profile (decision #134): first what members see, as they see it, then what's only for you */}
+            <p className="pfr-asothers"><Icon name="eye" size={16} />This is how members see your profile.</p>
+            {seen.length > 0
+              ? <ProfileTabs tabs={seen}>{key => <>{eyeLine(key)}{sectionBody(key)}</>}</ProfileTabs>
+              : <div className="pfr-empty"><span>Members see only your name for now.</span><Link href="/profile/edit">Add to your profile →</Link></div>}
+          </> : open.length > 0 && <ProfileTabs tabs={open}>{key => sectionBody(key)}</ProfileTabs>}
+          {mine}
+          {eyes && !isOwn && open.length === 0 && (
+            <div className="pfr-locked">
+              <Icon name="lock" size={20} />
+              <span>{signedIn ? `${p.first_name || 'This person'} shares their profile with members of ${COMMUNITY_NAME}.` : 'This profile is for members.'}</span>
+              <div className="pfr-locked__acts">
+                {signedIn
+                  ? (!full && <Button href="/join">Join {COMMUNITY_NAME}</Button>)
+                  : <><Button href="/auth/login?mode=register">Create account</Button><Button variant="secondary" href="/auth/login">Sign in</Button></>}
+              </div>
+            </div>
+          )}
         </div>
 
         <aside className="pfr-side">

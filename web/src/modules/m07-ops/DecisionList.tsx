@@ -9,6 +9,8 @@ import { useCircles } from '@/core/components/CirclesProvider'
 import { createClient } from '@/core/lib/supabase/client'
 import { fmtTaskWhen } from '@/core/lib/tasks'
 import { Icon, InlineIcon, StatusPill } from '@/core/components/v4'
+import { ComboBox, type ComboOption } from '@/core/components/v4/ComboBox'
+import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { DraftSwipe } from './DraftSwipe'
 import { TaskQuickEdit } from './TaskQuickEdit'
 import { ModalShell } from '@/core/components/ModalShell'
@@ -20,7 +22,7 @@ import { EDITABLE_SELECT } from './lib/task-edit'
 import '@/modules/m18-meetings/meetings-v4.css'
 
 /** What the task's window needs, as the board loads it (app/operations/page.tsx) */
-const TASK_SELECT = 'id, project_id, title, assignee_id, assignee_name, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, user_profiles(username, first_name)'
+const TASK_SELECT = 'id, project_id, title, assignee_id, assignee_name, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, created_at, user_profiles(username, first_name)'
 
 export type DecisionOptions = { people: TaskPerson[]; projectOptions: TaskProjectOption[]; teams: TaskTeamOption[] }
 
@@ -246,6 +248,18 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
     )
   }
 
+  // Where an accepted suggestion goes: as suggested, a new task in a circle or subcircle (with its seal), or a task
+  const whereOptions = (kind: string, o: { teams: TaskTeamOption[]; projectOptions: TaskProjectOption[] }): ComboOption[] => [
+    { value: '', label: kind === 'new_project' ? 'Put it in: as suggested' : 'Into: the suggested task' },
+    ...(kind === 'new_project' ? circles.slugs.flatMap(c => [
+      { value: `c:${c}`, label: circles.meta(c).label, lead: <CircleSeal slug={c} size={20} />, group: 'A new task in…' },
+      ...o.teams.filter(t => t.circle === c).map(t => ({
+        value: `t:${t.id}`, label: `${circles.meta(c).label} › ${t.name}`, lead: <CircleSeal slug={c} size={20} />, group: 'A new task in…',
+      })),
+    ]) : []),
+    ...o.projectOptions.map(x => ({ value: `p:${x.id}`, label: x.title, group: kind === 'new_project' ? 'Or add them to a task' : 'Another task' })),
+  ]
+
   const suggestion = (s: AgentSuggestion) => {
     const state = decided[s.id]
     const plain = explain(s, titleOf, projectTitle)
@@ -260,20 +274,8 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
         {mayDecide && !state && (
           <div className="dl4-sug__acts">
             {(s.kind === 'new_project' || s.kind === 'move') && options && (
-              <select className="dl4-select" value={v} onChange={e => setWhere(prev => ({ ...prev, [s.id]: e.target.value }))} aria-label="Put it in">
-                <option value="">{s.kind === 'new_project' ? 'Put it in: as suggested' : 'Into: the suggested task'}</option>
-                {s.kind === 'new_project' && (
-                  <optgroup label="A new task in…">
-                    {circles.slugs.map(c => [
-                      <option key={c} value={`c:${c}`}>{circles.meta(c).emoji} {circles.meta(c).label}</option>,
-                      ...(opts ?? options).teams.filter(t => t.circle === c).map(t => <option key={t.id} value={`t:${t.id}`}>{'    '}{circles.meta(c).label} › {t.name}</option>),
-                    ])}
-                  </optgroup>
-                )}
-                <optgroup label={s.kind === 'new_project' ? 'Or add them to a task' : 'Another task'}>
-                  {options.projectOptions.map(x => <option key={x.id} value={`p:${x.id}`}>{x.title}</option>)}
-                </optgroup>
-              </select>
+              <ComboBox className="dl4-where" label="Put it in" searchLabel="Search circles and tasks" value={v}
+                onChange={x => setWhere(prev => ({ ...prev, [s.id]: x }))} options={whereOptions(s.kind, opts ?? options)} />
             )}
             <button type="button" className="dl4-btn dl4-btn--primary" disabled={!!busy} onClick={() => decide(s, 'accept')}>{busy === s.id ? '…' : v.startsWith('p:') ? 'Move them in' : plain.button}</button>
             <button type="button" className="dl4-btn" disabled={!!busy} onClick={() => decide(s, 'dismiss')}>Dismiss</button>

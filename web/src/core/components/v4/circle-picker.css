@@ -1,0 +1,35 @@
+/* CirclePicker (v4): choose a circle by its seal. The field has the soft fill of every v4 field (#37); its list is on
+   <body> (fixed), in the people picker's look. `.cp--sm` is the compact field for table rows and toolbars. */
+.cp { position: relative; min-width: 0; }
+.cp-btn { width: 100%; min-height: 42px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; text-align: left; cursor: pointer;
+  font: inherit; font-size: 14px; color: var(--ink, #111317); background: var(--bg-2, #f6f7fa); border: 0; border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--rule, rgba(17,19,23,.1)); }
+.cp-btn:focus-visible, .cp-btn.on { outline: none; background: var(--surface, #fff); box-shadow: inset 0 0 0 2px var(--ink, #111317); }
+.cp-btn:disabled { cursor: default; opacity: .6; }
+.cp-btn > .v4-icon:last-child { margin-left: auto; color: var(--ink-3, #6b7180); flex-shrink: 0; }
+.cp-btn > .v4-seal { flex-shrink: 0; }
+.cp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.cp-name--empty { color: var(--ink-3, #6b7180); font-weight: 400; }
+.cp-none-mark { flex-shrink: 0; border-radius: 50%; display: inline-grid; place-items: center; background: var(--bg-2, #eef0f3); color: var(--ink-4, #9aa0ab); }
+.cp-btn .cp-none-mark { background: var(--ctl, #e3e8f4); }
+
+/* Compact: one line in a table row or a toolbar, as wide as its words */
+.cp--sm { display: inline-block; max-width: 100%; }
+.cp--sm .cp-btn { width: auto; max-width: 100%; min-height: 0; height: 32px; padding: 0 10px 0 7px; gap: 6px; font-size: 13px; border-radius: 999px;
+  background: var(--ctl, #eef0f3); box-shadow: none; }
+.cp--sm .cp-btn:focus-visible, .cp--sm .cp-btn.on { background: var(--surface, #fff); box-shadow: inset 0 0 0 2px var(--ink, #111317); }
+.cp--sm .cp-btn .cp-none-mark { background: var(--surface, #fff); }
+/* (phones give every button a 44px minimum; the compact field stays one row) */
+@media (max-width: 767px) { .cp--sm .cp-btn:not(#_) { min-height: 0; } }
+
+/* Above windows and sheets (they sit at 9998–9999) */
+.cp-pop { position: fixed; z-index: 10050; background: var(--surface, #fff); border-radius: 14px; overflow: hidden;
+  box-shadow: 0 0 0 1px var(--rule, rgba(17,19,23,.12)), 0 16px 40px rgba(17,19,23,.16); animation: cpIn 120ms ease; }
+@keyframes cpIn { from { opacity: 0; transform: translateY(-4px); } }
+.cp-list { list-style: none; margin: 0; padding: 6px; overflow-y: auto; overscroll-behavior: contain; outline: none; }
+.cp-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+.cp-row.hi { background: var(--bg-2, #f2f3f5); }
+.cp-row.off { cursor: not-allowed; opacity: .45; }
+.cp-row > .v4-seal, .cp-row > .cp-none-mark { flex-shrink: 0; }
+.cp-row > .v4-icon { margin-left: auto; flex-shrink: 0; color: var(--ink, #111317); }
+.cp-row-name { min-width: 0; font-size: 14px; font-weight: 500; color: var(--ink, #111317); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

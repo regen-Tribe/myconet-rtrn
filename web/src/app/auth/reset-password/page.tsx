@@ -163,7 +163,7 @@ export default function ResetPasswordPage() {
               <Sprout className="h-6 w-6 text-primary-foreground" />
             </div>
             <span className="text-2xl font-bold">{COMMUNITY_NAME}</span>
-            <span className="text-sm text-muted-foreground">· MyCoNet</span>
+            <span className="text-sm text-muted-foreground">Portal</span>
           </div>
           <CardTitle className="text-2xl">Set new password</CardTitle>
           <CardDescription>Choose a strong password for your account.</CardDescription>

@@ -12,7 +12,7 @@ const TABS: BookingsTab[] = ['browse', 'mine', 'manage']
 export type BookingsSearchParams = { tab?: string; category?: string; item?: string }
 
 /** Shared loader for both booking modules; the scope picks which categories show. */
-export async function renderBookings(scope: BookingScope, sp: BookingsSearchParams, opts: { admin?: boolean } = {}) {
+export async function renderBookings(scope: BookingScope, sp: BookingsSearchParams, opts: { admin?: boolean; embedded?: boolean } = {}) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
@@ -128,6 +128,7 @@ export async function renderBookings(scope: BookingScope, sp: BookingsSearchPara
       initialCategory={isCategory(sp.category) && SCOPE_META[scope].categories.includes(sp.category) ? sp.category : null}
       initialItemId={inScope(sp.item) ? sp.item! : null}
       admin={opts.admin}
+      embedded={opts.embedded}
       siteMapUrl={siteMapUrl}
       around={around}
     />

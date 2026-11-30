@@ -58,7 +58,7 @@ export function buildNotesEmail(m: EmailInput) {
   const drafts = m.tasks.filter(t => t.draft).length
   const several = new Set(m.tasks.map(t => t.circleName)).size > 1
   const taskLine = (t: NotesTask) =>
-    `${several ? `[${t.circleName}] ` : ''}${t.person ? `${t.person}${t.onMyCoNet ? '' : ' (not on MyCoNet yet)'}: ` : ''}${t.title}${t.when ? ` · ${t.when}` : ''}`
+    `${several ? `[${t.circleName}] ` : ''}${t.person ? `${t.person}${t.onMyCoNet ? '' : ' (not on the portal yet)'}: ` : ''}${t.title}${t.when ? ` · ${t.when}` : ''}`
 
   const html = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:640px;color:#18181b;line-height:1.55">
 <h2 style="margin:0 0 4px">${esc(m.title)}</h2>
@@ -66,9 +66,9 @@ export function buildNotesEmail(m: EmailInput) {
 ${m.summary ? `<h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#71717a">Summary</h3><div style="white-space:pre-wrap;font-size:15px">${esc(m.summary)}</div>` : ''}
 <h3 style="font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#71717a;margin-top:24px">Tasks on the board${drafts ? ` · ${drafts} to confirm` : ''}</h3>
 ${m.tasks.length ? `<ul style="margin:4px 0 0;padding-left:20px">${m.tasks.map(t => `<li><a href="${esc(t.url)}" style="color:#0f766e">${esc(taskLine(t))}</a>${t.draft ? ' <span style="color:#b45309;font-size:12px">draft</span>' : ''}</li>`).join('')}</ul>` : '<p>No tasks came out of this meeting.</p>'}
-${m.notOnMyCoNet.length ? `<div style="margin-top:18px;padding:12px 14px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:14px"><strong>Not on MyCoNet yet:</strong> ${esc(m.notOnMyCoNet.join(', '))}. Their tasks are on the board without an assignee: pass them on, or invite them to the portal.</div>` : ''}
+${m.notOnMyCoNet.length ? `<div style="margin-top:18px;padding:12px 14px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:14px"><strong>Not on the portal yet:</strong> ${esc(m.notOnMyCoNet.join(', '))}. Their tasks are on the board without an assignee: pass them on, or invite them to the portal.</div>` : ''}
 <p style="margin-top:28px"><a href="${esc(link)}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#0f766e;color:#fff;text-decoration:none;font-weight:600">Open the meeting · confirm the tasks</a></p>
-<p style="color:#a1a1aa;font-size:12px">You're getting this because you lead a circle this meeting was about, or get every meeting's notes. The MyCoNet assistant chose the circles from what was said; a lead can change them on the meeting page.${m.notesUrl ? ' The notes are also in the second brain.' : ''}</p>
+<p style="color:#a1a1aa;font-size:12px">You're getting this because you lead a circle this meeting was about, or get every meeting's notes. The assistant chose the circles from what was said; a lead can change them on the meeting page.${m.notesUrl ? ' The notes are also in the second brain.' : ''}</p>
 </div>`
 
   const text = [
@@ -77,7 +77,7 @@ ${m.notOnMyCoNet.length ? `<div style="margin-top:18px;padding:12px 14px;border-
     `TASKS ON THE BOARD${drafts ? ` (${drafts} to confirm)` : ''}`,
     ...(m.tasks.length ? m.tasks.map(t => `  - ${taskLine(t)}${t.draft ? ' [draft]' : ''}  ${t.url}`) : ['  No tasks came out of this meeting.']),
     '',
-    ...(m.notOnMyCoNet.length ? [`Not on MyCoNet yet: ${m.notOnMyCoNet.join(', ')}. Pass their tasks on, or invite them.`, ''] : []),
+    ...(m.notOnMyCoNet.length ? [`Not on the portal yet: ${m.notOnMyCoNet.join(', ')}. Pass their tasks on, or invite them.`, ''] : []),
     `Open the meeting and confirm the tasks: ${link}`,
   ].join('\n')
   return { subject, html, text }

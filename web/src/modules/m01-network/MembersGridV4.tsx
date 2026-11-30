@@ -16,6 +16,8 @@ export type MemberCard = {
   score: number | null
   /** Design review's Filter: the categories of their offers, and their skills (signed in only; [] otherwise) */
   offerKinds: string[]; skills: string[]
+  /** Member tiers: on site now (core/lib/tiers.ts) */
+  onSite?: boolean
 }
 
 /** Members in the v4 look (Sonia's prototype): everyone as cards, filtered by circle or searched. */

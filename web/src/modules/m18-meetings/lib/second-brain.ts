@@ -70,7 +70,7 @@ export function buildNote(n: NoteInput): string {
     '',
     `# ${withoutDate(n.title)}`,
     '',
-    `*${n.date} · ${n.circle ? `${n.circle.name} circle` : 'community-wide'}${n.visibility === 'circle' ? ' · circle only' : ''}. Notes from Fireflies, saved by the MyCoNet agent. [Open in the portal](${meetingUrl})${n.transcriptLink ? ` · [Transcript](<${n.transcriptLink}>)` : ''}.*`,
+    `*${n.date} · ${n.circle ? `${n.circle.name} circle` : 'community-wide'}${n.visibility === 'circle' ? ' · circle only' : ''}. Notes from Fireflies, saved by the portal's assistant. [Open in the portal](${meetingUrl})${n.transcriptLink ? ` · [Transcript](<${n.transcriptLink}>)` : ''}.*`,
     '',
   ]
   const f = n.fireflies ?? {}
@@ -93,7 +93,7 @@ export function buildNote(n: NoteInput): string {
     for (const [circleName, list] of groups) {
       if (groups.size > 1) lines.push(`### ${circleName}`, '')
       for (const t of list) {
-        const who = t.person ? `**${t.person}**${t.onMyCoNet ? '' : ' (not on MyCoNet yet)'}: ` : ''
+        const who = t.person ? `**${t.person}**${t.onMyCoNet ? '' : ' (not on the portal yet)'}: ` : ''
         lines.push(`- ${who}${t.title}${t.when ? ` · ${t.when}` : ''} → [on the board](${t.url})${t.draft ? ' (draft)' : ''}`)
       }
       if (groups.size > 1) lines.push('')
@@ -126,7 +126,7 @@ export function buildTranscript(n: Pick<NoteInput, 'id' | 'title' | 'date' | 'ci
     '',
     `# ${n.title} (transcript)`,
     '',
-    `*Fireflies' transcript, saved by the MyCoNet agent. The notes: [${noteName.replace(/\.md$/, '')}](<../${noteName}>).*`,
+    `*Fireflies' transcript, saved by the portal's assistant. The notes: [${noteName.replace(/\.md$/, '')}](<../${noteName}>).*`,
     '',
     transcript.trim(),
     '',

@@ -17,8 +17,8 @@ const isEvent = (a: DoAction | GeneralAction | EventAction): a is EventAction =>
 // described by MyCoNet in plain words and marked when this person may not make it. Nothing changes.
 export async function POST(req: NextRequest) {
   const me = await doMe()
-  if (!me) return NextResponse.json({ error: 'Sign in to ask the agent to do things.' }, { status: 401 })
-  if (!isJoiningOrAbove(me.role)) return NextResponse.json({ error: 'Members can ask the agent to do things.' }, { status: 403 })
+  if (!me) return NextResponse.json({ error: 'Sign in to ask the assistant to do things.' }, { status: 401 })
+  if (!isJoiningOrAbove(me.role)) return NextResponse.json({ error: 'Members can ask the assistant to do things.' }, { status: 403 })
   const { instruction, history, context } = await req.json().catch(() => ({})) as { instruction?: string; history?: { role: string; content: string }[]; context?: PageContext }
   if (!instruction?.trim()) return NextResponse.json({ error: 'Say what you’d like done.' }, { status: 400 })
   const admin = createServiceClient()

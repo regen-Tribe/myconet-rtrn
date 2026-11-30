@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { modLabel } from '@/core/lib/module-label'
 
 const STATUS_STYLE: Record<string, { label: string; color: string; desc: string }> = {
-  pending:   { label: 'Pending review', color: '#f59e0b', desc: 'Your offer is waiting for the task lead to review it.' },
+  pending:   { label: 'Proposed', color: '#f59e0b', desc: 'Your offer is waiting for the task lead to review it.' },
   accepted:  { label: 'Accepted',       color: '#22c55e', desc: 'Your collaboration agreement was accepted!' },
   active:    { label: 'Active',         color: '#3b82f6', desc: 'Your collaboration is underway.' },
   rejected:  { label: 'Not accepted',   color: '#ef4444', desc: 'This proposal was not accepted at this time.' },

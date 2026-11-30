@@ -15,6 +15,8 @@
     overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; overscroll-behavior-x: contain;
   }
   .ops4-board > .ops-col { scroll-snap-align: start; }
+  /* Focus mode (four columns: To do, In progress, Review, Done) shares the width instead of leaving a fifth empty */
+  .ops4-board.ops4-board--focus { grid-auto-columns: minmax(150px, 1fr); }
 }
 .ops4-colhead { padding: 2px 4px; }
 .ops4-colnote { font-weight: 500; color: var(--ink-4, #9aa0ab); font-size: 11px; }
@@ -36,6 +38,7 @@
 .ops4-foot small { font-size: 11.5px; color: var(--ink-3, #6b7180); display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
 .ops4-late { color: var(--red-ink, #b42318); font-weight: 600; }
 .ops4-watch { color: var(--ink-4, #9aa0ab); }
+.ops4-tags { margin: 2px 0 6px; }
 
 .ops4-avs { display: inline-flex; flex-shrink: 0; }
 .ops4-av { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 9.5px; font-weight: 700;
@@ -243,3 +246,7 @@ tr:has(.prio-high) > td { background: color-mix(in srgb, var(--yellow, #fff0b3) 
 .prio-pick__select--high { background-color: var(--yellow-ink, #7a5b00); color: #fff; }
 .prio-pick__select:disabled { opacity: .6; cursor: wait; }
 .prio-pick__err { color: var(--red-ink, #ae3a35); font-weight: 700; font-size: 12px; }
+
+/* Focus mode switch (the review toolbar) */
+.ops5-focus { padding: 0 14px; }
+.ops5-focus.on .v4-icon:last-child { margin-left: -2px; }

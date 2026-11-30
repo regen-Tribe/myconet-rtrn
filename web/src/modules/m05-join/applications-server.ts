@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { loadProfileDetails } from '@/core/lib/public-profile'
+import { loadProfileDetails, loadBios } from '@/core/lib/public-profile'
 import { homesLabel } from '@/core/lib/homes'
 
 /** The Blueprint's join questions, one per line. */
@@ -37,7 +37,7 @@ export async function loadApplications(supabase: SupabaseClient): Promise<Applic
   const [{ data: profiles }, { data: bios }, { data: offers }, { data: requests }, details] = userIds.length > 0
     ? await Promise.all([
         supabase.from('user_profiles').select('id, first_name, username, headline, public_bio, avatar_url').in('id', userIds),
-        supabase.from('user_bio').select('user_id, skills, interests, values_principles').in('user_id', userIds),
+        loadBios(supabase, userIds).then(data => ({ data })),
         supabase.from('user_offers').select('user_id, title').in('user_id', userIds),
         supabase.from('user_requests').select('user_id, request_text').in('user_id', userIds),
         loadProfileDetails(supabase, userIds),

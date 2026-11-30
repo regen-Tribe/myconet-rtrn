@@ -5,6 +5,7 @@
  * Without the secret every call is a no-op that reports 'off'.
  */
 import type { CalendarEvent } from '../types'
+import { COMMUNITY_NAME } from '@/core/lib/instance'
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events'
 const API = 'https://www.googleapis.com/calendar/v3'
@@ -104,7 +105,7 @@ export async function moveFeedEvent(calendarId: string, externalUid: string, sta
 
 const bodyFor = (e: CalendarEvent, link: string) => ({
   summary: e.title,
-  description: [e.description, e.online_url, `On MyCoNet: ${link}`].filter(Boolean).join('\n\n'),
+  description: [e.description, e.online_url, `On the ${COMMUNITY_NAME} Portal: ${link}`].filter(Boolean).join('\n\n'),
   location: e.location ?? undefined,
   ...times(e.starts_at, e.ends_at, e.all_day),
   extendedProperties: { private: { myconet_event_id: e.id } },
