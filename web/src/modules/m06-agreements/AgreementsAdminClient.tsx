@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { modLabel } from '@/core/lib/module-label'
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
-  pending:   { label: 'Pending',   color: '#f59e0b' },
+  pending:   { label: 'Proposed',  color: '#f59e0b' },
   accepted:  { label: 'Accepted',  color: '#22c55e' },
   active:    { label: 'Active',    color: '#3b82f6' },
   rejected:  { label: 'Declined',  color: '#ef4444' },
@@ -98,18 +98,20 @@ export default function AgreementsAdminClient({ agreements: initial }: Props) {
         {(['pending', 'accepted', 'active', 'completed', 'rejected', 'all'] as const).map(f => (
           <button key={f} onClick={() => setFilter(f)} style={{
             fontSize: 12, fontWeight: 600, padding: '5px 14px', borderRadius: 20,
-            border: '1px solid var(--rule)', cursor: 'pointer', transition: 'all 120ms',
+            // The chosen tab's border isn't var(--rule): v4 paints every button bordered with var(--rule) as a surface
+            // (globals.css, !important), which turned the chosen tab white on white
+            border: `1px solid ${filter === f ? 'var(--ink)' : 'var(--rule)'}`, cursor: 'pointer', transition: 'all 120ms',
             background: filter === f ? 'var(--ink)' : 'var(--surface)',
             color: filter === f ? 'var(--bg)' : 'var(--ink-3)',
           }}>
-            {f.charAt(0).toUpperCase() + f.slice(1)} ({counts[f] ?? 0})
+            {f === 'all' ? 'All' : STATUS_META[f].label} ({counts[f] ?? 0})
           </button>
         ))}
       </div>
 
       {displayed.length === 0 ? (
         <div style={{ background: 'var(--bg-2)', border: '1px solid var(--rule)', borderRadius: 'var(--radius-lg)', padding: '48px 24px', textAlign: 'center' }}>
-          <p style={{ color: 'var(--ink-4)', fontSize: 14 }}>No {filter === 'all' ? '' : filter} proposals.</p>
+          <p style={{ color: 'var(--ink-4)', fontSize: 14 }}>{filter === 'all' ? 'No agreements yet.' : `No ${STATUS_META[filter]?.label.toLowerCase() ?? filter} agreements.`}</p>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

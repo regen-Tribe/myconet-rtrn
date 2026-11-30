@@ -686,7 +686,7 @@ export default function HomeClient({
             ]}
           />
           <DemoCard>
-            <DemoHead color="var(--m1)" modLabel="M01" title="Residents · Top matches" meta={`${memberCount} members`} href="/members" />
+            <DemoHead color="var(--m1)" modLabel="M01" title="Members · Top matches" meta={`${memberCount} members`} href="/members" />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {members.length > 0 ? members.map((m, i) => {
                 const fullName = [m.first_name, m.last_name].filter(Boolean).join(' ') || m.username || 'Member'

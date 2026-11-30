@@ -4,6 +4,7 @@ import { InlineIcon } from '@/core/components/v4'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useCircles } from '@/core/components/CirclesProvider'
+import { CirclePicker } from '@/core/components/v4/CirclePicker'
 import type { CircleSlug } from '@/core/lib/circles'
 import { ROLE_LABELS } from '@/core/lib/roles'
 import type { CalendarEvent, EventKind, LinkOption } from './types'
@@ -232,26 +233,8 @@ export function EventFormModal({
         </div>
 
         <div>
-          <span style={labelStyle}>Circle <span style={{ fontWeight: 400, color: 'var(--ink-4)' }}>(optional)</span></span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            <button type="button" onClick={() => setCircle('')} style={{
-              fontSize: 12, fontWeight: 600, borderRadius: 20, padding: '4px 11px', cursor: 'pointer',
-              border: `1px solid ${circle === '' ? 'var(--ink-2)' : 'var(--rule)'}`, background: 'var(--surface)', color: 'var(--ink-2)',
-            }}>None</button>
-            {circles.slugs.map(p => {
-              const meta = circles.meta(p)
-              const active = circle === p
-              return (
-                <button key={p} type="button" onClick={() => setCircle(p)} style={{
-                  fontSize: 12, fontWeight: 600, borderRadius: 20, padding: '4px 11px', cursor: 'pointer',
-                  border: `1px solid ${active ? meta.color : 'var(--rule)'}`,
-                  background: active ? meta.color : 'var(--surface)', color: active ? '#fff' : meta.color,
-                }}>
-                  {meta.emoji} {meta.label}
-                </button>
-              )
-            })}
-          </div>
+          <label style={labelStyle} htmlFor="ev-circle">Circle <span style={{ fontWeight: 400, color: 'var(--ink-4)' }}>(optional)</span></label>
+          <CirclePicker id="ev-circle" value={circle} onChange={c => setCircle(c as CircleSlug | '')} />
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>

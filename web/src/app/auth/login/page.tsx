@@ -283,7 +283,7 @@ export default function AuthPage() {
             {logo_url ? <img src={logo_url} alt="" style={{ height: 36, width: 'auto', maxWidth: 120, objectFit: 'contain', borderRadius: 8, flexShrink: 0 }} />
               : <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--ink)', display: 'grid', placeItems: 'center', color: '#fff', flexShrink: 0 }}><Icon name="sprout" size={18} /></div>}
             <span style={{ fontSize: 18, fontWeight: 700, color: 'var(--ink)', fontFamily: 'var(--display)' }}>{COMMUNITY_NAME}</span>
-            <span style={{ fontSize: 13, color: 'var(--ink-4)' }}>· MyCoNet</span>
+            <span style={{ fontSize: 13, color: 'var(--ink-4)' }}>Portal</span>
           </div>
 
           {mode === 'login' && (

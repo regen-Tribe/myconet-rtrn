@@ -106,16 +106,50 @@ html[data-review] .pe4 .pe4-bar { display: none; }
 html[data-review] .pe4 .pe4-card .pe4-desc { display: none; }
 html[data-review] .pe4 .pe4-card .pe4-title { font-size: 18px; }
 html[data-review] .pe4 .pe4-card .pe4-title svg { display: none; }
-/* Fields: one soft control fill, no outline (#37) */
+/* Fields (decision #134; replaces #37's control fill for boxes you type in): every box has one height, shape and look,
+   on every tab: a soft pale fill with a hairline that darkens on hover, white with a green ring while you type. Each
+   field reads label (15px) → hint (13px, under the label) → box. Chips and pickers keep the control fill (#37). */
 /* !important: the v4 bridge in globals.css gives every old input a hairline with !important */
-html[data-review] main .pe4.v4-page :is(input:not([type="radio"]):not([type="checkbox"]):not([type="file"]), textarea, button[role="combobox"]) {
-  background: var(--ctl) !important; border: 0 !important; box-shadow: none !important; border-radius: 12px !important; font-size: 15px;
+html[data-review] main .pe4.v4-page :is(input:not([type="radio"]):not([type="checkbox"]):not([type="file"]):not([type="range"]), textarea, button[role="combobox"]) {
+  background: var(--field, #f7f8fb) !important; border: 0 !important; box-shadow: inset 0 0 0 1px var(--field-line, #dfe3eb) !important;
+  border-radius: 14px !important; font-size: 16px !important; color: var(--ink, #111317); transition: box-shadow .12s, background .12s;
 }
-html[data-review] main .pe4.v4-page :is(input, textarea):focus-visible, html[data-review] main .pe4.v4-page button[role="combobox"]:focus-visible { background: var(--surface, #fff) !important; box-shadow: inset 0 0 0 2px var(--ink, #111317) !important; outline: none; }
+html[data-review] main .pe4.v4-page :is(input:not([type="radio"]):not([type="checkbox"]):not([type="file"]):not([type="range"]), button[role="combobox"]) { height: 48px !important; padding: 0 16px !important; }
+html[data-review] main .pe4.v4-page textarea { min-height: 112px; padding: 12px 16px !important; line-height: 1.5; resize: vertical; }
+html[data-review] main .pe4.v4-page :is(input, textarea)::placeholder { color: var(--ink-4, #9aa0ad); opacity: 1; }
+html[data-review] main .pe4.v4-page button[role="combobox"][data-placeholder] > span:first-child { color: var(--ink-4, #9aa0ad); }
+html[data-review] main .pe4.v4-page :is(input, textarea, button[role="combobox"]):hover { box-shadow: inset 0 0 0 1px var(--field-line-hover, #c5cbd7) !important; }
+html[data-review] main .pe4.v4-page :is(input, textarea):focus-visible, html[data-review] main .pe4.v4-page button[role="combobox"]:focus-visible,
+html[data-review] main .pe4.v4-page button[role="combobox"][data-state="open"] {
+  background: var(--surface, #fff) !important; box-shadow: inset 0 0 0 1.5px var(--action-ink, #235c3b), 0 0 0 4px var(--action, #d4f0dd) !important; outline: none;
+}
 html[data-review] .pe4 .pe4-tagbox { background: var(--ctl); border: 0; border-radius: 12px; }
 html[data-review] .pe4 .pe4-tagbox input { background: none !important; box-shadow: none !important; }
 html[data-review] .pe4 label:not(.pe4-choice) { font-size: 13px; font-weight: 600; }
 html[data-review] .pe4 .text-xs { font-size: 13px; }
+/* One field: label, hint, box, 8px apart; 24px between fields (the card's space-y-6) */
+html[data-review] .pe4 .pe4-field { display: grid; gap: 8px; min-width: 0; }
+html[data-review] .pe4 .pe4-field > * { margin: 0 !important; }
+html[data-review] .pe4 label.pe4-field__label, html[data-review] .pe4 .pe4-sub { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink, #111317); }
+html[data-review] .pe4 .pe4-field__hint { margin: -4px 0 0 !important; font-size: 13px; line-height: 1.45; color: var(--ink-3, #6b7180); }
+html[data-review] .pe4 .pe4-field__hint a { color: var(--ink, #111317); font-weight: 600; }
+/* A part of a tab (Personality, Signs, What can you offer?): a heading and one line */
+html[data-review] .pe4 .pe4-sub { font-size: 16px; }
+html[data-review] .pe4 .pe4-subhead { display: grid; gap: 4px; }
+html[data-review] .pe4 .pe4-subhead .pe4-field__hint { margin: 0 !important; }
+html[data-review] .pe4 .pe4-body > .pe4-subhead:not(:first-child),
+html[data-review] .pe4 .pe4-body > h3.pe4-sub:not(:first-child) { padding-top: 20px; border-top: 1px solid var(--rule, #eceef3); }
+/* The Big Five sliders sit in one soft panel */
+html[data-review] .pe4 .pe4-ocean { display: grid; gap: 18px; padding: 16px 18px; border-radius: 16px; background: var(--bg-2, #f5f7fd); }
+html[data-review] .pe4 .pe4-ocean label { font-size: 15px; }
+/* An offer, a request, a travel plan: one pale card, its name and a round remove button, the same fields inside */
+html[data-review] .pe4 .pe4-item { display: grid; gap: 16px; padding: 16px 18px 18px; border-radius: 18px; background: var(--bg-2, #f5f7fd); }
+html[data-review] .pe4 .pe4-item__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: -4px; }
+html[data-review] .pe4 .pe4-item__title { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--ink-3, #6b7180); }
+html[data-review] .pe4 .pe4-item__x { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-3, #6b7180); cursor: pointer; }
+html[data-review] .pe4 .pe4-item__x:hover { background: var(--ctl); color: var(--ink, #111317); }
+html[data-review] main .pe4.v4-page .pe4-item :is(input:not([type="radio"]):not([type="checkbox"]), textarea, button[role="combobox"]) { background: var(--surface, #fff) !important; }
+html[data-review] main .pe4.v4-page .pe4-item textarea { min-height: 88px; }
 /* Choice rows (who you are here, who sees your growth): fill instead of a frame; chosen = black */
 html[data-review] .pe4 .pe4-choice { border: 0 !important; background: var(--ctl); }
 html[data-review] .pe4 .pe4-choice:hover { background: var(--ctl-hover); }
@@ -146,3 +180,20 @@ html[data-review] .pfr-panel { display: grid; gap: 14px; min-width: 0; }
 html[data-review] .pfr-empty { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 18px 20px; border-radius: 20px; background: var(--surface, #fff); font-size: 15px; color: var(--ink-3, #6b7180); }
 html[data-review] .pfr-empty a { color: var(--ink, #111317); font-weight: 600; text-decoration: none; }
 html[data-review] .pfr-edit { width: fit-content; color: var(--ink, #111317); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Your own profile, with each person's own eyes (SECTION_VISIBILITY): who sees this tab, above it */
+html[data-review] .pfr-eye { display: flex; flex-wrap: wrap; margin: 0 0 10px; }
+
+/* Your own profile (decision #134): first what members see, as they see it; then "Just for you" (sections set to Only
+   me, what isn't on the profile yet, You and the community), set apart by a line and a heading */
+html[data-review] .pfr-asothers { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--ink-3, #6b7180); }
+html[data-review] .pfr-mine { display: grid; gap: 14px; margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--rule, #dfe3eb); }
+html[data-review] .pfr-mine__top h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--ink, #111317); }
+html[data-review] .pfr-mine__top p { margin: 4px 0 0; font-size: 13px; color: var(--ink-3, #6b7180); }
+html[data-review] .pfr-mine__part { display: grid; gap: 10px; }
+html[data-review] .pfr-mine__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+html[data-review] .pfr-mine__head b { font-size: 15px; font-weight: 600; }
+html[data-review] .pfr-mine__head span { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--ink-3, #6b7180); }
+html[data-review] .pfr-mine__head a { color: var(--ink, #111317); font-weight: 600; }
+html[data-review] .pfr-mine .v4-list { background: var(--surface, #fff); border-radius: 20px; }
+html[data-review] .pfr-mine__you { background: var(--surface, #fff); border-radius: 20px; }

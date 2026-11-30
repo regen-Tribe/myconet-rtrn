@@ -63,7 +63,7 @@ ${meName}'s request: ${instruction}`
 
 export async function planChanges(instruction: string, history: { role: string; content: string }[], b: Board, refs: Refs, events: EventRef[], meName: string, context = '', brain = ''): Promise<{ reply: string; actions: (DoAction | GeneralAction | EventAction)[] }> {
   const apiKey = process.env.MINIMAX_API_KEY
-  if (!apiKey) throw new Error('The agent isn’t set up (MINIMAX_API_KEY).')
+  if (!apiKey) throw new Error('The assistant isn’t set up (MINIMAX_API_KEY).')
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 60_000)
   let raw: { reply?: unknown; actions?: unknown }
@@ -73,13 +73,13 @@ export async function planChanges(instruction: string, history: { role: string; 
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({ model: MODEL, reasoning_effort: 'low', max_completion_tokens: 4000, messages: [{ role: 'user', content: prompt(instruction, history, b, refs, events, meName, process.env.NEXT_PUBLIC_COMMUNITY_NAME || 'the community', context, brain) }] }),
     })
-    if (!res.ok) throw new Error(`The agent is busy (AI ${res.status}). Try again in a moment.`)
+    if (!res.ok) throw new Error(`The assistant is busy (AI ${res.status}). Try again in a moment.`)
     const data = await res.json() as { choices?: { message?: { content?: string } }[] }
     const c = (data.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '')
     raw = JSON.parse(c.slice(c.indexOf('{'), c.lastIndexOf('}') + 1))
   } catch (e) {
-    if ((e as Error).name === 'AbortError') throw new Error('The agent took too long. Try a shorter request.')
-    if (e instanceof SyntaxError) throw new Error('The agent’s answer didn’t make sense. Try saying it another way.')
+    if ((e as Error).name === 'AbortError') throw new Error('The assistant took too long. Try a shorter request.')
+    if (e instanceof SyntaxError) throw new Error('The assistant’s answer didn’t make sense. Try saying it another way.')
     throw e
   } finally {
     clearTimeout(timer)

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
 import { CircleFilter, parseCircleParam } from '@/core/components/v4/CircleFilter'
+import { CirclePicker } from '@/core/components/v4/CirclePicker'
 import type { CircleSlug } from '@/core/lib/circles'
 import type { BoardTask, CalendarEvent, CalendarFeed, EventKind, EventRsvp, EventsView, LinkOption, PersonLite, RsvpStatus } from './types'
 import { boardTaskEvent } from './lib/board-tasks'
@@ -468,15 +469,7 @@ export default function EventsClient({
           )}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <select
-            value={circleFilter}
-            onChange={e => setCircleFilter(e.target.value as CircleSlug | '')}
-            aria-label="Filter by circle"
-            style={{ fontSize: 13, color: 'var(--ink-2)', background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 8, padding: '6px 8px' }}
-          >
-            <option value="">All circles</option>
-            {circles.slugs.map(p => <option key={p} value={p}>{circles.meta(p).emoji} {circles.meta(p).label}</option>)}
-          </select>
+          <CirclePicker size="sm" value={circleFilter} onChange={c => setCircleFilter(c as CircleSlug | '')} emptyLabel="All circles" label="Filter by circle" />
           <div style={{ display: 'flex', border: '1px solid var(--rule)', borderRadius: 8, overflow: 'hidden' }}>
             {VIEWS.map(v => (
               <button key={v.id} onClick={() => setView(v.id)} style={{

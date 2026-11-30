@@ -4,6 +4,8 @@ import { loadInstance } from './scripts/instance.mjs'
 const instance = loadInstance()
 // The v4 look: from instance/config.jsonc, as the build's NEXT_PUBLIC_DESIGN (core/lib/instance.ts)
 const V4 = (process.env.NEXT_PUBLIC_DESIGN ?? instance.design ?? '') === 'v4'
+// The Stays module (modules/m20-stays/lib/config.ts): Admin is then Bookings and People
+const STAYS = instance.stays?.requests === true
 
 const nextConfig: NextConfig = {
   // Also set here so `next dev` shows the right name without a generated env file
@@ -32,7 +34,12 @@ const nextConfig: NextConfig = {
             ['/resources', '/amenities'],
             ['/stays', '/amenities'],
             ['/bookings', '/amenities'],
-            ['/admin/users', '/admin/permissions'],
+            // Admin organised around what the team does (Sonia, 28 Nov): Bookings is Places, Permissions (and Users) is People
+            // Admin is People and Bookings (Sonia, 28 Nov): Users and Permissions are People › Roles (which opens People
+            // itself when Stays is off)
+            ...(STAYS
+              ? [['/admin/users', '/admin/people/roles'], ['/admin/permissions', '/admin/people/roles']]
+              : [['/admin/users', '/admin/permissions']]),
           ] as [string, string][]
         : [
             ['/stays', '/accommodation'],

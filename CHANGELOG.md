@@ -5,6 +5,321 @@ change behaviour); major = something communities must act on, with upgrade notes
 A community's history before v4.0.0 is in its own `instance/log.md`. The same notes
 are shown in the app at `/changelog` (`web/src/app/changelog/page.tsx`).
 
+## v4.163.1 — 2026-11-30 — Stays: link emails say whether they went out, People follows a checked payment, a clearer cancel
+
+From the Protopia community repo (Protopia PRs #324, #325 and #326, 29 Nov 2026, Sonia), behind the same switch as
+v4.155.0 (`"stays": { "requests": true }`), **off by default**. No migration. Protopia's #286 (the next step) stays a
+Protopia exception and is not here.
+
+- **Honest link emails (#324):** `api/stays/request`, `api/stays/lost-link`, `api/stays/admin/[id]/link` and
+  `lib/mail.ts` report whether the email went out; Admin shows it (`admin/link-status.ts`).
+- **People (#325):** the side panel refreshes after Check payment; one estimate for every stay
+  (`admin/contacts-server.ts`, `StayPage`, `SheetTable`), labels on the Approve form.
+- **The last re-test items (#326):** Cancelling…, what a cancelled paid stay becomes (from the stay agreement), the
+  whole stay paid with both Wise links, VAT said once in Finish booking.
+
+## v4.163.0 — 2026-11-30 — Stays: work-trade under the full hours lowers the price; the stay page fits a 1024-wide screen
+
+From the Protopia community repo (Protopia PRs #319 and #321, 29 Nov 2026, Sonia), behind the same switches as
+v4.155.0, **off by default**. Protopia's #286 (the next step) stays a Protopia exception and is not here.
+
+- **Work-trade under the full hours (#319):** `lib/work-trade.ts › hoursOff` and `StayPrice.hoursOff`; new keys
+  `stays.food.everyHours` and `offPerMonth` (0 = off), passed by `scripts/instance.mjs`. Money (`lib/money.ts`), the
+  stay page, People's side panel and grid, and the booking all use it. Decision #146.
+- **Migration** `20270121000000_stays_booked_before_on_site.sql`: the room-booking import (`private.stay_from_booking`,
+  member tiers only) marks On site imports Booked before too and writes no deal note; existing rows are left alone
+  (each community decides in its own migration). Needs `20270119000000`, in core since v4.162.0.
+- **Stay page (#321):** fits 1024 wide, grouped phone numbers, "Own job or projects".
+
+## v4.162.0 — 2026-11-29 — Stays: Your account in the booking, one money breakdown, People on a phone, and the booking QA pass
+
+From the Protopia community repo (Protopia PRs #293, #299, #300, #306, #309, #311, #312, #314, #316, #317; 29 Nov
+2026, Sonia), behind the same switches as v4.155.0, **off by default**. Protopia's #286 (the next step) stays a
+Protopia exception and is not here.
+
+- **Your account (#306, #317):** a step in the booking (`book/BookFlow.tsx`, `lib/account.ts`,
+  `api/stays/link/[token]/account`); a guest's account joins Members only once their deposit is checked.
+- **Money (#309, #312):** `lib/money.ts` is the one breakdown (stay page, People's side panel, grid); `lib/clash.ts`
+  finds two requests for the same place and nights; `admin/estimate.ts`; admins change the money with
+  `api/stays/admin/[id]/money`; **Copy their private link** (`api/stays/admin/[id]/link`). Migration
+  `20270119000000_stays_booked_before.sql`: a `booked_before` flag on stays (left out of every money figure); used
+  only by Stays.
+- **Booking QA (#299, #314, #316):** VAT from `stays.vatPercent` on the place step and every total, Change back to the
+  summary, a steady step count, small photo copies (`book/Thumb.tsx`), the done screen with the reference.
+- **People (#311, #312):** phone layout, the side panel in the stay page's order, test accounts
+  (`lib/test-accounts.ts`, `presence = 'test'`) out of every list and count.
+- **Emails and screens (#293)** agree at each step; **the top bar (#300)** renders the signed-in name on the server
+  (`AppShell`, `AppTopBar`), for everyone.
+
+## v4.161.3 — 2026-11-29 — Balance reminders 3 days before arrival, then once more
+
+Protopia (Sonia, 29 Nov: "3 days before you arrive we sent email with a reminder if it wasnt paid - then we remind
+them one day after, then when they arrive we make sure in pern"). Stays' daily job (`/api/stays/daily`) sent one
+balance reminder 14 days before arrival. Now: the first 3 days before, a second a day later if still unpaid
+(`data.job = 'balance_due_again'`, normally 2 days before), none on the day itself (the team checks in person).
+Each once, however often the job runs (logged with its day). Stays already at Ready to arrive count too. Not for
+test stays (`presence = 'test'`) or stays with no money here. Files: `web/src/app/api/stays/daily/route.ts`, the
+stays README. No migration.
+
+## v4.161.2 — 2026-11-29 — Arrived can be undone, and the on-site numbers explain themselves
+
+From the re-test of v4.160.0 (booking flow and CRM test pass, 29 Nov).
+
+- **Arrived** (`ComingGoingList.tsx`) was one tap on a phone with no quick way back. Now an
+  **Undo** toast shows for 8 seconds (back to the status it had, only if the stay is still On site), and the stay
+  page's More names the way back **Not arrived yet (back to …)**: the status before On site from the stay's log (Ready to arrive
+  if the log doesn't say). Both moves are logged by the stage trigger. Arrived shows for admins only: the database
+  lets only them move a booked stay (`private.stays_guard`).
+- **Arriving & leaving's tab** said 8 while the lists said 4 + 5: one person arrives and leaves within the week. The
+  tab counts people once (`comingGoingCount`, companions included, as the list headings), both rows of such a person
+  carry "Leaves Fri 4 Dec" / "Arrives Mon 30 Nov", and a line under the lists says why the tab is smaller.
+- **On site now 11 against People's On site 9**: the dashboard (`private.on_site_now`) counts by dates (a booked
+  stay whose nights cover today, companions too, plus the team's "Marked on site"); People's chip counts stays whose
+  status is On site. Here: one guest arriving today not marked arrived yet, and one person marked on site whose stay
+  starts tomorrow. People now says so under its status chips, naming them (`onSiteByDates` in `status-ui.ts`), and
+  also who is On site but no longer counted by dates (last night passed, marked away).
+- Manage places › **Map** (and the old list) sorts names numerically.
+- Phones: room under Arriving & leaving for the floating assistant button; the stay page's More menu spans the
+  actions row instead of running off the screen's edge.
+
+Decision #138. No migration.
+
+## v4.161.1 — 2026-11-29 — Agreements' filters use the same words as the cards
+
+Found while checking v4.158.1 (#194, one word per idea) live: the cards on Agreements' admin page said Proposed and
+Declined, but the filter tabs above them still read "Pending" and "Rejected" (built from the database values).
+The tabs and the empty message now take their words from the same status list (`STATUS_META` in
+`m06-agreements/AgreementsAdminClient.tsx`), as LEXICON's **agreement** and **Accept / Decline** rows say. The chosen tab was white text on white: v4's rule that paints
+every button bordered with `var(--rule)` as a surface (`globals.css`, `!important`) also caught it, so the chosen tab now
+has a dark border of its own. No migration.
+
+## v4.161.0 — 2026-11-29 — Stays: guests sign their agreements, daily jobs run on their own; Edit profile with an eye on every tab
+
+From the Protopia community repo (Protopia PRs #285, #289, #294, #297, #301; 29 Nov 2026, Sonia), behind the same
+switches as v4.155.0, **off by default**:
+
+- **Signatures (#297):** Finish booking's agreement step needs the full name and a drawn signature
+  (`m20-stays/book/SignatureBox.tsx`, `api/stays/link/[token]/finish`); the stay's page shows it. Migration
+  `20270118000000_stay_signatures.sql`: columns on the agreement record and a private bucket, used only by Stays.
+- **Daily jobs on a timer (#301):** `"stays": { "dailyHour": 6 }` (community time) makes the build point wrangler's
+  `main` at `web/worker.ts`, which adds `scheduled` to OpenNext's handler and an hourly Cron Trigger; the job runs at
+  that hour and calls `POST /api/stays/daily` with `STAYS_DAILY_SECRET`. Without `dailyHour` (or with Stays off) the
+  Worker entry and triggers are as before. The daily route leaves test stays (`presence = 'test'`) out of the team's
+  emails and summary, sends the summary once a day, and never chases money for stays with no total.
+- **Booking (#289, #294):** About you fits a laptop screen; Who sees you shows the person's profile and who sees
+  what; the private link asks for a password first; the stay page shows the team's deal and a full bar once here.
+- **Edit profile (#285, design review only):** one field layout, the eye (`sectionVisibility`) on every tab, your
+  own profile as members see it first.
+
+## v4.160.0 — 2026-11-29 — One calendar for who stays where
+
+Sonia's booking flow and CRM test pass (29 Nov) found two calendars giving different answers to "who is in which
+room". Why: Manage places' calendar (M15 `BookingsCalendar`) reads the room bookings and names each bar after the
+account that **made** the booking (`bookings.user_id`), first name only; a stay added by the team showed the team
+member ("Sonia" in Private Room 5 for another guest's stay), and a second guest sharing a room (two stays on one room
+booking, `20270114000000_stays_shared_beds.sql`) had no bar at all. Bookings draws the stays themselves.
+
+- **M15, behind Stays (`STAYS_ON`)**: Manage places › Rooms has no calendar any more and links to the Bookings
+  calendar; communities without Stays keep it. What stays is fixed: full names, "Booked" / "Waiting for approval"
+  instead of "Confirmed", dates day-first with a 24-hour clock (`fmtBookingRange`), beds and the inventory in number
+  order (1, 2 … 10), the range heading matches the days on screen, Tools & spaces says "booked today" and "Add a tool
+  or space". `bookings` now reads `last_name` with the person.
+- **M20 Bookings calendar** (`CalendarBoard`): bars on lines per bed (a shared room or a request over a booking gets
+  a second line under the room, "Shared"); a bar's name is sticky at the left edge and narrowed to the visible part;
+  the month arrows reset the sideways scroll to the 1st (or today); group and total labels wrap; dorm beds read
+  "Bed 3" under their group.
+- **Test accounts** (`presence = test`) are left out of the Calendar, Arriving & leaving, Work-trade and the tab
+  counts (`admin/test-accounts.ts`), the rule People uses.
+- **Arriving & leaving** (`ComingGoingList`): a name opens the side panel; **Arrived** sets the stay On site (the
+  stage trigger logs who and when); arrivals not marked yet stay listed as "Due"; a leaver whose roommate stays on
+  says so instead of "Free after".
+- Faster: the room bookings and the people are read together, and so are diet and phones.
+
+Decision #137. No migration.
+
+## v4.159.0 — 2026-11-29 — Report a bug, with a picture of the screen
+
+Sonia: "add a report a bug button to the top right dropdown, where a person can choose that it is a feature request;
+can it capture their screen in the moment of clicking, so we see what they mean?" and "maybe it just lands in our
+agents notes? … MyCoNet should remain as simple as possible".
+
+- **Report a bug** in the menu under your name (`AppTopBar`): closes the menu, takes a picture of the visible page
+  with `modern-screenshot` (loaded only on click; scrolled as the person sees it), then opens `ReportDialog`:
+  Something's wrong / Feature request, a text box, the picture with a box to leave it out.
+- **`/api/reports`**: POST saves the report as the person (RLS) and the picture in the private `bug-reports` bucket
+  (service role); PATCH lets an admin mark one done.
+- **Admin › Reports** (`/admin/reports`, a tab beside Questions): New, Bugs, Feature requests, Done; each with the
+  words, who sent it, the page (a link), the browser and the picture (signed link). The bell shows admins how many
+  are new.
+- **Second brain**: when it's on, each report is also a note in `knowledge.reportsFolder` (default
+  `operations/reports`, new key) so agents can pick it up, updated in place when marked done. The note has the words
+  and the page, never the picture or the person's name (a picture can show members' personal data): it links to
+  Admin › Reports.
+- **Migration** `20270117000000_bug_reports.sql`: the `bug_reports` table (send your own; admins read and update) and
+  the private `bug-reports` bucket (admins read; only the server writes).
+
+## v4.158.1 — 2026-11-29 — One word per idea on every screen
+
+Sonia, 28 Nov 2026: "review the lexicon and make sure each word / term we are using is uniform in all places". From a
+read-only audit of every screen against LEXICON.md (Protopia's Stays words went in that community's PR).
+
+- **The portal's name**: the menu's brand reads "{community} Portal" (was "on MyCoNet"), the footer, the browser tab
+  title, sign-in and new password, Home's hero and "This is the {community} Portal, your way in", the landing page's
+  lead, Events (the Google calendar sync), Meetings' notes email, the second brain's notes ("saved by the portal's
+  assistant"; a circle's README says "In the portal"). Someone with only a name on a task is "not on the portal yet".
+  The landing page's framework credit keeps MyCoNet.
+- **Joining**: "a steward" reads a join application everywhere (Home and the menu said "a circle lead"; Join said "the
+  community team"); the application reads Sent, then In review (was Under review / Reviewing).
+- **The assistant**, never "the agent", in the Do errors.
+- **Members**: "Who they are and what they offer" (was "Who's here", which isn't true for people away); the demo
+  screens say Members, not Residents.
+- **Agreements**: an offer waiting for an answer reads **Proposed** everywhere (was Pending, Pending review, Under review).
+- LEXICON.md: those rows say so; a cell pasted into the profile tabs row is removed.
+- Left for after #193 (it edits these files): AppTopBar's brand, DecisionList, TaskModal, ProjectDetailClient.
+
+## v4.158.0 — 2026-11-29 — Stays: extra charges for food, laundry and more, counted in what's still to pay
+
+Sonia: "we need a way to track food payments if they are not included in price." Until now only the free-text deal
+note could say it, and `stay_payments.kind` is deposit / balance / full.
+- **Migration `20270117000000_stay_charges.sql`** (each community applies it; live on Protopia since 29 Nov): `public.stay_charges` (stay, kind food / laundry /
+  other, amount > 0, currency, note, who added it). The team reads (admins and the hospitality lead), admins add and
+  remove (as payments); a trigger writes every add and removal into the stay's log. Safe to run again.
+- **The smallest shape:** a charge is what's owed; money for it comes in as an ordinary payment (Record and check,
+  "I paid", Wise) and is checked as now. There's no paid flag on a charge and no new payment kind: Still to pay is the
+  total plus charges, less checked payments (`lib/deal.ts › balanceDue`). Deposit paid / Fully paid still follow the
+  stay's total alone, so a food charge never moves a stay back.
+- **Where it counts:** the stay page (Extras line, Still to pay), People › Contacts (Balance due, To be paid) and its side panel,
+  Bookings › Arriving & leaving (to collect / still to pay), the guest's private page (Pay the rest, "with $140 for food"), the 14-day balance reminder and Send their link again.
+- **Deal and payment › Extra charges** (admins): the list with Remove, then Add a charge: food presets at
+  `stays.food.perDay` (Protopia: $20 a day, so a day, a week $140, the whole stay), or kind, amount and note.
+- **Food charges replace work-trade's automatic food** (Sonia: "food charges replace the auto food"). Before a deal
+  total, the work-trade price counts a work-trader's food in To be paid; once a stay has a food charge, that automatic food drops out
+  (a dorm bed leaves nothing, a nicer place leaves the difference) and the charges say what the food is. The stay page
+  and side panel say "food is in the extra charges instead". With a total set, the total plus charges is what's owed.
+- Until the migration is applied the reads find no table and every page works as before (no charges).
+
+## v4.157.0 — 2026-11-29 — Every circle field shows the circles' seals
+
+Sonia, reviewing the Operations board (28 Nov): "circles anywhere should show up with our custom icons". The task
+windows got a circle list with seals in the board review; the other circle fields were still plain selects (with
+emoji) or chip rows. Decision #134.
+
+- **`CirclePicker`** is a shared v4 part now (`web/src/core/components/v4/CirclePicker.tsx`, `circle-picker.css`,
+  on `/design`): a field with the chosen circle's seal, a list of every circle with its seal, keyboard arrows,
+  Home/End, Enter, Escape. `size="sm"` is a compact pill for table rows and toolbars. The list sits on `<body>`, so
+  tables and scrolling windows never cut it, and opens upward when there's more room. `isAllowed` keeps a circle
+  visible but greyed (the map: only the circles you lead). Same values as the old selects ('' or the slug).
+  `modules/m07-ops/CirclePicker.tsx` re-exports it.
+- Used in: the List's Circle column (`DeliverablesTab`, which also shows seals instead of emoji when you can't
+  edit), quick edit (`TaskQuickEdit`), **+ Task** (`NewTaskModal`, a circle still required), a task's settings
+  (`ProjectDetailClient`, its circle chips; the lead/admin checks unchanged), meeting upload (`UploadForm`, "Let
+  the assistant choose") and a meeting's review (`MeetingDetail`, both looks), the Calendar's circle list without
+  v4 (`EventsClient`), a new event (`EventFormModal`, its chips) and a place on the map (`PlaceFormModal`, its
+  chips; "None" for admins only).
+- A suggestion's **Put it in** (`DecisionList`) mixes circles, subcircles and tasks, so it's the v4 `ComboBox`
+  with each circle's seal and a search.
+- Operations' board filter was already `CircleFilter` with seals; unchanged.
+
+No migration.
+
+## v4.156.0 — 2026-11-29 — Operations board review: a window for every task, focus mode, tags, avatars and who added it
+
+Protopia's Operations board review, 28 Nov (Sonia with Alex and Alban). M07; builds on Oscar's five-column board
+(v4.152.3), priority on the card (v4.153.0) and filters in the address (v4.147.0), which stay as they are.
+
+- **The card moves at once.** The board kept its own copy of the tasks and never took fresh rows from the server, so a
+  status changed in the Drafts panel's task window or the List left the card in its old column until a reload.
+  `OpsClient` now takes fresh rows after `router.refresh()`, and `TaskModal` announces every save and delete on the
+  page (`emitTaskChange` / `onTaskChange`), so every list showing the task updates straight away. The List tab reads
+  the board's copy too, and a change made in the List or in the Drafts panel's rows (`TaskQuickEdit`) is announced the
+  same way.
+- **One way to open a task** (Sonia: "a popup initially and then option to open full page (like asana)"). A task with
+  subtasks opened as a page and a task without them as a window. Its card now opens `ProjectModal` over the board: name,
+  status, lead, deadline, circle and subcircle, tags, description, "Added by", and its subtasks at the bottom (open one in
+  its window, tick it done, add one), with **Open full page** for offers, updates and events. ⌘/Ctrl-click still opens
+  the page. A subtask's window has **Open full page** too (its task's page with the subtask open). Same edit rule as the
+  task page (`projectEditBlock`; the database checks again); read-only for others.
+- **Focus mode**: a **Focus** button beside Filter (`?focus=1`) shows only To do · In progress · Review · Done, sharing
+  the width (`.ops4-board--focus`). Off by default; the five-column scrolling board is unchanged.
+- **Tags**: `tags text[]` on `deliverables` and `projects` (at most 10, 1–30 characters each, GIN indexes), migration
+  `20270115000000_task_tags.sql`. `TagPicker` in the task window, the new window and the task page's settings: type one,
+  or pick one already used on the board (Shopping list and Research are offered before there are any). Pills in delicate tints (one per tag name) on the
+  cards and the window's subtask rows; an **All tags** filter on the board (`?tag=`), counted on the phone's Filter button.
+- **Filters after a task's page.** The top bar's back arrow went back through the browser only when it knew the last page;
+  after a fresh load, or opening the same task twice, it went to plain `/operations`. The board now remembers its address
+  with filters for the tab (`core/lib/section-return.ts`: `rememberSectionUrl`, `sectionUrl`), used by the arrow's
+  fallback (`AppTopBar`) and the task page's "← Operations". Choosing All subtasks no longer replaces Next's history
+  state with null.
+- **Assigned to** (`PersonPicker`): a list with round avatars (photo, or initials; a photo that doesn't load shows the
+  initials), full names, "Me", a search box, and "Type a name…" as before. `loadTaskOptions` reads `avatar_url`.
+- **Circle** (`CirclePicker`): the task window and the new window choose a circle from a list with each circle's seal,
+  in the people picker's look (a native select can't show them). Other circle dropdowns (List, Drafts panel, meetings,
+  events, map) are a follow-up.
+- **Added by**: the task window and the new window say who added the task: a member (from `created_by`), or "the
+  assistant, from a meeting" (`source`). A task just added in the window shows it at once (the database fills `created_by`). Signed-in people only, like
+  assignees (decision #73).
+- `LEXICON.md`: tag, focus mode, added by, Open full page.
+- Second brain: tags and who added a task are task fields; when tasks reach the second brain they belong in its front
+  matter. Only meetings are written today, so that's a follow-up.
+
+A window only writes `tags` when it loaded them or tags were added, so a list that didn't read them can never clear
+them.
+
+Migration: `20270115000000_task_tags.sql` (adds two columns, a check function, two constraints, two indexes; safe to
+re-run). **Apply before deploying**: the board reads `tags`. Checked on a local Postgres 17: re-run, a valid save, and
+the three rejected cases (a blank tag, over 30 characters, over 10 tags).
+
+## v4.155.2 — 2026-11-29 — Dropdown arrows stay inside their frame
+
+Alban (28 Nov, on the meeting review's Circle and Subcircle pickers): the arrow is cut off at the right edge, "it's
+happening in many places". The browser's own arrow sits on the edge of the box, so pill (`.v4-select`) and rounded
+frames clipped it. One rule in `web/src/app/globals.css` now gives every single-choice `<select>` a drawn chevron
+12px inside the frame, with 34px of room for it on the right and an ellipsis for long labels (a lighter one in dark
+mode). It uses `!important` longhands so inline `background:` or `padding:` styles can't drop it; the v4 field rule
+sets `background-color` instead of the `background` shorthand for the same reason. Multi-select lists and the
+Radix `Select` (its own icon) are untouched. No migration.
+
+## v4.155.1 — 2026-11-29 — The migration check catches two files with the same number
+
+Two branches each added a core migration numbered `20270110000000` (Stays' lead stage and Profile visibility, on
+Protopia, 2026-11-28). `migrations:check` and the deploy check only compared core against a community's files, so
+they didn't see it; merged, `supabase db push` would have applied one and skipped the other without a word.
+`web/scripts/migration-check.mjs` (`checkMigrationFiles`) now also refuses two files with one number in the same
+folder (`supabase/migrations/` or `instance/migrations/`). `npm run migrations:check` and every deploy stop on it.
+`supabase/migrations/README.md` says so. No migration; no files renamed (Profile visibility's file was already
+renumbered `20270111000000` on its branch; Protopia's database has `20270110000000` as `stays_lead`).
+
+## v4.155.0 — 2026-11-29 — Stays, member tiers and who sees each part of a profile (communities that turn them on)
+
+From the Protopia community repo (protopia-community/myconet-protopia), where these were built behind switches as
+core exceptions between 26 and 29 Nov 2026 (Sonia; Protopia first). Sent together so the Core drift check is green
+again and core releases stop conflicting with Protopia. Every part is **off by default**:
+
+- **Stays (M20, `web/src/modules/m20-stays/`, README is the spec):** on only with `"stays": { "requests": true }` in
+  `instance/config.jsonc`; otherwise its pages answer 404 and nothing in the menu mentions it. Public booking link
+  (`/book`, Cloudflare Turnstile), a private link per request (`/stay/<token>`, inside the portal's menu when signed in), Admin › **People** (applications to
+  review, contacts as a grid with a side panel, Pipeline, Payments, Log, Months, Roles) and Admin › **Bookings**
+  (Calendar by bed, Arriving & leaving, Work-trade, Manage places), the stay page in sections, Finish booking
+  (agreements read from the second brain with a saved copy, deposit, "I paid", "You're coming!"), work-trade pricing
+  (`stays.food`) and a Work-trade list (Here now · Coming · Asking, hours set in the list), payments found by the
+  guest's full name in the reference as well as by the stay's code, a Calendar that scrolls sideways over three
+  months, shared rooms, a stay and its bed kept in step, team emails (to one shared inbox with
+  `stays.teamEmail`), a morning job (`POST /api/stays/daily`, `STAYS_DAILY_SECRET`) and an optional Wise payments
+  reader (`payments-reader/`, `STAYS_PAYMENTS_SECRET`). New settings: `stays.requests`, `meetLink`, `deposit`,
+  `holdDays`, `wise.details`, `agreements`, `turnstileSiteKey`, `email`, `teamEmail`, `food`, `sheetName`
+  (`instance.example/config.jsonc`). Secrets: `TURNSTILE_SECRET_KEY`, `STAYS_SMTP_PASSWORD`, `STAYS_DAILY_SECRET`,
+  `STAYS_PAYMENTS_SECRET`. The reference prefix lives in the database (`stay_settings.ref_prefix`, default `STAY`).
+- **Member tiers:** `"tiers": true` and `community_settings.member_tiers = true` (`core/lib/tiers.ts`,
+  `core/components/tiers/`). A room confirmed in Bookings makes a stay only with tiers on.
+- **Profile visibility:** `"sectionVisibility": true` and `community_settings.section_visibility = true`
+  (`core/lib/public-profile.ts`, `m01-network/SectionEye.tsx`).
+- With Stays on, `/admin/users` and `/admin/permissions` open People › Roles; Admin is Bookings, then People.
+
+**Migrations (13, core numbers):** `20270104000000_stays` to `20270116000000_stays_agreement_copies`, plus
+`20270108000000_member_tiers` and `20270111000000_profile_visibility`. They add tables, functions, two storage
+buckets (`stay-payments`, `stay-photos`) and two `community_settings` columns that default to false; nothing runs for a community that never
+switches them on. Database boundary tests in `supabase/tests/` (`run.sh`).
+
 ## v4.154.1 — 2026-11-28 — Rename a bigger task, and change its description
 
 Oscar: "i am not able to edit the name of tasks" (Protopia, a project's page). `ProjectDetailClient` (M07): the project

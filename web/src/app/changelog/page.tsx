@@ -4,6 +4,102 @@ import Link from 'next/link'
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
   {
+    version: 'v4.163.1',
+    date: '2026-11-30',
+    title: 'Stays: link emails say whether they went out, People follows a checked payment, a clearer cancel',
+    items: ['Stays (communities that turn it on): after a booking request, the screen says whether we could email your private link, and \\"Send it again\\" says whether it went out; in Admin, \\"Private link: Sent\\" means the email really went out.', 'Stays: after \\"Check payment\\" in People\'s side panel, its money and log update right away, and every stay gets the price list\'s estimate as a starting total.', 'Stays: \\"Yes, cancel\\" says \\"Cancelling…\\" and can\'t be tapped twice; a cancelled stay that was paid says what was paid and what becomes of it; paying the whole stay offers both Wise links; Finish booking says VAT once.'],
+  },
+  {
+    version: 'v4.163.0',
+    date: '2026-11-30',
+    title: 'Stays: work-trade under the full hours lowers the price; the stay page fits a 1024-wide screen',
+    items: ['Stays (communities that turn it on): work-trade under the full hours can take a set amount off the price for every few hours a week, pro rata for shorter stays, in the booking, the stay page and the team\'s views. A community sets it with stays.food.everyHours and offPerMonth; it\'s off by default.', 'Stays: a total the team sets says when VAT is included, and a cancelled stay with nothing paid says so once.', 'Stays: the stay page fits a 1024-wide screen, phone numbers are grouped for reading, and \\"Own job or projects\\" is one of the work-trade answers.'],
+  },
+  {
+    version: 'v4.162.0',
+    date: '2026-11-29',
+    title: 'Stays: Your account in the booking, one money breakdown, People on a phone, and the booking QA pass',
+    items: ['Stays (communities that turn it on): booking has a Your account step (an account with email and password, or continue as a guest); the first opening of the stay link says your account is ready, and the stay page offers Sign in.', 'Stays: a stay\'s money is said once, in Deal and payment: a deal the team set beats the price list, the estimate says when VAT is included, stays booked before the portal show where their money is kept, and admins set or change a total without approving again.', 'Stays: booking says VAT out loud, Change goes back to the summary, work-trade adds up for a private room, the step count stays steady, prices are never cut off and place photos load fast; after sending you see your reference and can ask for the email again.', 'Stays: People works on a phone (cards, a side panel in the stay page\'s order, Approve and Decline there), test accounts are left out of every count, and the next action follows what the guest already did.', 'Stays: emails and the stay\'s pages say the same thing at each step; Finish booking shows your answers with Change and says what happens to what you paid if you cancel.', 'The top bar shows your name and photo straight away.'],
+  },
+  {
+    version: 'v4.161.3',
+    date: '2026-11-29',
+    title: 'Balance reminders 3 days before arrival, then once more',
+    items: ['Guests are reminded of what\'s still to pay 3 days before they arrive, and once more a day later if it\'s still unpaid.'],
+  },
+  {
+    version: 'v4.161.2',
+    date: '2026-11-29',
+    title: 'Arrived can be undone, and the on-site numbers explain themselves',
+    items: ['After Arrived in Bookings › Arriving & leaving, Undo shows for a few seconds; later, the stay page\'s More has "Not arrived yet", which puts back the status it had.', 'Arriving & leaving\'s tab counts each person once; someone who comes and goes within the week says so in both lists.', 'People says why the dashboard\'s "On site now" differs from the On site chip (it counts by dates), naming who makes the difference.', 'Beds sort 1, 2 … 10 on Manage places\' Map too, and on a phone the assistant button no longer covers the last leaver, nor the More menu the screen\'s edge.'],
+  },
+  {
+    version: 'v4.161.1',
+    date: '2026-11-29',
+    title: 'Agreements\' filters use the same words as the cards',
+    items: ['On Agreements\' admin page the filters read Proposed and Declined, the same words as each agreement\'s status, and the chosen filter is dark again so you can read it.'],
+  },
+  {
+    version: 'v4.161.0',
+    date: '2026-11-29',
+    title: 'Stays: guests sign their agreements, daily jobs run on their own; Edit profile with an eye on every tab',
+    items: ['Stays (communities that turn it on): Finish booking\'s \\"I agree\\" asks for your full name and a signature drawn with a finger or a mouse; the team sees both on the stay\'s page.', 'Stays: the morning jobs (Ready to arrive, hold reminders and releases, the team\'s summary) run on their own each morning in the community\'s time zone.', 'Stays: booking fits a laptop screen, Who sees you shows your profile as members see it, and the private link asks you to choose a password first; your stay\'s page shows the deal the team wrote and a full progress bar once you\'re here.', 'Edit profile (with the design review): one field layout, nicer boxes, and the eye on every tab; your own profile shows what members see first.'],
+  },
+  {
+    version: 'v4.160.0',
+    date: '2026-11-29',
+    title: 'One calendar for who stays where',
+    items: ['Bookings is the one calendar for who stays where; Manage places is for the rooms, beds, tools and spaces.', 'A shared room shows both guests, each on their own line, and names stay in view when you scroll.', 'The month arrows open each month on its 1st; test accounts no longer show in Bookings.', 'Arriving & leaving has an Arrived button, and a name opens the person\'s side panel.'],
+  },
+  {
+    version: 'v4.159.0',
+    date: '2026-11-29',
+    title: 'Report a bug, with a picture of the screen',
+    items: ['"Report a bug" in the menu under your name: say what went wrong, or ask for a feature, and a picture of your screen goes with it so the team sees what you mean. You see the picture first and can leave it out.', 'Admins find them in Admin › Reports, with a line in the bell while one is new.'],
+  },
+  {
+    version: 'v4.158.1',
+    date: '2026-11-29',
+    title: 'One word per idea on every screen',
+    items: ['Screens, emails and the second brain say "the {community} Portal" instead of MyCoNet, "a steward" for who reads a join application, "the assistant" instead of "the agent", and "Proposed" for an offer waiting for an answer.'],
+  },
+  {
+    version: 'v4.158.0',
+    date: '2026-11-29',
+    title: 'Stays: extra charges for food, laundry and more, counted in what\'s still to pay',
+    items: ['A stay\'s Deal and payment has Extra charges - food, laundry or other, each with an amount and a note - counted in Still to pay.', 'Food is one tap at the community\'s rate - a day, a week or the whole stay.', 'The guest\'s private page counts them in Pay the rest and says what they\'re for.'],
+  },
+  {
+    version: 'v4.157.0',
+    date: '2026-11-29',
+    title: 'Every circle field shows the circles\' seals',
+    items: ['Choosing a circle (for a task, a meeting, an event or a place on the map) shows each circle with its seal, the same everywhere.'],
+  },
+  {
+    version: 'v4.156.0',
+    date: '2026-11-29',
+    title: 'Operations board review: a window for every task, focus mode, tags, avatars and who added it',
+    items: ['A task with subtasks opens in a window over the board too, with its subtasks at the bottom and Open full page.', 'Change a task\'s status in its window and the card moves on the board straight away.', 'Focus mode shows only To do, In progress, Review and Done.', 'Tags on tasks (e.g. Shopping list, Research), shown on the cards, with an All tags filter.', 'The back arrow from a task\'s page brings back the board\'s filters.', 'Assigned to shows each person with a round avatar and their full name, with a search.', 'Circle in a task\'s window shows each circle with its own icon.', 'Tags have delicate colours, one per tag.', 'Each task says who added it: a member, or the assistant from a meeting.'],
+  },
+  {
+    version: 'v4.155.2',
+    date: '2026-11-29',
+    title: 'Dropdown arrows stay inside their frame',
+    items: ['Every dropdown\'s arrow now sits inside its frame instead of being cut off at the edge.'],
+  },
+  {
+    version: 'v4.155.1',
+    date: '2026-11-29',
+    title: 'The migration check catches two files with the same number',
+    items: ['Updates check that no two database changes share a number, so none is skipped by mistake.'],
+  },
+  {
+    version: 'v4.155.0',
+    date: '2026-11-29',
+    title: 'Stays, member tiers and who sees each part of a profile (communities that turn them on)',
+    items: ['Nothing changes unless your community turns these on.', 'Stays (a new module, M20): book a stay from a public link with no account, place first and then the dates, and follow it on a private page; the team runs every request in Admin › People (a CRM with one next action per person) and every bed in Admin › Bookings (a calendar by bed); Finish booking takes the agreements, the deposit and "I paid"; emails for the guest and the team.', 'Member tiers: who is on site now, extended community, guest or explorer, read from stays and room bookings and corrected by the team.', 'Each person chooses who sees each part of their profile, with an eye on every Edit profile tab.', 'Stay with us, Join the portal and Your stay show as buttons on the Welcome, the Dashboard and the menu once Stays is on.'],
+  },
+  {
     version: 'v4.154.1',
     date: '2026-11-28',
     title: 'Rename a bigger task, and change its description',

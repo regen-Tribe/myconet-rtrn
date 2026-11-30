@@ -3,10 +3,13 @@ import { notFound } from 'next/navigation'
 import { computeMatch } from '@/modules/m01-network/lib/match-score'
 import UserProfileClient from './UserProfileClient'
 import NetworkSidebar from '@/modules/m01-network/NetworkSidebar'
-import { PUBLIC_PROFILE_COLUMNS, SIGNED_IN_PROFILE_COLUMNS, profileDetailsOf } from '@/core/lib/public-profile'
+import { PUBLIC_PROFILE_COLUMNS, SIGNED_IN_PROFILE_COLUMNS, loadMyVisibility, loadProfileSections, profileDetailsOf, type SectionKey, type Visibility } from '@/core/lib/public-profile'
 import { isJoiningOrAbove } from '@/core/lib/roles'
-import { DESIGN, HOSTING_QUESTIONS } from '@/core/lib/instance'
+import { DESIGN, HOSTING_QUESTIONS, SECTION_VISIBILITY } from '@/core/lib/instance'
 import { loadHostingFacts } from '@/core/lib/hosting-questions'
+import { loadStayedLine } from '@/core/lib/tiers'
+import { Button, Icon } from '@/core/components/v4'
+import '@/modules/m01-network/profile-review.css'
 
 export default async function PublicProfilePage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params
@@ -26,21 +29,48 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   ])
 
   const found = profileRes.data as Record<string, any> | null
+  // With each person's own eyes, a visitor gets no row of someone who shares nothing with Anyone: say so, not 404
+  if (!found && !user && SECTION_VISIBILITY && DESIGN === 'v4') {
+    return (
+      <div className="v4-page v4-page--wide pfr">
+        <div className="pfr-locked">
+          <Icon name="lock" size={20} />
+          <span>This profile is for members.</span>
+          <div className="pfr-locked__acts">
+            <Button href="/auth/login?mode=register">Create account</Button>
+            <Button variant="secondary" href="/auth/login">Sign in</Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (!found) notFound()
   // City, country and kinds of people: joining members and up, and yourself (decision #71)
   const [subjectDetails, viewerDetails] = user
     ? await Promise.all([profileDetailsOf(supabase, found.id), profileDetailsOf(supabase, user.id)])
     : [null, null]
-  const profile = { ...found, ...subjectDetails } as Record<string, any> & { id: string }
+  let profile = { ...found, ...subjectDetails } as Record<string, any> & { id: string }
   const viewerRole = (viewerProfileRes.data as { role?: string } | null)?.role ?? 'explorer'
 
-  // The rest of the profile is for people who have signed up
+  // Each person's own eyes (SECTION_VISIBILITY): the database returns only the sections this reader may see, visitors
+  // included (a section set to Anyone). Null when the switch is off or the migration isn't applied: as before.
+  const sections = SECTION_VISIBILITY ? (await loadProfileSections(supabase, [found.id]))?.[0] ?? null : null
+  let shown: SectionKey[] | null = null
+  let sectionBio: Record<string, any> | null = null
+  if (sections) {
+    shown = sections.shown
+    const { id: _id, shown: _shown, values_principles, what_creating, skills, interests, personality_details, archetypes, goals, places_traveling, ...card } = sections
+    profile = { ...profile, ...card }
+    sectionBio = { user_id: found.id, values_principles, what_creating, skills, interests, personality_details, archetypes, goals, places_traveling }
+  }
+
+  // The rest of the profile is for people who have signed up (with the eyes: whatever the database returns)
   const none = Promise.resolve({ data: null })
   const [bioRes, offersRes, requestsRes, growthRes] = await Promise.all([
-    user ? supabase.from('user_bio').select('*').eq('user_id', profile.id).maybeSingle() : none,
+    sections ? Promise.resolve({ data: sectionBio }) : user ? supabase.from('user_bio').select('*').eq('user_id', profile.id).maybeSingle() : none,
     // What people offer is public (decision #71)
     supabase.from('user_offers').select('*').eq('user_id', profile.id).eq('is_active', true),
-    user ? supabase.from('user_requests').select('*').eq('user_id', profile.id).eq('is_active', true) : none,
+    user || sections ? supabase.from('user_requests').select('*').eq('user_id', profile.id).eq('is_active', true) : none,
     // Returned only to the people this person chose (the database checks)
     supabase.from('user_growth').select('fears, traumas, visibility').eq('user_id', profile.id).maybeSingle(),
   ])
@@ -78,6 +108,10 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
   // Your own profile's "Still to add" counts the hosting questions too (only you read your answers here)
   const hosting = isOwn && HOSTING_QUESTIONS ? await loadHostingFacts(supabase, profile.id) : null
+  // "Stayed at <community>: Mar–May 2026" (member tiers; the database says who may see it)
+  const stayed = user ? await loadStayedLine(supabase, profile.id) : null
+  // Your own profile says who sees each tab
+  const visibility: Visibility | null = isOwn && sections ? await loadMyVisibility(supabase, profile.id, (growthRes.data as { visibility?: string } | null)?.visibility) : null
 
   const vp = viewerProfileRes.data
   const sidebarUser = vp ? { username: vp.username, first_name: vp.first_name, avatar_url: vp.avatar_url } : null
@@ -87,6 +121,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
       <UserProfileClient
         profile={profile as any} bio={bioRes.data ?? null} offers={offersRes.data ?? []} requests={requestsRes.data ?? []}
         isOwn={isOwn} signedIn={!!user} fullProfile={isOwn || (!!user && isJoiningOrAbove(viewerRole))} growth={growthRes.data ?? null} match={match} circles={circles} hosting={hosting}
+        shown={shown} visibility={visibility} stayed={stayed}
       />
     )
   }
