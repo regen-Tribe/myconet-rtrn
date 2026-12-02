@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Icon } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { isJoiningOrAbove } from '@/core/lib/roles'
-import { COMMUNITY_DESCRIPTION, COMMUNITY_NAME } from '@/core/lib/instance'
+import { COMMUNITY_DESCRIPTION, COMMUNITY_NAME, SECTION_VISIBILITY } from '@/core/lib/instance'
 import { AvatarCropper } from '@/core/components/AvatarCropper'
 import { uploadAvatarBlob } from '@/core/lib/avatar'
 import { HomePicker } from '@/core/components/v4/HomePicker'
@@ -13,6 +13,8 @@ import { homesOf, homesToFields, type Home } from '@/core/lib/homes'
 import { DESCRIBES, pastel } from '@/core/lib/skills-interests'
 import { CLAIM_KEY, type JoinNowProfile, type Screen } from './join-now-screens'
 import './join-now.css'
+import { STAYS_ON } from '@/modules/m20-stays/lib/config'
+import { CHOOSE_SHARED, SHOW_ME_LABEL, WHO_SEES_LINE } from '@/core/lib/who-sees'
 
 /**
  * The first onboarding with "joinAtOnce" (Sonia, 28 Nov 2026; design/decisions.md #107, the Miro board's blue row):
@@ -34,7 +36,7 @@ const ABOUT_LINE = COMMUNITY_DESCRIPTION ? `${COMMUNITY_DESCRIPTION.trim().repla
 // Where the invite link's name waits between Welcome and Sign up, and across a reload
 const INVITE_KEY = 'jn-invite'
 
-export default function JoinNow({ userId, role, profile, email, inviter, banner, initialScreen, placeholder = false, preview = false }: {
+export default function JoinNow({ userId, role, profile, email, inviter, banner, initialScreen, placeholder = false, preview = false, counts = null }: {
   userId: string | null
   role: string
   profile: JoinNowProfile | null
@@ -47,6 +49,8 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
   placeholder?: boolean
   /** Local development: a made-up person, nothing saved or sent */
   preview?: boolean
+  /** Member tiers: the two numbers a visitor may see on Welcome (core/lib/tiers.ts) */
+  counts?: { onSite: number; members: number } | null
 }) {
   const router = useRouter()
   const supabase = createClient()
@@ -156,11 +160,18 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
   /** The last step: an explorer becomes a joining member, at once (the database decides, not this screen) */
   async function finish() {
     setError('')
-    if (preview) { go('in'); return }
+    if (preview) { setShown(true); go('in'); return }
     setBusy(true)
     const { error: err } = await supabase.rpc('join_now')
     setBusy(false)
     if (err) { setError(`Couldn’t finish joining: ${err.message}. Try again.`); return }
+    // Shown to other members by default, as when booking a stay (Sonia, 28 Nov: "default is it is shared"); the switch
+    // on You're in turns it off. Written only here, when they join, so a choice made later is never undone
+    // Only where Stays or the eyes are on; elsewhere the switch starts off, as before
+    if ((STAYS_ON || SECTION_VISIBILITY) && !shown && userId) {
+      const { error: e2 } = await supabase.from('user_profiles').update({ show_to_members: true }).eq('id', userId)
+      if (!e2) setShown(true)
+    }
     go('in'); router.refresh()
   }
 
@@ -211,13 +222,25 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
               <h1 className="jn-title jn-title--big">Welcome to {COMMUNITY_NAME}</h1>
               {ABOUT_LINE && <p className="jn-text">{ABOUT_LINE}</p>}
               <p className="jn-text">The {PORTAL} is where its people meet, plan and decide together.</p>
+              {counts && <p className="jn-counts"><b>{counts.onSite}</b> on site now<span aria-hidden="true"> · </span><b>{counts.members}</b> members</p>}
               {inviter && <p className="jn-invited"><Icon name="heart" size={16} />{inviter.first_name || inviter.username} invited you</p>}
             </main>
-            <footer className="jn-foot">
-              <button type="button" className="jn-btn" onClick={() => go('signup')}>Sign up</button>
-              <Link href="/auth/login" className="jn-btn jn-btn--soft">Sign in</Link>
-              <Link href="/about" className="jn-quiet">Look around</Link>
-            </footer>
+            {STAYS_ON ? (
+              // Two ways in, as buttons (Sonia, 28 Nov): Join the portal first, then Stay with us; then Sign in
+              <footer className="jn-foot">
+                <button type="button" className="jn-btn jn-btn--icon" onClick={() => go('signup')}><Icon name="users" size={18} />Join the portal</button>
+                <Link href={inviter?.username ? `/book?via=member:${encodeURIComponent(inviter.username)}` : '/book'} className="jn-btn jn-btn--soft jn-btn--icon">
+                  <Icon name="bed" size={18} />Stay with us
+                </Link>
+                <p className="jn-quiet">Have an account? <Link href="/auth/login">Sign in</Link><span aria-hidden="true"> · </span><Link href="/about">Look around</Link></p>
+              </footer>
+            ) : (
+              <footer className="jn-foot">
+                <button type="button" className="jn-btn" onClick={() => go('signup')}>Sign up</button>
+                <Link href="/auth/login" className="jn-btn jn-btn--soft">Sign in</Link>
+                <Link href="/about" className="jn-quiet">Look around</Link>
+              </footer>
+            )}
           </>
         )}
 
@@ -345,12 +368,13 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
               <h1 className="jn-title">You’re in</h1>
               <p className="jn-text">Welcome to {COMMUNITY_NAME}{me?.first_name ? `, ${me.first_name}` : ''}. You’re part of the community, wherever you are.</p>
               <div className="jn-switch">
-                <span id="jn-shown"><b>Show me to other members</b><small>{shown ? 'You’re listed on Members.' : 'Off: you’re not listed on Members or in search.'}</small></span>
+                <span id="jn-shown"><b>{SHOW_ME_LABEL}</b><small>{shown ? 'You’re listed on Members.' : 'Off: you’re not listed on Members or in search.'}</small></span>
                 <button type="button" role="switch" aria-checked={shown} aria-labelledby="jn-shown" onClick={flipShown}><i /></button>
               </div>
+              {SECTION_VISIBILITY && <p className="jn-text jn-text--small">{WHO_SEES_LINE} <Link href={CHOOSE_SHARED.href} className="jn-inline">{CHOOSE_SHARED.label}</Link></p>}
               <div className="jn-next">
                 <Link href="/profile/edit"><Icon name="user" size={20} /><b>Finish your profile</b></Link>
-                <Link href="/amenities"><Icon name="bed" size={20} /><b>Plan a stay</b></Link>
+                <Link href={STAYS_ON ? '/book' : '/amenities'}><Icon name="bed" size={20} /><b>{STAYS_ON ? 'Stay with us' : 'Plan a stay'}</b></Link>
               </div>
               {error && <p className="jn-error" role="alert">{error}</p>}
             </main>

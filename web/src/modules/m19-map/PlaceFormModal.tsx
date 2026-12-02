@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ModalShell } from '@/core/components/ModalShell'
-import { useCircles } from '@/core/components/CirclesProvider'
+import { CirclePicker } from '@/core/components/v4/CirclePicker'
 import { Button } from '@/core/components/v4'
 import { KIND_META, KINDS, slugify, type Place, type PlaceKind } from './lib/places'
 
@@ -28,7 +28,6 @@ export default function PlaceFormModal({ existing, role, leadCircles, taken, tas
   onRemove?: () => void
   onPlace?: () => void
 }) {
-  const circles = useCircles()
   const [name, setName] = useState(existing?.name ?? '')
   const [kind, setKind] = useState<PlaceKind>(existing?.kind ?? 'other')
   const [description, setDescription] = useState(existing?.description ?? '')
@@ -102,20 +101,9 @@ export default function PlaceFormModal({ existing, role, leadCircles, taken, tas
         </label>
 
         <div className="v4-field">
-          <span>Circle <small>who looks after it</small></span>
-          <div className="v4-chiprow">
-            {role === 'admin' && <button type="button" className={`v4-chip${circle === '' ? ' v4-chip--on' : ''}`} aria-pressed={circle === ''} onClick={() => setCircle('')}>None</button>}
-            {circles.slugs.map(c => {
-              const ok = circleAllowed(c)
-              return (
-                <button key={c} type="button" disabled={!ok} aria-pressed={circle === c} onClick={() => setCircle(c)}
-                  title={ok ? undefined : 'You can only choose circles you lead.'}
-                  className={`v4-chip${circle === c ? ' v4-chip--on' : ''}`}>
-                  <span className="v4-dot" style={{ background: circles.meta(c).color, width: 8, height: 8 }} />{circles.meta(c).label}
-                </button>
-              )
-            })}
-          </div>
+          <label htmlFor="place-circle">Circle <small>who looks after it</small></label>
+          <CirclePicker id="place-circle" value={circle} onChange={setCircle} allowEmpty={role === 'admin'} emptyLabel="None"
+            isAllowed={circleAllowed} notAllowedTitle="You can only choose circles you lead." />
         </div>
 
         {taskOptions.length > 0 && (

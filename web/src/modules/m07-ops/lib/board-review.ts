@@ -60,7 +60,7 @@ function prompt(circleName: string, community: string, projects: Project[], task
   const taskLines = tasks.map((t, i) => {
     const p = projects.find(x => x.id === t.project_id)
     const where = p && !p.is_chores ? pIdx.get(p.id) : 'board'
-    const who = nameOf(t.assignee_id) ?? (t.assignee_name ? `${t.assignee_name} (not on MyCoNet yet)` : null)
+    const who = nameOf(t.assignee_id) ?? (t.assignee_name ? `${t.assignee_name} (not on the portal yet)` : null)
     return `T${i + 1} · [${where}] ${t.title}${who ? ` · ${who}` : ' · nobody'}${t.due_date ? ` · due ${t.due_date}` : ''}${t.priority && t.priority !== 'none' ? ` · ${t.priority} priority` : ''} · ${t.status}${t.needs_review ? ' · draft' : ''}`
   }).join('\n')
   return `You are the project manager of the ${circleName} circle of ${community}. Review the circle's board and help it stay organised. Be conservative: only propose what a careful, experienced project manager would.
@@ -69,7 +69,7 @@ Find:
 1. "duplicates": two tasks that are the same piece of work. Keep the clearer one (the one with a person or a date, or confirmed over draft).
 2. "moves": a task on the board ("[board]") that clearly belongs to one of the circle's projects.
 3. "new_projects": three or more open tasks that together are one larger piece of work no project covers yet: a short project title, a one-sentence description, and its tasks.
-4. "assign": a task with nobody on it, when one of the people below is the obvious person (it's their area or they talked about it). Use the exact name. A task with a name "(not on MyCoNet yet)": suggest a person below only when they are clearly that same person (they've since joined).
+4. "assign": a task with nobody on it, when one of the people below is the obvious person (it's their area or they talked about it). Use the exact name. A task with a name "(not on the portal yet)": suggest a person below only when they are clearly that same person (they've since joined).
 5. "status": the circle's board in 3–6 short markdown bullets: what's moving, what's next, what's stuck or late, what needs a person. Name tasks and projects by their titles here, never by T1/P1.
 
 Tasks with the status "later" are parked ideas the circle may come back to, and "pending" ones are ideas. Don't move or merge them into active work on your own; but when a new task clearly relates to one, suggest it (a merge, a move, or a new project with both).
@@ -288,7 +288,7 @@ function buildBoardNote(n: {
 }): string {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || ''
   const line = (t: Task) => {
-    const who = n.nameOf(t.assignee_id) ?? (t.assignee_name ? `${t.assignee_name} (not on MyCoNet yet)` : null)
+    const who = n.nameOf(t.assignee_id) ?? (t.assignee_name ? `${t.assignee_name} (not on the portal yet)` : null)
     return `- ${t.needs_review ? '(draft) ' : ''}${t.title}${who ? ` · **${who}**` : ' · _nobody yet_'}${t.due_date ? ` · ${t.due_date}` : ''}${t.priority && t.priority !== 'none' ? ` · ${t.priority} priority` : ''} · ${t.status.replace('_', ' ')} → [open](${appUrl}${t.project_id ? `/operations/${t.project_id}` : '/operations'}?task=${t.id})${t.notes?.trim() ? `\n  - _${t.notes.trim().replace(/\s+/g, ' ').slice(0, 300)}_` : ''}`
   }
   const out = [
@@ -303,7 +303,7 @@ function buildBoardNote(n: {
     '',
     `# ${n.circleName} board`,
     '',
-    `*The circle's open work, kept up to date by the MyCoNet project manager after each meeting. [Open the board](${appUrl}/operations?circle=${n.circle}).*`,
+    `*The circle's open work, kept up to date by the portal's assistant after each meeting. [Open the board](${appUrl}/operations?circle=${n.circle}).*`,
     '',
     '## Status', '', n.status || '_No status yet._', '',
   ]

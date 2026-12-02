@@ -1,0 +1,191 @@
+import { notFound, redirect } from 'next/navigation'
+import { photoLinks } from '../lib/photo'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { createClient } from '@/core/lib/supabase/server'
+import { createServiceClient } from '@/core/lib/supabase/service'
+import { STAYS_ON } from '../lib/config'
+import { stayAccess } from '../lib/server'
+import { todayKey } from '../lib/show'
+import type { Stage } from '../lib/stages'
+import type { StayAccess, StayChargeRow, StayEventRow, StayPaymentRow, StayPersonRow, StayRow } from '../lib/types'
+import type { Unmatched } from './UnmatchedMoney'
+
+export interface StaffRow { stay_id: string; next_step: string | null; next_step_on: string | null; guest_type?: string | null; role?: string | null }
+export interface RoomRow { id: string; name: string; tags?: string[]; is_active?: boolean; photo_url?: string | null; stay_prices?: unknown }
+/** `account`: their own account (a confirmed email, not a placeholder); `approved`: shown in Members */
+export interface ProfileLite { id: string; username: string | null; approved: boolean; account: boolean }
+
+export interface StaysData {
+  stays: StayRow[]
+  people: StayPersonRow[]
+  staff: StaffRow[]
+  payments: StayPaymentRow[]
+  /** Extra charges (food, laundry, other), counted in what's still to pay */
+  charges: StayChargeRow[]
+  rooms: RoomRow[]
+  profiles: ProfileLite[]
+  /** What Wise says came in that names no stay (step 7), waiting for an admin */
+  unmatched: Unmatched[]
+  /** Bookers' photos from the booking: person id → a signed link (an hour) */
+  photos?: Record<string, string>
+}
+
+/**
+ * Admin › Stays: the module must be on, the person signed in, and an admin or the hospitality lead.
+ * Anyone else signed in sees one line saying who the page is for (decision #79), never someone's data.
+ */
+export async function requireStaysTeam(): Promise<{ supabase: SupabaseClient; userId: string; access: StayAccess } | { locked: true }> {
+  if (!STAYS_ON) notFound()
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/auth/login?next=/admin/stays')
+  const access = await stayAccess(supabase, user.id)
+  if (!access.host) return { locked: true }
+  return { supabase, userId: user.id, access }
+}
+
+/** Every stay the team can see, with the people, next steps, payments and rooms (the database decides what's readable) */
+export async function loadStays(supabase: SupabaseClient): Promise<StaysData> {
+  const [stays, people, staff, payments, rooms, unmatched, charges] = await Promise.all([
+    supabase.from('stays').select('*').order('created_at', { ascending: false }).limit(2000),
+    supabase.from('stay_people').select('id, stay_id, profile_id, is_booker, first_name, last_name, email, is_child, age, link_sent_at, link_opened_at, sort_order').order('sort_order'),
+    supabase.from('stay_staff').select('stay_id, next_step, next_step_on, guest_type, role'),
+    supabase.from('stay_payments').select('*').order('created_at'),
+    supabase.from('booking_items').select('id, name, tags, is_active, stay_prices').eq('category', 'accommodation').order('name'),
+    supabase.from('stay_incoming_payments').select('id, received_at, created_at, amount, currency, sender, reference').is('stay_id', null).is('set_aside_at', null).order('created_at').limit(50),
+    // Empty until the stay_charges migration is applied (the read errors and gives no rows)
+    supabase.from('stay_charges').select('*').order('created_at'),
+  ])
+  const ids = [...new Set((people.data ?? []).map(p => p.profile_id).filter(Boolean))] as string[]
+  const [{ data: profiles }, photos] = await Promise.all([
+    ids.length ? supabase.from('user_profiles').select('id, username, approved').in('id', ids) : Promise.resolve({ data: [] as ProfileLite[] }),
+    // Bookers' photos from the booking (only the people who sent one; signed links)
+    photoLinks(supabase, (people.data ?? []).filter(p => p.is_booker).map(p => p.id)),
+  ])
+  return {
+    photos,
+    stays: (stays.data ?? []) as StayRow[],
+    people: (people.data ?? []) as StayPersonRow[],
+    staff: (staff.data ?? []) as StaffRow[],
+    payments: (payments.data ?? []) as StayPaymentRow[],
+    charges: (charges.data ?? []) as StayChargeRow[],
+    rooms: (rooms.data ?? []) as RoomRow[],
+    profiles: await withAccounts((profiles ?? []) as Omit<ProfileLite, 'account'>[]),
+    unmatched: (unmatched.data ?? []) as Unmatched[],
+  }
+}
+
+/** One stay with everything the team may read about it: contacts, the log, other stays by the same person */
+export async function loadStay(supabase: SupabaseClient, id: string) {
+  const { data: stay } = await supabase.from('stays').select('*').eq('id', id).maybeSingle()
+  if (!stay) return null
+  const [people, staff, payments, events, rooms, charges] = await Promise.all([
+    supabase.from('stay_people').select('id, stay_id, profile_id, is_booker, first_name, last_name, email, is_child, age, link_sent_at, link_opened_at, sort_order').eq('stay_id', id).order('sort_order'),
+    supabase.from('stay_staff').select('stay_id, next_step, next_step_on').eq('stay_id', id).maybeSingle(),
+    supabase.from('stay_payments').select('*').eq('stay_id', id).order('created_at'),
+    supabase.from('stay_events').select('*').eq('stay_id', id).order('at', { ascending: false }).limit(200),
+    // The place's photo and prices too, for the stay page's Accommodation section
+    supabase.from('booking_items').select('id, name, photo_url, stay_prices, tags').eq('category', 'accommodation').order('name'),
+    supabase.from('stay_charges').select('*').eq('stay_id', id).order('created_at'),
+  ])
+  const personIds = (people.data ?? []).map(p => p.id)
+  const profileIds = (people.data ?? []).map(p => p.profile_id).filter(Boolean) as string[]
+  const authorIds = [...new Set((events.data ?? []).map(e => e.by).concat(stay.decided_by).filter(Boolean))] as string[]
+  const placed = !!(stay.item_id && stay.check_in && stay.check_out)
+  const none = Promise.resolve({ data: [] as never[] })
+  // Everything below depends only on the stay and its people: one round of reads at once, not ten in a row (Approve
+  // took 5–20 s on dev, mostly this page read twice, one query after another)
+  const [photos, { data: contacts }, { data: emergency }, otherStays, { data: profiles }, { data: authors }, { data: sameRoom }, taken] = await Promise.all([
+    photoLinks(supabase, personIds),
+    personIds.length ? supabase.from('stay_contacts').select('person_id, phone, arrival, media').in('person_id', personIds) : none,
+    // Only admins and the general manager get rows back
+    personIds.length ? supabase.from('stay_emergency').select('person_id, name, phone, relation').in('person_id', personIds) : none,
+    // Stayed before: other stays of anyone on this one that happened and are over (the coordinator's re-test: future
+    // cancelled stays and the current one were listed): paid or later, checked out by today
+    (async () => {
+      if (!profileIds.length) return []
+      const { data: before } = await supabase.from('stay_people').select('stay_id, profile_id').in('profile_id', profileIds).neq('stay_id', id)
+      const beforeIds = [...new Set((before ?? []).map(b => b.stay_id))]
+      if (!beforeIds.length) return []
+      const { data } = await supabase.from('stays').select('id, ref, check_in, check_out, stage').in('id', beforeIds).order('check_in', { ascending: false })
+      return stayedBefore((data ?? []) as Pick<StayRow, 'id' | 'ref' | 'check_in' | 'check_out' | 'stage'>[], todayKey())
+    })(),
+    profileIds.length ? supabase.from('user_profiles').select('id, username, approved').in('id', profileIds) : none,
+    // Who wrote each log line
+    authorIds.length ? supabase.from('user_profiles').select('id, first_name, username').in('id', authorIds) : none,
+    // Other stays on the same place and nights (lib/clash.ts decides which really clash: a shared room doesn't)
+    placed ? supabase.from('stays').select('id, ref, item_id, check_in, check_out, stage, booking_id').eq('item_id', stay.item_id)
+      .lt('check_in', stay.check_out).gt('check_out', stay.check_in).neq('id', id) : none,
+    // Room bookings that already hold this room on some of these nights (not the stay's own): Confirm would be refused
+    // by the calendar (bookings_no_overlap), so the page says so before Confirm (a live test)
+    (async () => {
+      if (!placed) return { ids: [] as string[], refs: [] as string[] }
+      const { data: holding } = await supabase.from('bookings').select('id').eq('item_id', stay.item_id).in('status', ['pending', 'confirmed'])
+        .lt('starts_at', `${stay.check_out}T00:00:00Z`).gt('ends_at', `${stay.check_in}T00:00:00Z`)
+      const ids = (holding ?? []).map(b => b.id as string).filter(b => b !== stay.booking_id)
+      if (!ids.length) return { ids, refs: [] }
+      const { data: takenBy } = await supabase.from('stays').select('ref').in('booking_id', ids).neq('id', id)
+      return { ids, refs: [...new Set((takenBy ?? []).map(t => t.ref as string))] }
+    })(),
+  ])
+
+  return {
+    /** The room is booked by someone else on some of these nights: the stays that hold it (empty refs: a booking made in Bookings) */
+    bedTaken: taken.ids.length ? { refs: taken.refs } : null,
+    stay: stay as StayRow,
+    people: (people.data ?? []) as StayPersonRow[],
+    staff: (staff.data ?? null) as StaffRow | null,
+    payments: (payments.data ?? []) as StayPaymentRow[],
+    charges: (charges.data ?? []) as StayChargeRow[],
+    events: (events.data ?? []) as StayEventRow[],
+    rooms: (rooms.data ?? []) as RoomRow[],
+    contacts: (contacts ?? []) as { person_id: string; phone: string | null; arrival: Record<string, unknown>; media: Record<string, unknown> }[],
+    emergency: (emergency ?? []) as { person_id: string; name: string | null; phone: string | null; relation: string | null }[],
+    otherStays: (otherStays ?? []) as Pick<StayRow, 'id' | 'ref' | 'check_in' | 'check_out' | 'stage'>[],
+    profiles: await withAccounts((profiles ?? []) as Omit<ProfileLite, 'account'>[]),
+    authors: Object.fromEntries((authors ?? []).map(a => [a.id, a.first_name || a.username || 'Someone'])) as Record<string, string>,
+    sameRoom: (sameRoom ?? []) as Pick<StayRow, 'id' | 'ref' | 'item_id' | 'check_in' | 'check_out' | 'stage' | 'booking_id'>[],
+    /** Photos from the booking: person id → a signed link (an hour) */
+    photos,
+  }
+}
+export type StayDetail = NonNullable<Awaited<ReturnType<typeof loadStay>>>
+
+/** Diet and allergies for the kitchen's list, from the profile (step 2's user_food). Empty until that table exists */
+export async function loadFood(supabase: SupabaseClient, profileIds: string[]): Promise<{ ready: boolean; food: Record<string, { diet: string[]; diet_other: string | null; allergies: string | null }> }> {
+  if (!profileIds.length) return { ready: true, food: {} }
+  const { data, error } = await supabase.from('user_food').select('user_id, diet, diet_other, allergies').in('user_id', profileIds)
+  if (error) return { ready: false, food: {} }
+  return { ready: true, food: Object.fromEntries((data ?? []).map(f => [f.user_id, { diet: f.diet ?? [], diet_other: f.diet_other ?? null, allergies: f.allergies ?? null }])) }
+}
+
+/** The stays that count as "Stayed before": they happened (paid, here or gone; not a request, a cancellation or an
+ *  unpaid approval) and are over (checked out by `today`). One rule for the stay page and the People side panel. */
+export function stayedBefore<T extends { stage: Stage; check_out: string | null }>(stays: T[], today: string): T[] {
+  const happened: Stage[] = ['deposit_paid', 'fully_paid', 'arriving', 'on_site', 'left']
+  return stays.filter(s => happened.includes(s.stage) && !!s.check_out && s.check_out.slice(0, 10) <= today)
+}
+
+/**
+ * Which of these profiles have their own account: a confirmed email that isn't a placeholder (the auth user, read with
+ * the service role; callers have checked the team's access). Admin's "Account" said "Placeholder profile" for someone
+ * who had made their account but wasn't in Members yet (QA, 29 Nov): `approved` is the Members switch, not the account.
+ */
+async function withAccounts(profiles: Omit<ProfileLite, 'account'>[]): Promise<ProfileLite[]> {
+  if (!profiles.length) return []
+  const want = new Set(profiles.map(p => p.id))
+  const has = new Set<string>()
+  try {
+    const service = createServiceClient()
+    for (let page = 1; page <= 20; page++) {
+      const { data, error } = await service.auth.admin.listUsers({ page, perPage: 1000 })
+      if (error) throw error
+      for (const u of data.users) if (want.has(u.id) && u.email_confirmed_at && !u.user_metadata?.placeholder) has.add(u.id)
+      if (data.users.length < 1000) break
+    }
+  } catch {
+    // No service role here (a local checkout): the Members switch is the best guess
+    return profiles.map(p => ({ ...p, account: p.approved }))
+  }
+  return profiles.map(p => ({ ...p, account: has.has(p.id) }))
+}

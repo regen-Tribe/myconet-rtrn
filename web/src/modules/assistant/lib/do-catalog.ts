@@ -40,7 +40,7 @@ export const CATALOG: Record<string, TableDef> = {
     fields: {
       name: { label: 'name', type: { t: 'text', max: 60 } },
       emoji: { label: 'emoji', type: { t: 'text', max: 8 } },
-      leads_to_assign: { label: 'leads (names, not on MyCoNet yet)', type: { t: 'text', max: 200 } },
+      leads_to_assign: { label: 'leads (names, not on the portal yet)', type: { t: 'text', max: 200 } },
       is_steward: { label: 'steward circle', type: { t: 'bool' } },
       archived: { label: 'retired', type: { t: 'archived' }, column: 'archived_at' },
       brain_folder: { label: 'second-brain folder', type: { t: 'text', max: 120 } },
@@ -73,7 +73,7 @@ export const CATALOG: Record<string, TableDef> = {
       status: { label: 'status (pending = Idea, later = Later)', type: { t: 'enum', values: ['later', 'pending', 'backlog', 'in_progress', 'review', 'done'] } },
       assignee_id: { label: 'person', type: { t: 'person' } },
       // Someone not on MyCoNet yet: a name tag only (setting a person clears it)
-      assignee_name: { label: 'name of someone not on MyCoNet yet', type: { t: 'text', max: 80 } },
+      assignee_name: { label: 'name of someone not on the portal yet', type: { t: 'text', max: 80 } },
       due_date: { label: 'due date', type: { t: 'date' } },
       due_time: { label: 'due time', type: { t: 'time' } },
       priority: { label: 'priority', type: { t: 'enum', values: ['none', 'low', 'medium', 'high'] } },

@@ -7,6 +7,7 @@ Admin-only management surfaces. Currently houses the user editor at `/admin/user
 | Route | File |
 |-------|------|
 | `/admin/users` | `app/admin/users/page.tsx` → `UsersAdminClient` |
+| `/admin/reports` | `app/admin/reports/page.tsx` → `ReportsAdminClient` (bugs and feature requests from **Report a bug** in the top bar menu, with the picture of the screen; saved by `/api/reports`, table `bug_reports`, private bucket `bug-reports`) |
 
 ## Files
 

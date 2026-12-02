@@ -24,6 +24,13 @@ export const DESIGN_REVIEW = DESIGN === 'v4' && process.env.NEXT_PUBLIC_DESIGN_R
  *  (supabase/migrations/20270101000000_join_at_once.sql). Built on the design review's look. */
 export const JOIN_AT_ONCE = DESIGN_REVIEW && process.env.NEXT_PUBLIC_JOIN_AT_ONCE === '1'
 
+/** Member tiers (Sonia, 28 Nov 2026; Protopia first): where someone is, read from stays and room bookings. On site
+ *  (a stay covers today), Extended community (joined, or stayed before), Guest (a stay coming), Explorer. Visitors,
+ *  explorers and guests see two numbers (people on site now, members); members see who is on site, hidden people
+ *  by name. A community turns it on with "tiers": true and `community_settings.member_tiers` in its database
+ *  (supabase/migrations/20270108000000_member_tiers.sql; core/lib/tiers.ts). Built on the design review's look. */
+export const MEMBER_TIERS = DESIGN_REVIEW && process.env.NEXT_PUBLIC_MEMBER_TIERS === '1'
+
 /** The Blueprint's working name for the neighborhood, falling back to the short name. */
 export function communityName(answers: Record<string, unknown> | null | undefined): string {
   const name = answers?.project_name
@@ -41,3 +48,9 @@ export const FRAMEWORK_CREDIT = 'MyCoNet · Regenerative Neighborhood Framework 
  *  posted", and the completion checks point to them (core/lib/hosting-questions.ts). A stay request reads and fills
  *  the same answers. Protopia tries it first (Sonia, 28 Nov 2026). */
 export const HOSTING_QUESTIONS = DESIGN_REVIEW && process.env.NEXT_PUBLIC_HOSTING_QUESTIONS === '1'
+
+/** Each person chooses who sees each section of their profile ("sectionVisibility": true; needs the design review):
+ *  an eye on every Edit profile tab, Anyone · Members · On site with me · Only me. Other people's bios are then read
+ *  only through `profile_sections()` (core/lib/public-profile.ts › loadBios). The database's switch is
+ *  community_settings.section_visibility (20270111000000_profile_visibility.sql). Protopia first (Sonia, 28 Nov 2026). */
+export const SECTION_VISIBILITY = DESIGN_REVIEW && process.env.NEXT_PUBLIC_SECTION_VISIBILITY === '1'

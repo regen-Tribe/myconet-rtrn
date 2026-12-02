@@ -54,3 +54,4 @@
 .stay-total__row--off { color: var(--action-ink, #235c3b); }
 .stay-total__row--sum { border-top: 1px solid var(--rule, rgba(17,19,23,.1)); padding-top: 8px; margin-top: 2px; font-size: 15px; font-weight: 600; color: var(--ink, #111317); }
 .stay-total small { font-size: 12px; color: var(--ink-3, #6b7180); line-height: 1.45; }
+.stay-plan { display: grid; gap: 6px; justify-items: start; }

@@ -648,7 +648,7 @@ export default function AgreementsClient({
                   /* Existing proposal — prevent duplicate submission */
                   (() => {
                     const STATUS_INFO: Record<string, { label: string; color: string; desc: string }> = {
-                      pending:   { label: 'Under review',  color: '#f59e0b', desc: 'Your proposal is waiting for the task lead to review it.' },
+                      pending:   { label: 'Proposed',      color: '#f59e0b', desc: 'Your proposal is waiting for the task lead to review it.' },
                       accepted:  { label: 'Accepted',      color: '#22c55e', desc: 'Your proposal was accepted. Keep an eye on Operations for next steps.' },
                       active:    { label: 'Active',        color: '#3b82f6', desc: 'This collaboration is active. Deliver what you promised!' },
                       completed: { label: 'Completed',     color: '#94a3b8', desc: 'This collaboration is marked complete. Well done.' },

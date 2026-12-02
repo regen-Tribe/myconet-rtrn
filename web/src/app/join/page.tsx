@@ -1,7 +1,7 @@
 import { createClient } from '@/core/lib/supabase/server'
 import JoinClient from '@/modules/m05-join/JoinClient'
 import JoinAdminClient from '@/modules/m05-join/JoinAdminClient'
-import { profileDetailsOf, withProfileDetails } from '@/core/lib/public-profile'
+import { profileDetailsOf, withProfileDetails, loadPillStats } from '@/core/lib/public-profile'
 import { isAdmin, isCircleAdmin } from '@/core/lib/roles'
 import { DESIGN, DESIGN_REVIEW, JOIN_AT_ONCE } from '@/core/lib/instance'
 import JoinNowPage from '@/modules/m05-join/JoinNowPage'
@@ -98,17 +98,16 @@ export default async function JoinPage(props: { searchParams?: Promise<{ step?: 
       ? await Promise.all([
           supabase.from('user_bio').select('skills, interests, values_principles').eq('user_id', user.id).maybeSingle(),
           supabase.from('user_requests').select('id, request_text').eq('user_id', user.id).order('created_at'),
-          supabase.from('user_bio').select('skills, interests'),
+          loadPillStats(supabase),
         ])
-      : [{ data: null }, { data: null }, { data: null }]
-    const everyone = (everyoneRes.data ?? []) as { skills: string[] | null; interests: string[] | null }[]
+      : [{ data: null }, { data: null }, null]
     const b = bioRes.data as { skills: string[] | null; interests: string[] | null; values_principles: string | null } | null
     return (
       <JoinReview userId={user?.id ?? null} role={role} values={communityValues} initialSigned={signedValueIds} questions={questions}
         profile={userProfile}
         bio={b ? { skills: b.skills ?? [], interests: b.interests ?? [], values_principles: b.values_principles } : null}
         requests={(requestRes.data ?? []) as { id: string; request_text: string }[]}
-        pillStats={pillStats(everyone.flatMap(x => [x.skills, x.interests]))}
+        pillStats={everyoneRes ?? pillStats([])}
         application={existingApplication}
         initialStep={(['values', 'profile', 'application'] as const).find(k => k === step) as JoinStepKey | undefined ?? null}
         initialPart={Math.max(0, (Number(params?.part) || 1) - 1)} />
