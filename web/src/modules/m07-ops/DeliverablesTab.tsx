@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { InlineIcon } from '@/core/components/v4'
+import { CirclePicker } from '@/core/components/v4/CirclePicker'
+import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { useCircles } from '@/core/components/CirclesProvider'
 import { createClient } from '@/core/lib/supabase/client'
 import { instructAgent } from '@/core/lib/agent-context'
@@ -11,7 +13,7 @@ import { fmtTaskWhen, isTaskOverdue } from '@/core/lib/tasks'
 import type { Deliverable, ProjectSummary } from './types'
 import { NameTag } from './NameTag'
 import { PriorityBadge } from './Priority'
-import { taskHref, type TaskProjectOption, type TaskTeamOption } from './TaskModal'
+import { emitTaskChange, taskHref, type TaskProjectOption, type TaskTeamOption } from './TaskModal'
 import { partOfChoices, placeChange } from './lib/task-edit'
 
 const STATUS_PILL: Record<string, { label: string; color: string; bg: string }> = {
@@ -70,6 +72,8 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
     if (e || !data?.length) { setError({ id: d.id, msg: e?.message ?? 'The database didn’t allow this change for your account.' }); return }
     keep(d.id)
     setPatch(prev => ({ ...prev, [d.id]: { ...prev[d.id], ...data[0] } }))
+    // The board (and any other list of this task) moves the card at once
+    emitTaskChange({ kind: 'saved', task: { ...d, ...patch[d.id], ...data[0] } as Deliverable })
   }
   // The same rules as the task pop-up (lib/task-edit.ts), shared with the project manager and the meetings page
   const pickCircle = (d: Deliverable, c: string) => change(d, placeChange(d, 'circle', c, projectOptions, teams))
@@ -134,7 +138,9 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
             const pill = STATUS_PILL[d.status] ?? STATUS_PILL.backlog
             const isOverdue = isTaskOverdue(d.due_date, d.due_time, d.status)
             const edit = !!canDecide?.(d)
-            const circleName = (c: string | null | undefined) => (c && circles.has(c) ? `${circles.meta(c).emoji} ${circles.meta(c).label}` : 'No circle')
+            const circleName = (c: string | null | undefined) => (c && circles.has(c)
+              ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><CircleSeal slug={c} size={16} />{circles.meta(c).label}</span>
+              : 'No circle')
             const circleTeams = teams.filter(t => t.circle === d.circle)
             const options = partOfChoices(d, projectOptions)
             const mono: React.CSSProperties = { ...tdStyle, fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)' }
@@ -163,10 +169,7 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
                 </td>
                 <td style={mono}>
                   {edit ? (
-                    <select value={d.circle ?? ''} onChange={e => pickCircle(d, e.target.value)} disabled={busy === d.id} aria-label="Circle" style={pick}>
-                      <option value="">No circle</option>
-                      {circles.slugs.map(c => <option key={c} value={c}>{circleName(c)}</option>)}
-                    </select>
+                    <CirclePicker size="sm" value={d.circle ?? ''} onChange={c => pickCircle(d, c)} disabled={busy === d.id} />
                   ) : circleName(d.circle)}
                 </td>
                 <td style={mono}>

@@ -33,7 +33,9 @@ Put it in that community's `instance/migrations/` with `HH` `90`–`99`: the dat
 
 ## Applying them to a community
 
-Every deploy (`npm run deploy`) checks the files first and stops on a clash. Before applying, check the database too:
+Every deploy (`npm run deploy`) checks the files first and stops on a clash: a core and a community file with one
+number, or two files with one number in the same folder (two branches that each took the next free number, then
+merged; that happened to `20270110000000` on 2026-11-28). Before applying, check the database too:
 
 ```
 cd web && npm run migrations:check      # the files, plus the linked database: clashes, and what isn't applied yet

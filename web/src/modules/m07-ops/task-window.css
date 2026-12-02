@@ -1,0 +1,119 @@
+/* The task window's people picker, tags and "Added by" line (M07, Protopia's board review, 28 Nov).
+   Imported by PersonPicker and TagPicker, so it's there wherever a task window opens. */
+
+/* A round avatar: a photo, or initials on the violet people colour (as on the board's cards) */
+.pp-av { flex-shrink: 0; border-radius: 50%; display: inline-grid; place-items: center; overflow: hidden; font-weight: 700;
+  background: var(--violet, #e5dcff); color: var(--violet-ink, #5b3fb0); line-height: 1; }
+.pp-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pp-av--empty { background: var(--bg-2, #eef0f3); color: var(--ink-4, #9aa0ab); }
+.pp-av--bot { background: var(--ink, #111317); color: #fff; }
+
+.pp { position: relative; }
+.pp-btn { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; font: inherit; font-size: 14px; }
+.pp-btn > .v4-icon:last-child { margin-left: auto; color: var(--ink-3, #6b7180); flex-shrink: 0; }
+.pp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink, #111317); font-weight: 500; }
+.pp-name small { color: var(--ink-4, #9aa0ab); font-weight: 500; font-size: 12px; }
+.pp-name--empty { color: var(--ink-3, #6b7180); font-weight: 400; }
+.pp-read { display: flex; align-items: center; gap: 8px; }
+
+/* Anchored to the field's right edge: in the window's right column it grows left, never past the window */
+.pp-pop { position: absolute; z-index: 20; left: auto; right: 0; top: calc(100% + 6px); width: max(100%, 260px);
+  background: var(--surface, #fff); border-radius: 14px; box-shadow: 0 0 0 1px var(--rule, rgba(17,19,23,.12)), 0 16px 40px rgba(17,19,23,.16);
+  overflow: hidden; }
+.pp-search { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--rule, rgba(17,19,23,.1)); color: var(--ink-4, #9aa0ab); }
+/* (beats the v4 look's rule for bare inputs in a window) */
+.pp .pp-search input.pp-q:not(#_), .pp .pp-search input.pp-q:not(#_):focus { flex: 1; border: 0; outline: 0; background: none; box-shadow: none; padding: 0; min-height: 0; height: auto; border-radius: 0; font: inherit; font-size: 14px; color: var(--ink, #111317); min-width: 0; }
+.pp-list { list-style: none; margin: 0; padding: 6px; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; }
+.pp-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; }
+.pp-row.hi { background: var(--bg-2, #f2f3f5); }
+.pp-row.on { color: var(--m7, var(--ink, #111317)); }
+.pp-row > .v4-icon { margin-left: auto; flex-shrink: 0; }
+.pp-row-text { display: flex; flex-direction: column; min-width: 0; }
+.pp-row-text b { font-size: 14px; font-weight: 500; color: var(--ink, #111317); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-row-text small { font-size: 12px; color: var(--ink-4, #9aa0ab); }
+.pp-none { padding: 12px 8px; font-size: 13px; color: var(--ink-4, #9aa0ab); }
+
+/* Tags: delicate tints, one per tag name (TagPicker's tagTint; decision #133). Lighter and softer than the status
+   pastels (#14) and with no dot, so a tag never reads as a status. */
+.tg-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.tg-pill { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+  background: var(--bg-2, #eef0f3); color: var(--ink-2, #3a3f4a); white-space: nowrap; border: 0; font-family: inherit; }
+.tg-pill--more { color: var(--ink-4, #9aa0ab); }
+.tg-c0 { --tg-bg: #FBE9EF; --tg-ink: #94405F; } /* rose */
+.tg-c1 { --tg-bg: #FCEDE2; --tg-ink: #92532C; } /* peach */
+.tg-c2 { --tg-bg: #F6F0DF; --tg-ink: #6D5A2F; } /* sand */
+.tg-c3 { --tg-bg: #E9F2E4; --tg-ink: #47673B; } /* sage */
+.tg-c4 { --tg-bg: #E1F2F0; --tg-ink: #2D6A65; } /* sea */
+.tg-c5 { --tg-bg: #E6EFF9; --tg-ink: #34608C; } /* sky */
+.tg-c6 { --tg-bg: #F0E9F7; --tg-ink: #694B89; } /* lilac */
+.tg-c7 { --tg-bg: #EEEBE7; --tg-ink: #5C554D; } /* stone */
+.tg-pill[class*="tg-c"] { background: var(--tg-bg); color: var(--tg-ink); }
+[data-theme="dark"] .tg-pill[class*="tg-c"] { background: color-mix(in srgb, var(--tg-ink) 30%, transparent); color: color-mix(in srgb, var(--tg-bg) 85%, white); }
+.tg-pill--on { height: 28px; padding: 0 6px 0 11px; font-size: 13px; }
+/* (phones give every button a 44px minimum; this one sits inside its pill) */
+.tg-pill--on button:not(#_) { min-height: 0; min-width: 0; height: auto; line-height: 0; }
+.tg-pill--on button { border: 0; background: none; padding: 2px; display: inline-flex; cursor: pointer; color: inherit; opacity: .7; border-radius: 50%; }
+.tg-pill--on button:hover { background: rgba(17,19,23,.08); }
+.tg-pill--add { cursor: pointer; background: none; box-shadow: inset 0 0 0 1px var(--rule, rgba(17,19,23,.16)); color: var(--ink-3, #6b7180); height: 26px; }
+/* (offered tags: a faint wash of their tint, full tint on hover) */
+.tg-pill.tg-pill--add[class*="tg-c"] { background: color-mix(in srgb, var(--tg-bg) 55%, transparent); box-shadow: none; }
+.tg-pill.tg-pill--add[class*="tg-c"]:hover { background: var(--tg-bg); box-shadow: none; }
+.tg-picker { display: flex; flex-direction: column; gap: 8px; }
+.tg-chosen, .tg-offer { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg-input { width: 100%; }
+
+.tm-added { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3, #6b7180); }
+.tm-added b { font-weight: 600; color: var(--ink-2, #3a3f4a); }
+
+/* A bigger task's window (ProjectModal): the task window's look, a little wider, with its subtasks at the bottom.
+   Styled here on its own so it looks the same with or without the design review. */
+.pm-back { position: fixed; inset: 0; z-index: 9998; display: flex; align-items: center; justify-content: center; padding: 12px;
+  background: rgba(17, 19, 23, .18); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.pm-dialog { width: 100%; max-width: 560px; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface, #fff); border-radius: 24px; box-shadow: 0 30px 80px -20px rgba(30, 35, 60, .35); animation: calFadeIn 160ms ease; }
+.pm-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 14px 16px 6px 20px; background: var(--surface, #fff); }
+.pm-head .pj5-label { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-4, #9aa0ad); }
+.pm-head-actions { display: inline-flex; align-items: center; gap: 8px; }
+.pm-head .tm5-close { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--ctl, #e3e8f4); color: var(--ink-2, #3a3f4a); display: grid; place-items: center; cursor: pointer; }
+.pm-full { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; white-space: nowrap; }
+.pm-body { padding: 8px 20px 16px; }
+.pm-title { font-size: 17px; font-weight: 600; margin-bottom: 14px; }
+.pm-title-read { font-size: 19px; font-weight: 650; line-height: 1.3; margin: 4px 0 14px; color: var(--ink, #111317); }
+.pm-label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-3, #6b7180); margin-bottom: 6px; }
+.pm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.pm-field { margin-bottom: 14px; }
+.pm-read { font-size: 13.5px; color: var(--ink-2, #3a3f4a); min-height: 24px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pm-dialog .pj5-why { all: unset; color: var(--ink, #111317); font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+.pm-subs { border-top: 1px solid var(--rule, rgba(17,19,23,.1)); padding-top: 14px; margin-top: 4px; }
+.pm-subs-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.pm-subs-head b { font-size: 14px; font-weight: 650; color: var(--ink, #111317); }
+.pm-prog { flex: 1; margin: 0; }
+.pm-sublist { list-style: none; margin: 0 0 8px; padding: 0; }
+.pm-sub { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-bottom: 1px solid var(--rule, rgba(17,19,23,.06)); }
+.pm-sub:last-child { border-bottom: 0; }
+.pm-check { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer;
+  background: var(--surface, #fff); border: 1.5px solid var(--ink-4, #9aa0ab); color: #fff; }
+.pm-check.on { background: var(--green, #3aa660); border-color: var(--green, #3aa660); }
+.pm-check:disabled { cursor: default; opacity: .7; }
+.pm-sub-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  background: none; border: 0; padding: 4px 6px; border-radius: 8px; cursor: pointer; font: inherit; }
+.pm-sub-open:hover { background: var(--bg-2, #f2f3f5); }
+.pm-sub-title { font-size: 13.5px; font-weight: 500; color: var(--ink, #111317); }
+.pm-sub.is-done .pm-sub-title { color: var(--ink-4, #9aa0ab); text-decoration: line-through; }
+.pm-sub-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--ink-3, #6b7180); }
+.pm-sub-meta:empty { display: none; }
+.pm-sub-status { font-weight: 600; }
+.pm-add { display: flex; gap: 6px; }
+.pm-add .v4-input { flex: 1; }
+.pm-foot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--surface, #fff); border-top: 1px solid var(--rule, rgba(17,19,23,.08)); }
+.pm-dialog .tm5-error { padding: 0 20px 10px; font-size: 12.5px; color: var(--red-ink, #b42318); }
+
+/* Phones: the window rises from the bottom, as the task window does */
+@media (max-width: 760px) {
+  .pm-back { align-items: flex-end; padding: 0; }
+  .pm-dialog { max-width: 100%; max-height: 88dvh; border-radius: 24px 24px 0 0; }
+  .pm-full span { display: none; }
+}

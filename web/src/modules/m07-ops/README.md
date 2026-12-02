@@ -24,6 +24,11 @@ Ideas  →  Backlog  →  In progress  →  Review  →  Done
 | `DeliverablesTab.tsx` | Table view of all deliverables across all projects. |
 | `NewTaskModal.tsx` | **+ Task** on the board: a one-off task for a circle, saved into that circle's Chores project (`chores_project()`). |
 | `UpdatesTab.tsx` | Timeline of all project updates across all projects. |
+| `TaskModal.tsx` | A task's window (a task of its own or a subtask): fields, tags, "Added by", subtasks, watch. Every save or delete is announced on the page (`emitTaskChange` / `onTaskChange`), so the board, the List and the Drafts panel all move the card at once. A subtask's window has **Open full page**. |
+| `ProjectModal.tsx` | A task with subtasks, in a window over the board (clicking its card): its fields, tags, "Added by", its subtasks at the bottom (open, tick done, add), and **Open full page**. ⌘/Ctrl-click on the card still opens the page. |
+| `PersonPicker.tsx` | **Assigned to**: a list with round avatars (photo or initials), full names and a search box. |
+| `CirclePicker.tsx` | Re-exports the shared v4 `CirclePicker` (`@/core/components/v4/CirclePicker`): every circle field shows the seals. |
+| `TagPicker.tsx` | Tags (`tags text[]` on `projects` and `deliverables`, migration `20270115000000_task_tags.sql`): pick or type, pills in a delicate tint per tag (decision #133) on cards, the board's **All tags** filter. |
 | `types.ts` | Shared types — `Project`, `ProjectSummary`, `Deliverable`, `ProjectUpdate`, `CollaborationAgreement`, `MyProposal`. |
 
 ## The project manager (v4.25.0)
@@ -66,6 +71,13 @@ Both the main board and project detail share the same five columns, defined once
 | **In progress** | Work underway. |
 | **Review** | Done by the contributor, awaiting sign-off. |
 | **Done** | Finished. |
+
+**Focus mode** (the board's **Focus** button, `?focus=1`): only To do · In progress · Review · Done, sharing the
+width. Off by default; without it the board shows every column, five at a time with a sideways scroll (v4.152.3).
+
+**Filters survive a task's page.** The board keeps its tab and filters in the address (v4.147.0) and remembers that
+address for the browser tab (`core/lib/section-return.ts`), so the top bar's back arrow and "← Operations" come back
+to the same board even when the arrow can't step back through the browser's history.
 
 A sixth state `paused` exists in the schema but does not appear on the board.
 

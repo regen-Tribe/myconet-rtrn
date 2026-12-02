@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import { useCircles } from '@/core/components/CirclesProvider'
+import { CirclePicker } from '@/core/components/v4/CirclePicker'
 import { createClient } from '@/core/lib/supabase/client'
 import { PRIORITIES } from './Priority'
-import type { TaskPerson, TaskProjectOption, TaskTeamOption } from './TaskModal'
+import { emitTaskChange, type TaskPerson, type TaskProjectOption, type TaskTeamOption } from './TaskModal'
 import { EDITABLE_SELECT, partOfChoices, placeChange, type EditableTask, type TaskChange } from './lib/task-edit'
 
 const STATUSES: { value: string; label: string }[] = [
@@ -118,6 +119,8 @@ export function TaskQuickEdit({ task, people, projectOptions, teams: teamsIn, on
     if (t.needs_review) setConfirmed(true)
     const next = { ...t, ...(data[0] as Partial<EditableTask>) }
     setT(next); onSaved?.(next)
+    // The board moves the card at once
+    emitTaskChange({ kind: 'saved', task: { id: t.id, ...(data[0] as object), needs_review: false } as unknown as import('./types').Deliverable })
     return true
   }
   // The name saves when you leave the box (Oscar: "edit the name of the task that is being suggested"); it can't be empty
@@ -168,12 +171,10 @@ export function TaskQuickEdit({ task, people, projectOptions, teams: teamsIn, on
           style={{ ...pick, ...mark('title'), fontSize: 13.5, fontWeight: 600, padding: '7px 10px' }} />
       </label>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 8 }}>
-        <label style={field}><span style={label}>Circle</span>
-          <select value={t.circle ?? ''} onChange={e => place('circle', e.target.value)} disabled={asking || busy} style={{ ...pick, ...mark('circle') }}>
-            <option value="">No circle</option>
-            {circles.slugs.map(c => <option key={c} value={c}>{circles.meta(c).emoji} {circles.meta(c).label}</option>)}
-          </select>
-        </label>
+        <div style={field}><span style={label}>Circle</span>
+          <CirclePicker size="sm" value={t.circle ?? ''} onChange={c => place('circle', c)} disabled={asking || busy}
+            style={changed.has('circle') ? { borderRadius: 999, boxShadow: '0 0 0 2px color-mix(in srgb, var(--m7) 35%, transparent)' } : undefined} />
+        </div>
         <label style={field}><span style={label}>Subcircle</span>
           <select value={naming ? '__new__' : t.team_id ?? ''} onChange={e => { if (e.target.value === '__new__') { setNaming(true); setError('') } else { setNaming(false); place('team_id', e.target.value) } }} disabled={asking || busy || !t.circle} style={{ ...pick, ...mark('team_id') }}>
             <option value="">{circleTeams.length ? 'The whole circle' : t.circle ? 'The whole circle (no subcircles yet)' : 'Pick a circle first'}</option>
@@ -191,7 +192,7 @@ export function TaskQuickEdit({ task, people, projectOptions, teams: teamsIn, on
         <label style={field}><span style={label}>Person</span>
           <select value={person} onChange={e => change(e.target.value === NAME_TAG ? {} : { assignee_id: e.target.value || null, assignee_name: null })} disabled={asking || busy} style={{ ...pick, ...mark('assignee_id'), ...mark('assignee_name') }}>
             <option value="">Nobody yet</option>
-            {t.assignee_name && <option value={NAME_TAG}>{t.assignee_name} (not on MyCoNet yet)</option>}
+            {t.assignee_name && <option value={NAME_TAG}>{t.assignee_name} (not on the portal yet)</option>}
             {people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>

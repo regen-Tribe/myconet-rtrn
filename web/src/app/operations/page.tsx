@@ -36,12 +36,12 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
 
   const { data: projects } = await supabase
     .from('projects')
-    .select('id, title, description, status, open_for_collaborators, circle, team_id, is_chores, needs, deadline, sprint_name, created_at, created_by, lead_user_id')
+    .select('id, title, description, status, open_for_collaborators, circle, team_id, is_chores, needs, deadline, sprint_name, created_at, created_by, lead_user_id, tags')
     .order('created_at', { ascending: false })
 
   const { data: deliverablesRaw } = await supabase
     .from('deliverables')
-    .select('id, project_id, title, assignee_id, assignee_name, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, user_profiles(username, first_name)')
+    .select('id, project_id, title, assignee_id, assignee_name, team_id, created_by, priority, due_date, due_time, circle, needs_review, status, progress, notes, source, source_meeting_id, source_item, tags, created_at, user_profiles(username, first_name)')
     .order('due_date', { ascending: true })
 
   // Visitors don't see who a task is assigned to (decision #73)
@@ -65,6 +65,8 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     needs_review: !!d.needs_review,
     status: (d.status as string) ?? 'backlog',
     progress: d.progress as number | null,
+    tags: (d.tags ?? []) as string[],
+    created_at: (d.created_at ?? null) as string | null,
     assignee_username: d.user_profiles?.username ?? null,
   }))
 

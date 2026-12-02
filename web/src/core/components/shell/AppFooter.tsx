@@ -15,7 +15,7 @@ export default function AppFooter() {
       flexShrink: 0,
     }}>
       <span style={{ fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--ink-4)' }}>
-        {COMMUNITY_NAME} · MyCoNet
+        {COMMUNITY_NAME} Portal
       </span>
       <Link href="/changelog" style={{
         display: 'inline-flex', alignItems: 'center', gap: 5,

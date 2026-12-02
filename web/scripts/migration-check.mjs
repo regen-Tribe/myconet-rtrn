@@ -30,6 +30,15 @@ export function checkMigrationFiles(root = ROOT) {
   const core = list(join(root, 'supabase/migrations'))
   const own = list(join(root, 'instance/migrations'))
   const errors = [], warnings = []
+  // Two files with one number in the same folder (two branches that each took the next free number, then merged):
+  // the database keeps one, and `supabase db push` skips the other without a word. Always an error.
+  for (const [folder, files] of [['supabase/migrations', core], ['instance/migrations', own]]) {
+    const by = new Map()
+    for (const m of files) by.set(m.version, [...(by.get(m.version) ?? []), m])
+    for (const [version, same] of by) {
+      if (same.length > 1) errors.push(`${folder} has ${same.length} files numbered ${version} (${same.map(m => m.file).join(', ')}): the database can hold only one of them. Give all but the one already applied (\`npm run migrations:check\` reads the database) the next free number.`)
+    }
+  }
   const coreBy = new Map(core.map(m => [m.version, m]))
   for (const m of core) {
     if (hour(m.version) >= 90 && m.version >= BEFORE_RULE) errors.push(`core migration ${m.file} uses a community number (HH 90–99). Core numbers keep HH 00–89.`)
