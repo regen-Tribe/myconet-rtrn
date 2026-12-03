@@ -14,7 +14,7 @@ import { Slider } from '@/core/components/ui/slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/core/components/ui/select'
 import { AvatarCropper } from '@/core/components/AvatarCropper'
 import { uploadAvatarBlob } from '@/core/lib/avatar'
-import { COMMUNITY_NAME, DESIGN, DESIGN_REVIEW, HOSTING_QUESTIONS } from '@/core/lib/instance'
+import { COMMUNITY_NAME, DESIGN, DESIGN_REVIEW, HOSTING_QUESTIONS, SECTION_VISIBILITY } from '@/core/lib/instance'
 import { isJoiningOrAbove } from '@/core/lib/roles'
 import { NO_ANSWERS, hostingFacts, loadHostingAnswers, saveHostingAnswers, type HostingAnswers, type Idea } from '@/core/lib/hosting-questions'
 import { HOSTING_FIELD_GROUP, HostingQuestions, KeepPosted, type HostingGroup } from '@/modules/m01-network/HostingQuestions'
@@ -26,11 +26,12 @@ import {
   ArrowLeft, ArrowRight, Save, Loader2, User, Heart, Brain,
   Star, Target, Gift, HelpCircle, MapPin, X, Plus, Check, Camera,
 } from '@/core/components/v4/lucide-compat'
-import { SIGNED_IN_PROFILE_COLUMNS, profileDetailsOf } from '@/core/lib/public-profile'
+import { SIGNED_IN_PROFILE_COLUMNS, profileDetailsOf, loadPillStats, loadMyVisibility, saveMyVisibility, defaultVisibility, type Level, type SectionKey, type Visibility } from '@/core/lib/public-profile'
+import { EyeBar, EyeButton } from '@/modules/m01-network/SectionEye'
 import { PillPicker } from '@/core/components/v4/PillPicker'
 import { HomePicker } from '@/core/components/v4/HomePicker'
 import { homesOf, homesToFields } from '@/core/lib/homes'
-import { DESCRIBES, PILL_GROUPS, groupOfPill, pastel, pillStats, valueList, type PillStats } from '@/core/lib/skills-interests'
+import { DESCRIBES, PILL_GROUPS, groupOfPill, pastel, valueList, type PillStats } from '@/core/lib/skills-interests'
 import { Globe } from '@/core/components/v4/lucide-compat'
 
 /** The design review layer (decisions #60–#64) */
@@ -300,6 +301,9 @@ function computeWizardPct(form: FormData, avatarUrl: string | null, hosting?: Ho
 const JUMPS: Pick<ProfileCheck, 'key' | 'step' | 'field'>[] = [...PROFILE_CHECKS, { key: 'growth' as ProfileCheck['key'], step: 5, field: 'pe-growth' }]
 
 const STEP_LIST = RV ? TABS : STEPS
+/** Each person's own eyes (SECTION_VISIBILITY, Sonia 28 Nov 2026): no wizard. The tabs are the sections, each with an
+ *  eye for who sees it and its own Save; no progress bar, ticks or Previous / Save & continue */
+const EYES = RV && SECTION_VISIBILITY
 const stepOf = (b: Block) => RV ? (TABS.find(t => t.key === BLOCK_STEP[b][1])?.id ?? 0) : BLOCK_STEP[b][0]
 
 /** Values as names, one chip each (#89); stored one per line in values_principles */
@@ -318,6 +322,42 @@ function ValueChips({ value, onChange }: { value: string[]; onChange: (v: string
           onKeyDown={e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add() } }} />
         <button type="button" className="v4-btn v4-btn--secondary v4-btn--sm" onClick={add} disabled={!draft.trim()}>Add</button>
       </div>
+    </div>
+  )
+}
+
+/** One field, laid out the same way everywhere (decision #134): its label, a hint under the label when it needs one,
+ *  then the box to fill in. `id` is where "Still to add" scrolls to. */
+function Field({ label, hint, id, children }: { label: React.ReactNode; hint?: React.ReactNode; id?: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-2 pe4-field" id={id}>
+      <Label className="pe4-field__label">{label}</Label>
+      {hint && <p className="text-xs text-muted-foreground pe4-field__hint">{hint}</p>}
+      {children}
+    </div>
+  )
+}
+
+/** A repeatable item (an offer, a request, a travel plan): its name and a remove button, then its fields */
+function ItemCard({ title, onRemove, removeLabel, children }: { title: string; onRemove: () => void; removeLabel: string; children: React.ReactNode }) {
+  if (!RV) return (
+    <Card className="border-card-border">
+      <CardContent className="pt-4 space-y-4">
+        <div className="flex justify-between items-center">
+          <p className="font-medium">{title}</p>
+          <Button variant="ghost" size="icon" onClick={onRemove} aria-label={removeLabel}><X className="h-4 w-4" /></Button>
+        </div>
+        {children}
+      </CardContent>
+    </Card>
+  )
+  return (
+    <div className="pe4-item">
+      <div className="pe4-item__head">
+        <p className="pe4-item__title">{title}</p>
+        <button type="button" className="pe4-item__x" onClick={onRemove} aria-label={removeLabel}><V4Icon name="x" size={16} /></button>
+      </div>
+      {children}
     </div>
   )
 }
@@ -348,6 +388,14 @@ export default function ProfileWizard() {
   const [role, setRole] = useState('explorer')
   const [suggesting, setSuggesting] = useState<string | null>(null)
   const [allMissing, setAllMissing] = useState(false)
+  // Who sees each section (EYES): your choices, whether the eye bar is open, and whether you're shown to members
+  const [vis, setVis] = useState<Visibility>(defaultVisibility())
+  const [eyeOpen, setEyeOpen] = useState(false)
+  const [eyeSaving, setEyeSaving] = useState(false)
+  const [eyeSaved, setEyeSaved] = useState(false)
+  const [eyeError, setEyeError] = useState<string | null>(null)
+  const [shownToMembers, setShownToMembers] = useState(true)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
 
   useEffect(() => {
     if (loading || !userId) return
@@ -375,8 +423,7 @@ export default function ProfileWizard() {
       ])
       // How many people list each skill and interest (counts only), for the picker's suggestions
       if (RV) {
-        const { data: everyone } = await supabase.from('user_bio').select('skills, interests')
-        setStats(pillStats(((everyone ?? []) as { skills: string[] | null; interests: string[] | null }[]).flatMap(x => [x.skills, x.interests])))
+        setStats(await loadPillStats(supabase))
       }
 
       // City, country and kinds of people come from profile_details() (decision #71)
@@ -443,9 +490,18 @@ export default function ProfileWizard() {
       // Skills you offer under their own name count as shared (the picker's "Sharing")
       setShared(((b?.skills ?? []) as string[]).filter(k => (offersRes.data ?? []).some((o: any) => String(o.title).toLowerCase() === k.toLowerCase())))
       setLoading(false)
+      if (EYES) {
+        const [v, shownRes] = await Promise.all([
+          loadMyVisibility(supabase, user.id, growthRes.data?.visibility),
+          supabase.from('user_profiles').select('show_to_members').eq('id', user.id).maybeSingle(),
+        ])
+        setVis(v)
+        setShownToMembers((shownRes.data as { show_to_members?: boolean } | null)?.show_to_members !== false)
+      }
       // Design review: /profile/edit?add=headline opens the step with that field (the profile's next step links here),
-      // ?tab=links opens a tab
+      // ?tab=links opens a tab, &eye=1 with its eye bar open (from the profile's "change")
       const params = RV ? new URLSearchParams(window.location.search) : null
+      if (EYES && params?.get('eye')) setEyeOpen(true)
       const add = params?.get('add')
       const tab = params?.get('tab')
       if (add) jump(add)
@@ -463,6 +519,8 @@ export default function ProfileWizard() {
   function jump(key: string) {
     const j = JUMPS.find(x => x.key === key)
     if (!j) return
+    // With the eyes, who sees your Growth is the Growth tab's eye
+    if (EYES && key === 'growth') { setStep(TAB_PARAM.growth); setEyeOpen(true); return }
     setStep(RV && FIELD_BLOCK[j.field] ? stepOf(FIELD_BLOCK[j.field]) : j.step)
     if (HOSTING_FIELD_GROUP[j.field]) setHqOpen(HOSTING_FIELD_GROUP[j.field])
     setForm(prev => {
@@ -643,6 +701,29 @@ export default function ProfileWizard() {
     setSuggesting(null)
   }
 
+  // The open tab stays in view in the sideways row (a link may open the sixth one)
+  useEffect(() => {
+    if (!EYES || loading) return
+    document.querySelector('.pe4-steps--tabs [aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [step, loading])
+
+  // A tap on the eye bar saves at once
+  async function pickLevel(section: SectionKey, level: Level) {
+    if (!userId) return
+    const next = { ...vis, [section]: level }
+    setVis(next); setEyeSaving(true); setEyeSaved(false); setEyeError(null)
+    const { error } = await saveMyVisibility(supabase, userId, next)
+    setEyeSaving(false)
+    if (error) { setVis(vis); setEyeError('That couldn’t be saved. Try again in a moment.') }
+    else { setEyeSaved(true); setTimeout(() => setEyeSaved(false), 1800) }
+  }
+
+  async function saveSection() {
+    await save()
+    setSavedAt(Date.now())
+    setTimeout(() => setSavedAt(null), 2200)
+  }
+
   async function handleNext() {
     await save()
     if (step < STEP_LIST.length) setStep(s => s + 1)
@@ -708,7 +789,7 @@ export default function ProfileWizard() {
       {V4 && RV && (
         <>
           <PageHeader title="Edit profile"
-            actions={<V4Button variant="secondary" icon="check" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</V4Button>} />
+            actions={EYES ? undefined : <V4Button variant="secondary" icon="check" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</V4Button>} />
           {/* The completion meter lives here now, not in the top bar (decisions #11, #60) */}
           <section className={`pe4-meter${done.missing.length ? '' : ' pe4-meter--done'}`} aria-label="How complete your profile is">
             <div className="pe4-meter__top">Your profile<span>{done.pct}%</span></div>
@@ -733,11 +814,11 @@ export default function ProfileWizard() {
           {!RV && <PageHeader eyebrow="Your profile" title="Edit your profile"
             subtitle={<>Step <b>{step} of {STEP_LIST.length}</b>: {stepData.title}. Saved when you go to the next step.</>}
             actions={<V4Button variant="secondary" icon="check" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save draft'}</V4Button>} />}
-          <div className="pe4-bar" aria-hidden><i style={{ width: `${progress}%` }} /></div>
-          <nav className="v4-chiprow pe4-steps" aria-label="Profile steps">
+          {!EYES && <div className="pe4-bar" aria-hidden><i style={{ width: `${progress}%` }} /></div>}
+          <nav className={`v4-chiprow pe4-steps${EYES ? ' pe4-steps--tabs' : ''}`} aria-label={EYES ? 'Sections of your profile' : 'Profile steps'}>
             {STEP_LIST.map(s => (
-              <button key={s.id} type="button" onClick={() => setStep(s.id)} className={`v4-chip${s.id === step ? ' v4-chip--on' : ''}`} aria-current={s.id === step ? 'step' : undefined}>
-                {s.id < step && <V4Icon name="check" size={13} />}{s.title}
+              <button key={s.id} type="button" onClick={() => { setStep(s.id); setEyeOpen(false) }} className={`v4-chip${s.id === step ? ' v4-chip--on' : ''}`} aria-current={s.id === step ? (EYES ? 'page' : 'step') : undefined}>
+                {!EYES && s.id < step && <V4Icon name="check" size={13} />}{s.title}
               </button>
             ))}
           </nav>
@@ -772,13 +853,30 @@ export default function ProfileWizard() {
 
       <Card className={V4 ? 'border-card-border pe4-card' : 'border-card-border'}>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 pe4-title">
-            <StepIcon className="h-5 w-5 text-primary" />
-            {stepData.title}
-          </CardTitle>
-          <CardDescription className="pe4-desc">{stepData.description}</CardDescription>
+          {EYES ? (() => {
+            const key = (stepData as { key?: string }).key as SectionKey | 'you' | undefined
+            if (!key) return null
+            return (
+              <>
+                <div className="se-head">
+                  <CardTitle className="pe4-title">{stepData.title}</CardTitle>
+                  <EyeButton level={key === 'you' ? null : vis[key]} fixed={key === 'you'} open={eyeOpen} onToggle={() => setEyeOpen(o => !o)} />
+                </div>
+                {eyeOpen && <EyeBar section={key} level={key === 'you' ? null : vis[key]} shownToMembers={shownToMembers} saving={eyeSaving} saved={eyeSaved} onPick={l => key !== 'you' && pickLevel(key, l)} />}
+                {eyeError && <p className="se-bar__line" role="alert">{eyeError}</p>}
+              </>
+            )
+          })() : (
+            <>
+              <CardTitle className="flex items-center gap-2 pe4-title">
+                <StepIcon className="h-5 w-5 text-primary" />
+                {stepData.title}
+              </CardTitle>
+              <CardDescription className="pe4-desc">{stepData.description}</CardDescription>
+            </>
+          )}
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-6 pe4-body">
 
           {/* ── Step 1: Basic Info (design review: About) ── */}
           {on('basic') && (
@@ -806,55 +904,46 @@ export default function ProfileWizard() {
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>First Name</Label>
-                  <Input id="pe-name" value={form.first_name} onChange={e => update('first_name', e.target.value)} placeholder="e.g., Alex" />
-                </div>
-                <div className="space-y-2">
-                  <Label>Last Name</Label>
-                  <Input value={form.last_name} onChange={e => update('last_name', e.target.value)} placeholder="e.g., Rivera" />
-                </div>
+                <Field label="First name">
+                  <Input id="pe-name" value={form.first_name} onChange={e => update('first_name', e.target.value)} placeholder="e.g. Alex" />
+                </Field>
+                <Field label="Last name">
+                  <Input value={form.last_name} onChange={e => update('last_name', e.target.value)} placeholder="e.g. Rivera" />
+                </Field>
               </div>
-              <div className="space-y-2">
-                <Label>Headline</Label>
+              <Field label="Headline" hint="A few words under your name">
                 <Input id="pe-headline" value={form.headline} onChange={e => update('headline', e.target.value)}
-                  placeholder="e.g., Permaculture Designer & Community Builder" />
-                <p className="text-xs text-muted-foreground">A short description that appears under your name</p>
-              </div>
-              <div className="space-y-2">
-                <Label>{RV ? 'What are you up to in this world?' : 'About you'}</Label>
-                <Textarea value={form.public_bio} onChange={e => update('public_bio', e.target.value)} rows={3} maxLength={1000}
-                  placeholder="A few sentences about you, your work and what brings you here" />
-                <p className="text-xs text-muted-foreground">Public: anyone can see your name, headline, this and your links. The rest of your profile is only for people who have signed up.</p>
-              </div>
+                  placeholder="e.g. Permaculture designer and community builder" />
+              </Field>
+              <Field label={RV ? 'What are you up to in this world?' : 'About you'}
+                hint={EYES ? 'A few sentences about you, your work and what brings you here' : 'Public: anyone can see your name, headline, this and your links. The rest of your profile is only for people who have signed up.'}>
+                <Textarea value={form.public_bio} onChange={e => update('public_bio', e.target.value)} rows={4} maxLength={1000}
+                  placeholder={EYES ? 'e.g. I grow food and teach composting. I’m here to learn how a community runs.' : 'A few sentences about you, your work and what brings you here'} />
+              </Field>
             </>
           )}
           {on('links') && (
             <>
               <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Website</Label>
+                <Field label="Website">
                   <Input value={form.website_url} onChange={e => update('website_url', e.target.value)} placeholder="yoursite.com" inputMode="url" />
-                </div>
-                <div className="space-y-2">
-                  <Label>Instagram</Label>
+                </Field>
+                <Field label="Instagram">
                   <Input value={form.instagram} onChange={e => update('instagram', e.target.value)} placeholder="@yourname" />
-                </div>
-                <div className="space-y-2">
-                  <Label>LinkedIn</Label>
+                </Field>
+                <Field label="LinkedIn">
                   <Input value={form.linkedin} onChange={e => update('linkedin', e.target.value)} placeholder="yourname or profile link" />
-                </div>
-                <div className="space-y-2">
-                  <Label>X / Twitter</Label>
+                </Field>
+                <Field label="X / Twitter">
                   <Input value={form.twitter} onChange={e => update('twitter', e.target.value)} placeholder="@yourname" />
-                </div>
+                </Field>
               </div>
               {HOSTING_QUESTIONS && <KeepPosted value={hq.keep_posted} onChange={v => setHq(prev => ({ ...prev, keep_posted: v }))} />}
             </>
           )}
           {on('hosting') && HOSTING_QUESTIONS && (
             <HostingQuestions value={hq} onChange={setHq} open={hqOpen} onOpen={setHqOpen}
-              onSuggest={isJoiningOrAbove(role) ? suggestIdea : undefined} suggesting={suggesting} />
+              onSuggest={isJoiningOrAbove(role) ? suggestIdea : undefined} suggesting={suggesting} note={!EYES} />
           )}
           {HOSTING_QUESTIONS && (on('hosting') || on('posted')) && (
             !hqReady
@@ -882,7 +971,7 @@ export default function ProfileWizard() {
           )}
           {on('types') && RV && (
             <div className="space-y-3" id="pe-types">
-              <Label>What best describes you?</Label>
+              <Label className="pe4-field__label">What best describes you?</Label>
               <div className="pp-describes">
                 {[...DESCRIBES, ...form.user_types.filter(t => t !== 'Community Member' && !DESCRIBES.some(d => d.id === t)).map(t => ({ id: t, label: t, hint: 'Picked earlier' }))].map((d, i) => (
                   <button key={d.id} type="button" style={pastel(i) as React.CSSProperties} className="pp-pill" aria-pressed={form.user_types.includes(d.id)} title={d.hint}
@@ -970,16 +1059,14 @@ export default function ProfileWizard() {
           {on('values') && RV && (() => {
             const list = valueList(form.values_principles)
             return (
-              <div className="space-y-2" id="pe-values">
-                <Label>Your values</Label>
-                <p className="text-xs text-muted-foreground">A word or two each, the way the community names its values. Just values; your days and habits have their own place.</p>
+              <Field id="pe-values" label="Your values" hint="A word or two each, the way the community names its values. Just values; your days and habits have their own place.">
                 {list || !form.values_principles.trim()
                   ? <ValueChips value={list ?? []} onChange={v => update('values_principles', v.join('\n'))} />
                   : <>
                       <Textarea value={form.values_principles} onChange={e => update('values_principles', e.target.value)} className="min-h-[120px]" />
-                      <p className="text-xs text-muted-foreground">You wrote these as text. Put each value on its own line, a word or two each, and they show as names.</p>
+                      <p className="text-xs text-muted-foreground pe4-field__hint">You wrote these as text. Put each value on its own line, a word or two each, and they show as names.</p>
                     </>}
-              </div>
+              </Field>
             )
           })()}
           {on('values') && (
@@ -991,27 +1078,24 @@ export default function ProfileWizard() {
                   className="min-h-[150px]" />
                 <p className="text-xs text-muted-foreground">Share what matters most to you and what you believe in</p>
               </div>}
-              <div className="space-y-2">
-                <Label>What are you creating?</Label>
+              <Field label="What are you creating?">
                 <Textarea value={form.what_creating} onChange={e => update('what_creating', e.target.value)}
-                  placeholder="What projects, visions, or initiatives are you working on?"
+                  placeholder="The projects, visions or initiatives you’re working on"
                   className="min-h-[100px]" />
-              </div>
+              </Field>
             </>
           )}
 
           {/* ── Step 3: Personality ── */}
           {on('personality') && (
             <>
-              <div className="space-y-2">
-                <Label>Myers-Briggs Type</Label>
-                <p className="text-sm text-muted-foreground">
+              <Field label="Myers-Briggs type" hint={<>
                   Don’t know your type? Find out with the free test at{' '}
                   <a href="https://www.16personalities.com/" target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-2">
                     16personalities.com
                   </a>
                   {' '}(about 10 minutes), then pick it here.
-                </p>
+                </>}>
                 <Select value={form.myersBriggs} onValueChange={v => update('myersBriggs', v)}>
                   <SelectTrigger><SelectValue placeholder="Select your type" /></SelectTrigger>
                   <SelectContent>
@@ -1020,16 +1104,15 @@ export default function ProfileWizard() {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-4">
-                <Label className="text-base font-semibold">OCEAN / Big Five Personality</Label>
-                <p className="text-sm text-muted-foreground">
+              </Field>
+              <Field label="Big Five (OCEAN)" hint={<>
                   Not sure where you sit? Take the free Big Five test at{' '}
                   <a href="https://bigfivepersonality.me/" target="_blank" rel="noopener noreferrer" className="font-medium text-foreground underline underline-offset-2">
                     bigfivepersonality.me
                   </a>
                   , then set each slider to match your results.
-                </p>
+                </>}>
+                <div className="pe4-ocean">
                 <OceanSlider label="Openness" value={form.ocean.openness}
                   onChange={v => update('ocean', { ...form.ocean, openness: v })}
                   description="Curiosity, creativity, and openness to new experiences"
@@ -1050,43 +1133,43 @@ export default function ProfileWizard() {
                   onChange={v => update('ocean', { ...form.ocean, neuroticism: v })}
                   description="Emotional sensitivity and tendency to experience negative emotions"
                   low="Calm & stable" high="Emotionally intense" />
-              </div>
+                </div>
+              </Field>
             </>
           )}
 
           {/* ── Step 4: Archetypes ── */}
           {on('archetypes') && (
             <>
-              <p className="text-muted-foreground text-sm">Share your archetypal patterns if you know them — all fields are optional.</p>
+              {RV ? <div className="pe4-subhead"><h3 className="pe4-sub">Signs</h3><p className="pe4-field__hint">All optional. Share the ones you know.</p></div>
+                : <p className="text-muted-foreground text-sm">Share your archetypal patterns if you know them — all fields are optional.</p>}
               <div className="grid sm:grid-cols-3 gap-4">
                 {[
-                  { label: 'Sun Sign',    val: form.astrologySun,    key: 'astrologySun' },
-                  { label: 'Moon Sign',   val: form.astrologyMoon,   key: 'astrologyMoon' },
-                  { label: 'Rising Sign', val: form.astrologyRising, key: 'astrologyRising' },
+                  { label: 'Sun sign',    val: form.astrologySun,    key: 'astrologySun' },
+                  { label: 'Moon sign',   val: form.astrologyMoon,   key: 'astrologyMoon' },
+                  { label: 'Rising sign', val: form.astrologyRising, key: 'astrologyRising' },
                 ].map(({ label, val, key }) => (
-                  <div key={key} className="space-y-2">
-                    <Label>{label}</Label>
+                  <Field key={key} label={label}>
                     <Select value={val} onValueChange={v => update(key as keyof FormData, v as any)}>
                       <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                       <SelectContent>{ZODIAC.map(z => <SelectItem key={z} value={z}>{z}</SelectItem>)}</SelectContent>
                     </Select>
-                  </div>
+                  </Field>
                 ))}
               </div>
-              <div className="space-y-2">
-                <Label>Human Design Type</Label>
+              <div className="grid sm:grid-cols-3 gap-4">
+              <Field label="Human Design type">
                 <Select value={form.humanDesign} onValueChange={v => update('humanDesign', v)}>
                   <SelectTrigger><SelectValue placeholder="Select your type" /></SelectTrigger>
                   <SelectContent>{HUMAN_DESIGN.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Gene Key / I-Ching</Label>
-                <Input value={form.geneKey} onChange={e => update('geneKey', e.target.value)} placeholder="e.g., Gene Key 22" />
-              </div>
-              <div className="space-y-2">
-                <Label>Mayan Sign</Label>
-                <Input value={form.mayan} onChange={e => update('mayan', e.target.value)} placeholder="e.g., White Rhythmic Wizard" />
+              </Field>
+              <Field label="Gene Key / I Ching">
+                <Input value={form.geneKey} onChange={e => update('geneKey', e.target.value)} placeholder="e.g. Gene Key 22" />
+              </Field>
+              <Field label="Mayan sign">
+                <Input value={form.mayan} onChange={e => update('mayan', e.target.value)} placeholder="e.g. White Rhythmic Wizard" />
+              </Field>
               </div>
             </>
           )}
@@ -1094,27 +1177,22 @@ export default function ProfileWizard() {
           {/* ── Step 5: Goals & Growth ── */}
           {on('growth') && (
             <>
-              <div className="space-y-2">
-                <Label>Goals & Aspirations</Label>
+              <Field label="Goals and aspirations" hint="What you’re working towards, what you’d love to create in the next few years">
                 <Textarea id="pe-goals" value={form.goals} onChange={e => update('goals', e.target.value)}
-                  placeholder="What are you working towards? What do you want to achieve or create in the next few years?"
+                  placeholder="e.g. Start a seed library and learn natural building"
                   className="min-h-[120px]" />
-              </div>
-              <div className="space-y-2">
-                <Label>Fears & Challenges</Label>
+              </Field>
+              <Field label="Fears and challenges" hint="Optional. Sharing what’s hard helps people meet you where you are.">
                 <Textarea value={form.fears} onChange={e => update('fears', e.target.value)}
-                  placeholder="What are you working to overcome? What challenges do you face?"
+                  placeholder="What you’re working to overcome"
                   className="min-h-[100px]" />
-                <p className="text-xs text-muted-foreground">Optional – sharing vulnerabilities helps create deeper connections</p>
-              </div>
-              <div className="space-y-2">
-                <Label>Healing Journey</Label>
+              </Field>
+              <Field label="Healing journey" hint="Optional. Share only what feels comfortable.">
                 <Textarea value={form.traumas} onChange={e => update('traumas', e.target.value)}
-                  placeholder="What healing work are you doing? What have you overcome?"
+                  placeholder="The healing work you’re doing, what you’ve come through"
                   className="min-h-[100px]" />
-                <p className="text-xs text-muted-foreground">Optional – share only what feels comfortable</p>
-              </div>
-              <div className="space-y-2" id="pe-growth">
+              </Field>
+              {!EYES && <div className="space-y-2" id="pe-growth">
                 <Label>Who can see your fears and healing journey?</Label>
                 <div className="flex flex-col gap-2" role="radiogroup" aria-label="Who can see your fears and healing journey">
                   {GROWTH_VISIBILITY.map(o => {
@@ -1130,67 +1208,54 @@ export default function ProfileWizard() {
                     )
                   })}
                 </div>
-              </div>
+              </div>}
             </>
           )}
 
           {/* ── Step 6: Offers ── */}
           {on('offers') && (
             <>
-              <p className="text-muted-foreground text-sm">What services, skills, or resources can you offer to the community?</p>
+              <div className="pe4-subhead"><h3 className="pe4-sub">What can you offer?</h3><p className="pe4-field__hint">Services, skills or things you can share with the community</p></div>
               <div className="space-y-4" id="pe-offer">
                 {form.offers.map((offer, i) => (
-                  <Card key={i} className="border-card-border">
-                    <CardContent className="pt-4 space-y-4">
-                      <div className="flex justify-between items-center">
-                        <p className="font-medium">Offer {i + 1}</p>
-                        <Button variant="ghost" size="icon"
-                          onClick={() => update('offers', form.offers.filter((_, j) => j !== i))}>
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Title</Label>
+                  <ItemCard key={i} title={`Offer ${i + 1}`} removeLabel="Remove this offer"
+                    onRemove={() => update('offers', form.offers.filter((_, j) => j !== i))}>
+                      <Field label="Title">
                         <Input value={offer.title} onChange={e => {
                           const o = [...form.offers]; o[i] = { ...o[i], title: e.target.value }; update('offers', o)
-                        }} placeholder="e.g., Permaculture Design Consultation" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Description</Label>
+                        }} placeholder="e.g. Permaculture design consultation" />
+                      </Field>
+                      <Field label="Description">
                         <Textarea value={offer.description} onChange={e => {
                           const o = [...form.offers]; o[i] = { ...o[i], description: e.target.value }; update('offers', o)
-                        }} placeholder="Describe what you offer..." />
-                      </div>
+                        }} placeholder="What it is, how it works" />
+                      </Field>
                       <div className="grid sm:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label>Category</Label>
+                        <Field label="Category">
                           <Select value={offer.category} onValueChange={v => {
                             const o = [...form.offers]; o[i] = { ...o[i], category: v }; update('offers', o)
                           }}>
                             <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
                             <SelectContent>{OFFER_CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                           </Select>
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Compensation</Label>
+                        </Field>
+                        <Field label="Compensation">
                           <Select value={offer.compensation_model} onValueChange={v => {
                             const o = [...form.offers]; o[i] = { ...o[i], compensation_model: v }; update('offers', o)
                           }}>
                             <SelectTrigger><SelectValue placeholder="Select model" /></SelectTrigger>
                             <SelectContent>{COMPENSATION.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
                           </Select>
-                        </div>
+                        </Field>
                       </div>
                       {(offer.compensation_model === 'Fixed Price' || offer.compensation_model === 'Hourly') && (
-                        <div className="space-y-2">
-                          <Label>Price</Label>
+                        <Field label="Price">
                           <Input value={offer.price} onChange={e => {
                             const o = [...form.offers]; o[i] = { ...o[i], price: e.target.value }; update('offers', o)
-                          }} placeholder="e.g., $50/hour" />
-                        </div>
+                          }} placeholder="e.g. $50 an hour" />
+                        </Field>
                       )}
-                    </CardContent>
-                  </Card>
+                  </ItemCard>
                 ))}
               </div>
               <Button variant="outline" className={RV ? 'w-full pe4-add' : 'w-full'}
@@ -1203,36 +1268,26 @@ export default function ProfileWizard() {
           {/* ── Step 7: Requests ── */}
           {on('requests') && (
             <>
-              <p className="text-muted-foreground text-sm">What help, resources, or connections are you looking for?</p>
+              <div className="pe4-subhead"><h3 className="pe4-sub">What are you looking for?</h3><p className="pe4-field__hint">Help, things or connections you need</p></div>
               <div className="space-y-4" id="pe-request">
                 {form.requests.map((req, i) => (
-                  <Card key={i} className="border-card-border">
-                    <CardContent className="pt-4 space-y-4">
-                      <div className="flex justify-between items-center">
-                        <p className="font-medium">Request {i + 1}</p>
-                        <Button variant="ghost" size="icon"
-                          onClick={() => update('requests', form.requests.filter((_, j) => j !== i))}>
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                      <div className="space-y-2">
-                        <Label>What do you need?</Label>
+                  <ItemCard key={i} title={`Request ${i + 1}`} removeLabel="Remove this request"
+                    onRemove={() => update('requests', form.requests.filter((_, j) => j !== i))}>
+                      <Field label="What do you need?">
                         <Textarea value={req.request_text} onChange={e => {
                           const r = [...form.requests]; r[i] = { ...r[i], request_text: e.target.value }; update('requests', r)
-                        }} placeholder="Describe what you're looking for..." />
-                      </div>
+                        }} placeholder="What you’re looking for" />
+                      </Field>
                       <div className="grid sm:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label>Category</Label>
+                        <Field label="Category">
                           <Select value={req.category} onValueChange={v => {
                             const r = [...form.requests]; r[i] = { ...r[i], category: v }; update('requests', r)
                           }}>
                             <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
                             <SelectContent>{REQUEST_CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
                           </Select>
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Urgency</Label>
+                        </Field>
+                        <Field label="Urgency">
                           <Select value={req.urgency} onValueChange={v => {
                             const r = [...form.requests]; r[i] = { ...r[i], urgency: v }; update('requests', r)
                           }}>
@@ -1244,10 +1299,9 @@ export default function ProfileWizard() {
                               <SelectItem value="urgent">Urgent – ASAP</SelectItem>
                             </SelectContent>
                           </Select>
-                        </div>
+                        </Field>
                       </div>
-                    </CardContent>
-                  </Card>
+                  </ItemCard>
                 ))}
               </div>
               <Button variant="outline" className={RV ? 'w-full pe4-add' : 'w-full'}
@@ -1260,46 +1314,34 @@ export default function ProfileWizard() {
           {/* ── Step 8: Travel Plans ── */}
           {on('travel') && (
             <>
-              <p className="text-muted-foreground text-sm">Where are you planning to travel? This helps connect you with communities along your path.</p>
+              <div className="pe4-subhead"><h3 className="pe4-sub">Where are you heading?</h3><p className="pe4-field__hint">Places you plan to travel to, so people can connect you with communities on the way</p></div>
               <div className="space-y-4" id="pe-travel">
                 {form.placesTraveling.map((plan, i) => (
-                  <Card key={i} className="border-card-border">
-                    <CardContent className="pt-4 space-y-4">
-                      <div className="flex justify-between items-center">
-                        <p className="font-medium">Travel Plan {i + 1}</p>
-                        <Button variant="ghost" size="icon"
-                          onClick={() => update('placesTraveling', form.placesTraveling.filter((_, j) => j !== i))}>
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Destination</Label>
+                  <ItemCard key={i} title={`Travel plan ${i + 1}`} removeLabel="Remove this travel plan"
+                    onRemove={() => update('placesTraveling', form.placesTraveling.filter((_, j) => j !== i))}>
+                      <Field label="Destination">
                         <Input value={plan.location} onChange={e => {
                           const t = [...form.placesTraveling]; t[i] = { ...t[i], location: e.target.value }; update('placesTraveling', t)
-                        }} placeholder="e.g., Costa Rica" />
-                      </div>
+                        }} placeholder="e.g. Costa Rica" />
+                      </Field>
                       <div className="grid sm:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label>Start Date</Label>
+                        <Field label="From">
                           <Input type="date" value={plan.startDate} onChange={e => {
                             const t = [...form.placesTraveling]; t[i] = { ...t[i], startDate: e.target.value }; update('placesTraveling', t)
                           }} />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>End Date</Label>
+                        </Field>
+                        <Field label="Until">
                           <Input type="date" value={plan.endDate} onChange={e => {
                             const t = [...form.placesTraveling]; t[i] = { ...t[i], endDate: e.target.value }; update('placesTraveling', t)
                           }} />
-                        </div>
+                        </Field>
                       </div>
-                      <div className="space-y-2">
-                        <Label>Notes</Label>
+                      <Field label="Notes">
                         <Textarea value={plan.notes} onChange={e => {
                           const t = [...form.placesTraveling]; t[i] = { ...t[i], notes: e.target.value }; update('placesTraveling', t)
                         }} placeholder="What are you looking to do there?" />
-                      </div>
-                    </CardContent>
-                  </Card>
+                      </Field>
+                  </ItemCard>
                 ))}
               </div>
               <Button variant="outline" className={RV ? 'w-full pe4-add' : 'w-full'}
@@ -1312,7 +1354,12 @@ export default function ProfileWizard() {
         </CardContent>
       </Card>
 
-      {V4 ? (
+      {EYES ? (
+        <div className="pe4-nav pe4-nav--save">
+          {savedAt && <span className="pe4-saved" role="status">Saved</span>}
+          <V4Button onClick={saveSection} disabled={saving} icon="check">{saving ? 'Saving…' : 'Save'}</V4Button>
+        </div>
+      ) : V4 ? (
         <div className="pe4-nav">
           <V4Button variant="secondary" icon="left" onClick={() => setStep(s => s - 1)} disabled={step === 1}>Previous</V4Button>
           <V4Button onClick={handleNext} disabled={saving} icon={step === STEP_LIST.length ? 'check' : undefined}>

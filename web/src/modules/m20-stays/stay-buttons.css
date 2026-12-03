@@ -1,0 +1,22 @@
+/* Join the portal / Stay with us / Your stay: one row of pill buttons that wraps, never scrolls sideways */
+.stb { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.stb .v4-btn { max-width: 100%; }
+.stb .v4-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* In the menu: under the next step, each button the menu's width */
+.mv4-stay { padding: 0 12px 10px; }
+.mv4-stay .v4-btn { flex: 1 1 100%; justify-content: center; }
+/* On phones, a strip under the top bar (the menu is a drawer there); computers have it in the menu */
+.stb-strip { padding: 10px 16px 0; }
+.stb-strip .v4-btn { flex: 1 1 0; justify-content: center; }
+@media (min-width: 769px) { .stb-strip { display: none; } }
+@media (max-width: 768px) { .mv4-stay { display: none; } }
+/* The Dashboard's first row */
+.stb-dash { margin-bottom: 14px; }
+/* Your stay: the dates, then where it stands as a soft tag (Waiting for approval amber, Booked green) */
+.stb-mine > span { display: inline-flex; align-items: center; gap: 0; min-width: 0; }
+.stb-dates { font-style: normal; }
+.stb-tag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.stb-tag--wait { background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }
+.stb-tag--good { background: var(--green, #d3f1dc); color: var(--green-ink, #2e7a4a); }
+.stb-tag--act { background: rgba(255,255,255,.22); color: inherit; }
+@media (max-width: 480px) { .stb-dates { display: none; } }

@@ -2,6 +2,7 @@
 
 import { InlineIcon, Icon } from '@/core/components/v4'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
+import { CirclePicker } from '@/core/components/v4/CirclePicker'
 import { DESIGN_REVIEW } from '@/core/lib/instance'
 import { partOfChoices } from './lib/task-edit'
 import { useEffect, useState } from 'react'
@@ -15,8 +16,34 @@ import { CalendarPicker } from './CalendarPicker'
 import { NAME_TAG, NameTag } from './NameTag'
 import { PrioritySlider, PRIORITIES, type Priority } from './Priority'
 import type { Deliverable, SubscriberProfile } from './types'
+import { PersonPicker, PersonAvatar } from './PersonPicker'
+import { TagPicker, TagPills, STARTER_TAGS } from './TagPicker'
 
-export interface TaskPerson { id: string; name: string; username: string | null }
+// ─── A task changed in a window: the page hears it at once ──────────────────
+// A task window can open from the board, the List, the Drafts panel or a task's page, and each keeps its own copy of
+// the tasks. Every save and delete is announced on the page, so whichever list shows the task moves it straight away
+// (Protopia's board review, 28 Nov: "when we change status in task popup window it doesnt move it immediately").
+export type TaskChange = { kind: 'saved'; task: Deliverable } | { kind: 'deleted'; id: string }
+const TASK_EVENT = 'myconet:task-change'
+export function emitTaskChange(change: TaskChange) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent<TaskChange>(TASK_EVENT, { detail: change }))
+}
+/** Listen for task changes; returns the cleanup (for useEffect) */
+export function onTaskChange(listener: (change: TaskChange) => void) {
+  const h = (e: Event) => listener((e as CustomEvent<TaskChange>).detail)
+  window.addEventListener(TASK_EVENT, h)
+  return () => window.removeEventListener(TASK_EVENT, h)
+}
+
+/** Who added a task: a person by name, or the assistant (from a meeting, or by itself) */
+export function addedByText(t: { source?: string | null; created_by?: string | null; source_meeting_id?: string | null }, people: TaskPerson[]) {
+  if (t.source === 'meeting' || (t.source_meeting_id && t.source !== 'person')) return 'the assistant, from a meeting'
+  if (t.source === 'agent') return 'the assistant'
+  if (!t.created_by) return null
+  return people.find(p => p.id === t.created_by)?.name ?? 'a member'
+}
+
+export interface TaskPerson { id: string; name: string; username: string | null; avatar_url?: string | null }
 /** A project a task can be filed into (open ones, plus the task's own) */
 export interface TaskProjectOption { id: string; title: string; circle: string | null; team_id?: string | null }
 /** A team within a circle (org_units, kind 'team') */
@@ -87,7 +114,7 @@ const STATUS_LABEL: Record<string, string> = { later: 'Later', pending: 'Idea', 
  * edit everything; the person it's assigned to changes its status and notes (update_my_task()); everyone else
  * reads it. The parent decides who leads (canManage) and what to do after a save or a delete.
  */
-export function TaskModal({ task, canManage, userId, people, projects: projectsIn, teams, onClose, onSaved, onDeleted, onSubscribersChange }: {
+export function TaskModal({ task, canManage, userId, people, projects: projectsIn, teams, onClose, onSaved, onDeleted, onSubscribersChange, tagSuggestions = STARTER_TAGS, fullPageLink = true }: {
   task: Deliverable
   canManage: boolean
   userId: string | null
@@ -98,6 +125,10 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
   onSaved: (task: Deliverable) => void
   onDeleted: (id: string) => void
   onSubscribersChange?: (subs: SubscriberProfile[]) => void
+  /** Tags already used on the board, to pick from */
+  tagSuggestions?: string[]
+  /** A subtask's window offers its task's full page (off on that page itself) */
+  fullPageLink?: boolean
 }) {
   const circles = useCircles()
   const supabase = createClient()
@@ -122,6 +153,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
   const [assigneeName, setAssigneeName] = useState(task.assignee_name ?? '')
   const [priority, setPriority] = useState<Priority>((task.priority as Priority) ?? 'none')
   const [notes, setNotes] = useState(task.notes ?? '')
+  const [tags, setTags] = useState<string[]>(task.tags ?? [])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [subs, setSubs] = useState<SubscriberProfile[]>([])
@@ -189,7 +221,9 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
     const { error: e } = await supabase.rpc('update_my_task', { p_task: task.id, p_status: status, p_notes: notes.trim() })
     setSaving(false)
     if (e) { setError(e.message); return }
-    onSaved({ ...task, status, notes: notes.trim() || null })
+    const saved = { ...task, status, notes: notes.trim() || null }
+    emitTaskChange({ kind: 'saved', task: saved })
+    onSaved(saved)
   }
 
   async function save() {
@@ -207,6 +241,8 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
       assignee_name: assignee === NAME_TAG ? assigneeName.trim().slice(0, 80) || null : null,
       notes: notes.trim() || null,
       priority,
+      // Only when this window knows the task's tags (a list that didn't load them must never clear them)
+      ...(task.tags != null || tags.length ? { tags } : {}),
       // Saving a draft (e.g. from a meeting) confirms it
       needs_review: false,
     }
@@ -217,7 +253,9 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
       setSaving(false)
       if (e || !made) { setError(e?.message ?? 'The task didn’t save.'); return }
       const who = people.find(x => x.id === changes.assignee_id)
-      onSaved({ ...task, ...changes, id: made.id as string, progress: 0, user_profiles: who ? { first_name: who.name.split(' ')[0], username: who.username } : null } as Deliverable)
+      const saved = { ...task, ...changes, id: made.id as string, progress: 0, created_by: userId, source: 'person', created_at: new Date().toISOString(), user_profiles: who ? { first_name: who.name.split(' ')[0], username: who.username } : null } as Deliverable
+      emitTaskChange({ kind: 'saved', task: saved })
+      onSaved(saved)
       return
     }
     // RLS rejects silently (0 rows, no error), so ask for the row back to tell
@@ -225,7 +263,9 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
     setSaving(false)
     if (e || !data?.length) { setError(e?.message ?? 'The database didn’t allow this change for your account.'); return }
     const who = people.find(x => x.id === changes.assignee_id)
-    onSaved({ ...task, ...changes, user_profiles: who ? { first_name: who.name.split(' ')[0], username: who.username } : null } as Deliverable)
+    const saved = { ...task, ...changes, user_profiles: who ? { first_name: who.name.split(' ')[0], username: who.username } : null } as Deliverable
+    emitTaskChange({ kind: 'saved', task: saved })
+    onSaved(saved)
   }
 
   async function addSubtask() {
@@ -246,13 +286,15 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
       if (e2 || !moved?.length) { setAdding(false); setSubError(e2?.message ?? 'This task couldn’t be filed under its new bigger task.'); return }
       const m = proj as TaskProjectOption
       setMade(m); setProjectId(m.id)
+      emitTaskChange({ kind: 'saved', task: { ...task, project_id: m.id } })
       parent = m.id; parentCircle = m.circle; parentTeam = m.team_id ?? null
     }
     const { data: sub, error: e3 } = await supabase.from('deliverables').insert({
       project_id: parent, title: name.slice(0, 300), circle: parentCircle, team_id: parentTeam, status: 'backlog', progress: 0,
-    }).select('id, title').single()
+    }).select('id, title, project_id, circle, team_id, status, progress, due_date, due_time, assignee_id, assignee_name, priority, notes, needs_review, source, created_by, created_at, tags').single()
     setAdding(false)
     if (e3 || !sub) { setSubError(e3?.message ?? 'The subtask didn’t save.'); return }
+    emitTaskChange({ kind: 'saved', task: sub as Deliverable })
     setAdded(prev => [...prev, sub as { id: string; title: string }])
     setSubTitle('')
     router.refresh()
@@ -263,6 +305,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
     const { error: e } = await supabase.from('deliverables').delete().eq('id', task.id)
     setSaving(false)
     if (e) { setError(e.message); return }
+    emitTaskChange({ kind: 'deleted', id: task.id })
     onDeleted(task.id)
   }
 
@@ -306,6 +349,11 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
           <div {...rv('pj5-label', { fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-4)' })}>
             {!task.id ? 'New task' : task.project_id ? 'Subtask' : 'Task of its own'}
           </div>
+          {fullPageLink && !!task.id && !!task.project_id && (
+            <Link href={taskHref({ id: task.id, project_id: task.project_id })} className="v4-btn v4-btn--secondary v4-btn--sm pm-full" style={{ marginLeft: 'auto', marginRight: 8 }}>
+              <Icon name="external" size={14} />Open full page
+            </Link>
+          )}
           <button onClick={onClose} aria-label="Close" {...rv('tm5-close', { background: 'none', border: 'none', color: 'var(--ink-4)', cursor: 'pointer', fontSize: 20, lineHeight: 1, padding: 0, display: 'flex' })}>{RV ? <Icon name="x" size={20} /> : '×'}</button>
         </div>
 
@@ -336,20 +384,16 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
               <label style={labelStyle} htmlFor="task-assignee">Assigned to</label>
               {canManage ? (
                 <>
-                  <select id="task-assignee" value={assignee} onChange={e => setAssignee(e.target.value)} {...field(small)}>
-                    <option value="">Nobody yet</option>
-                    {userId && <option value={userId}>Me</option>}
-                    {people.filter(p => p.id !== userId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                    <option value={NAME_TAG}>Type a name…</option>
-                  </select>
+                  <PersonPicker id="task-assignee" value={assignee} onChange={setAssignee} people={people} userId={userId} />
                   {assignee === NAME_TAG && (
                     <input autoFocus={!assigneeName} value={assigneeName} onChange={e => setAssigneeName(e.target.value)} maxLength={80}
                       placeholder="Their name" aria-label="Name of someone not on MyCoNet yet" {...field({ ...small, marginTop: 6 })} />
                   )}
                 </>
               ) : (
-                <div style={{ fontSize: 13, color: task.assignee_id ? 'var(--ink-2)' : 'var(--ink-4)' }}>
-                  {people.find(p => p.id === task.assignee_id)?.name ?? (task.assignee_id ? 'Someone' : task.assignee_name ? <NameTag name={task.assignee_name} /> : 'Nobody yet')}
+                <div className="pp-read" style={{ fontSize: 13, color: task.assignee_id ? 'var(--ink-2)' : 'var(--ink-4)' }}>
+                  {(() => { const p = people.find(x => x.id === task.assignee_id); return p ? <><PersonAvatar name={p.name} src={p.avatar_url} size={24} />{p.name}</> : null })()
+                    ?? (task.assignee_id ? 'Someone' : task.assignee_name ? <NameTag name={task.assignee_name} /> : 'Nobody yet')}
                 </div>
               )}
             </div>
@@ -386,6 +430,16 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
             {task.due_date && <div style={{ fontSize: 11, color: 'var(--ink-4)', marginTop: 6 }}>Anything with a date also shows on the calendar.</div>}
           </div>
 
+          {/* Tags (Protopia's board review: "shopping list", "research") */}
+          <div style={{ marginBottom: 16 }}>
+            <label style={labelStyle} htmlFor="task-tags">Tags</label>
+            {canManage ? (
+              <TagPicker id="task-tags" value={tags} onChange={setTags} suggestions={tagSuggestions} />
+            ) : (
+              task.tags?.length ? <TagPills tags={task.tags} max={10} /> : <div style={{ fontSize: 13, color: 'var(--ink-4)' }}>No tags</div>
+            )}
+          </div>
+
           {/* Where it belongs: project, circle, team */}
           <div style={{ marginBottom: 16 }}>
             <label style={labelStyle} htmlFor="task-project">Part of task</label>
@@ -404,10 +458,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
             <div>
               <label style={labelStyle} htmlFor="task-circle">Circle</label>
               {canManage ? (
-                <select id="task-circle" value={circle} onChange={e => pickCircle(e.target.value)} {...field(small)}>
-                  <option value="">No circle</option>
-                  {circles.slugs.map(c => <option key={c} value={c}>{RV ? circles.meta(c).label : `${circles.meta(c).emoji} ${circles.meta(c).label}`}</option>)}
-                </select>
+                <CirclePicker id="task-circle" value={circle} onChange={pickCircle} />
               ) : (
                 <div style={{ fontSize: 13, color: 'var(--ink-2)' }}>{circleRead(task.circle)}</div>
               )}
@@ -474,6 +525,21 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
                     : <>Adding the first one makes this a bigger task with its own page, and this task its first subtask.</>}
                 </div>
                 {subError && <div style={{ fontSize: 12, color: '#b91c1c', marginTop: 6 }}>{subError}</div>}
+              </div>
+            )
+          })()}
+
+          {/* Who added it: a member, or the assistant (Protopia's board review: "who created the task") */}
+          {!!task.id && !!userId && (() => {
+            // Signed in only: visitors don't see who has a task (decision #73)
+            const by = addedByText(task, people)
+            if (!by) return null
+            const when = task.created_at ? new Date(task.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : null
+            const person = task.source !== 'meeting' && task.source !== 'agent' ? people.find(p => p.id === task.created_by) : undefined
+            return (
+              <div className="tm-added" style={{ marginBottom: 16 }}>
+                {person ? <PersonAvatar name={person.name} src={person.avatar_url} size={20} /> : <span className="pp-av pp-av--bot" style={{ width: 20, height: 20 }}><Icon name="spark" size={12} /></span>}
+                <span>Added by <b>{by}</b>{when && <span suppressHydrationWarning> · {when}</span>}</span>
               </div>
             )
           })()}

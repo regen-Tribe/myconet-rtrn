@@ -66,8 +66,8 @@ function clubhouseCards(st: LandingStats) {
 const MEMBERS = [
   { name: 'Ana Whitewater', where: 'San Cristóbal, MX',        av: 'var(--m1)', offers: ['Permaculture design', 'Mycology'],     seeks: ['Co-builders'],     match: 92 },
   { name: 'Eli Tanaka',     where: 'Visiting Tlaxcala, MAY',   av: 'var(--m4)', offers: ['Natural building', 'Cob'],             seeks: ['Land partner'],     match: 81 },
-  { name: 'Priya Mahesh',   where: 'Berkeley, CA · Vision holder', av: 'var(--m9)', offers: ['NVC facilitation', 'Conflict mediation'], seeks: ['Resident circle'], match: 76 },
-  { name: 'Diego Solá',     where: 'Oaxaca · Resident',        av: 'var(--m5)', offers: ['Investment capital'],                  seeks: ['Task leads'],    match: 68 },
+  { name: 'Priya Mahesh',   where: 'Berkeley, CA · Vision holder', av: 'var(--m9)', offers: ['NVC facilitation', 'Conflict mediation'], seeks: ['Hosting circle'], match: 76 },
+  { name: 'Diego Solá',     where: 'Oaxaca · On site',         av: 'var(--m5)', offers: ['Investment capital'],                  seeks: ['Task leads'],    match: 68 },
 ]
 
 const PILLARS = [
@@ -171,7 +171,7 @@ function ClubhousePreview({ name, stats }: { name: string | null; stats: Landing
       </span>
       <h2 className="lp-section-h">One portal for the whole neighborhood.</h2>
       <p className="lp-section-lead">
-        MyCoNet is where this community organizes itself. Each module looks after one part of neighborhood life —
+        The {COMMUNITY_NAME} Portal is where this community organizes itself. Each module looks after one part of neighborhood life —
         members, the plan, joining, the calendar, places to stay, shared resources, projects, contributions and
         decisions. Below is a preview of the dashboard that ties them together once you sign in.
       </p>
@@ -280,7 +280,7 @@ function MeetSection() {
           <div className="lp-demo-head">
             <div className="lp-demo-title">
               <span className="lp-mod-pill mod-num" style={{ background: 'var(--m1)' }}>M01</span>
-              <strong>Residents · Top matches for you</strong>
+              <strong>Members · Top matches for you</strong>
             </div>
             <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-3)' }}>Example profiles</span>
           </div>

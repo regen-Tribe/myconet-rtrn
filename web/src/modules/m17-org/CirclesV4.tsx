@@ -202,7 +202,7 @@ function CircleCards(p: Props) {
                       <span className="cv4-avs">{leads.slice(0, 3).map(x => <Av key={x.id} name={x.name} url={f.avatar(x.id)} color={meta.color} />)}</span>
                       <span>{leads.map(l => first(l.name)).join(', ')}</span>
                     </span>
-                  ) : <span className="cv4-muted">{leadName ? `${leadName} (not on MyCoNet yet)` : 'No lead yet'}</span>}
+                  ) : <span className="cv4-muted">{leadName ? `${leadName} (not on the portal yet)` : 'No lead yet'}</span>}
                 </div>
                 <div className="cv4-fact">
                   <small>Members</small>
@@ -471,7 +471,7 @@ function CirclePage(p: Props & { slug: string }) {
             <button type="button" className="v4-card cv4-tile" onClick={() => go('people')}>
               <small>Lead</small>
               {leads.length ? <span className="cv4-lead"><span className="cv4-avs">{leads.slice(0, 3).map(x => <Av key={x.id} name={x.name} url={f.avatar(x.id)} color={meta.color} />)}</span><b>{leads.map(l => first(l.name)).join(', ')}</b></span>
-                : <b className="cv4-muted">{leadName ? `${leadName} (not on MyCoNet yet)` : 'No lead yet'}</b>}
+                : <b className="cv4-muted">{leadName ? `${leadName} (not on the portal yet)` : 'No lead yet'}</b>}
             </button>
             <button type="button" className="v4-card cv4-tile" onClick={() => go('people')}>
               <small>Members</small>
@@ -584,7 +584,7 @@ function CirclePage(p: Props & { slug: string }) {
                 </div>
               ) : personCard(l))}
             </div>
-          ) : <p className="v4-hint">No lead on MyCoNet yet.</p>}
+          ) : <p className="v4-hint">No lead on the portal yet.</p>}
           {manage && p.userId && (
             <div className="cv4-add">
               <AddCircleLead color={meta.color} people={p.people} existing={leads.map(l => l.id)} busy={leadEdit.busy} onAdd={x => leadEdit.setLead(x.id, true)} />

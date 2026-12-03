@@ -1,4 +1,5 @@
 'use client'
+import { sectionUrl } from '@/core/lib/section-return'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { isMenuActive, menuGroups } from '@/core/lib/nav'
@@ -12,6 +13,7 @@ import { COMMUNITY_NAME, DESIGN, DESIGN_REVIEW } from '@/core/lib/instance'
 import { useBranding } from '@/core/components/BrandingProvider'
 import TopBarSearch from '@/core/components/shell/TopBarSearch'
 import BellPanel from '@/core/components/shell/BellPanel'
+import ReportDialog, { Capturing, captureScreen } from '@/core/components/shell/ReportDialog'
 import { profileDetailsOf } from '@/core/lib/public-profile'
 
 // Design review (#70): the pages visited in this tab, so ‹ Back goes to the last one. document.referrer can't tell:
@@ -40,9 +42,13 @@ function computeCompletion(
   return Math.round(checks.filter(Boolean).length / checks.length * 100)
 }
 
-export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopNavToggle, navCollapsed, role }: {
+export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopNavToggle, navCollapsed, role, signedIn = false, me = null }: {
   /** The viewer's role from layout.tsx (the bell shows what fits it) */
   role?: string
+  /** What the server already knows (layout.tsx), so the bar is right from the first paint: no "Sign in" on a phone or
+   *  "? Member" on a computer for a second while the browser asks Supabase (Sonia's QA, 29 Nov) */
+  signedIn?: boolean
+  me?: { name: string; avatar: string | null; username: string | null } | null
   onMobileNavToggle?: () => void
   mobileNavOpen?: boolean
   onDesktopNavToggle?: () => void
@@ -56,11 +62,16 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
   const titleRef = useRef<HTMLSpanElement>(null)
   const { logo_url } = useBranding()
   const [user, setUser] = useState<User | null>(null)
-  const [displayName, setDisplayName] = useState('')
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
-  const [username, setUsername] = useState<string | null>(null)
+  // Until the browser's own check answers, trust the server's
+  const [authKnown, setAuthKnown] = useState(false)
+  const [displayName, setDisplayName] = useState(me?.name ?? '')
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(me?.avatar ?? null)
+  const [username, setUsername] = useState<string | null>(me?.username ?? null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [isDark, setIsDark] = useState(false)
+  // Report a bug: the picture of the screen taken when it was clicked (undefined = the dialog is closed)
+  const [report, setReport] = useState<{ screenshot: string | null } | undefined>(undefined)
+  const [capturing, setCapturing] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLElement>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -76,6 +87,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
     const supabase = createClient()
     supabase.auth.getUser().then(({ data }) => {
       setUser(data.user)
+      setAuthKnown(true)
       if (data.user) {
         Promise.all([
           supabase.from('user_profiles')
@@ -110,6 +122,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
     })
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       setUser(session?.user ?? null)
+      setAuthKnown(true)
       if (!session?.user) { setDisplayName(''); setAvatarUrl(null); setUsername(null); setProfilePct(null) }
     })
     return () => subscription.unsubscribe()
@@ -159,7 +172,8 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
     if (visited.length > 1) { router.back(); return }
     const section = menuGroups(COMMUNITY_NAME).flatMap(g => g.items).find(i => isMenuActive(i.href, pathname))
     const inner = section && pathname !== section.href || (typeof window !== 'undefined' && window.location.search.length > 1)
-    router.push(inner && section ? section.href : '/dashboard')
+    // A section page with filters comes back with them (core/lib/section-return)
+    router.push(inner && section ? sectionUrl(section.href) : '/dashboard')
   }
 
   function toggleTheme() {
@@ -177,6 +191,16 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
     router.refresh()
   }
 
+  // Report a bug: close the menu, take the picture of the page as they see it, then open the dialog over it
+  async function reportBug() {
+    setMenuOpen(false)
+    setCapturing(true)
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+    const screenshot = await captureScreen()
+    setCapturing(false)
+    setReport({ screenshot })
+  }
+
   function openMenu() {
     if (closeTimer.current) clearTimeout(closeTimer.current)
     setMenuOpen(true)
@@ -186,6 +210,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
     closeTimer.current = setTimeout(() => setMenuOpen(false), 120)
   }
 
+  const isIn = authKnown ? !!user : signedIn
   const initials = displayName.split(' ').map(s => s[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?'
 
   // Design review: the profile bar isn't on every page; finishing your profile is the menu's next step when it matters
@@ -198,6 +223,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
     { label: 'Edit profile', href: '/profile/edit', icon: '' },
     { label: 'Change password', href: '/account/password', icon: '' },
     { label: 'Achievements', href: '/achievements', icon: '' },
+    { label: 'Report a bug', action: reportBug, icon: '' },
     'divider',
     { label: 'Sign out', action: signOut, icon: '', danger: true },
   ].filter(Boolean) as (string | { label: string; href?: string; action?: () => void; icon: IconName | ''; danger?: boolean })[] : [
@@ -213,6 +239,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
     { label: 'Accommodation', href: '/accommodation', icon: 'bed' },
     { label: 'Resources', href: '/resources', icon: 'key' },
     'divider',
+    { label: 'Report a bug', action: reportBug, icon: 'flag' },
     { label: isDark ? 'Light mode' : 'Dark mode', action: toggleTheme, icon: isDark ? 'sun' : 'moon' },
     'divider',
     { label: 'Sign out', action: signOut, icon: 'logout', danger: true },
@@ -339,7 +366,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
         {user && role && <BellPanel userId={user.id} role={role} />}
 
         {/* User pill + dropdown */}
-        {user ? (
+        {isIn ? (
           <div
             ref={menuRef}
             onMouseEnter={openMenu}
@@ -441,6 +468,9 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
         )}
       </div>
       </div>
+
+      {report && <ReportDialog screenshot={report.screenshot} onClose={() => setReport(undefined)} />}
+      {capturing && <Capturing />}
 
       {/* Profile completion bar */}
       {showBar && (
