@@ -6,7 +6,7 @@ import { modLabel } from '@/core/lib/module-label'
 import { DESIGN, DESIGN_REVIEW, COMMUNITY_NAME } from '@/core/lib/instance'
 import MembersViews from '@/modules/m01-network/MembersViews'
 import { isJoiningOrAbove } from '@/core/lib/roles'
-import { profileDetailsOf, withProfileDetails } from '@/core/lib/public-profile'
+import { profileDetailsOf, withProfileDetails, loadBios } from '@/core/lib/public-profile'
 import { Button, Card, IconTile, NextStep, PageHeader } from '@/core/components/v4'
 import { MATCH_DIMENSIONS } from '@/modules/m01-network/lib/match-dimensions'
 import MatchesV4 from '@/modules/m01-network/MatchesV4'
@@ -78,7 +78,7 @@ export default async function MatchesPage() {
       .select('id, username, first_name, last_name, avatar_url')
       .match(LISTED)
       .neq('id', user.id),
-    supabase.from('user_bio').select('*'),
+    loadBios(supabase, null).then(data => ({ data })),
     profileDetailsOf(supabase, user.id),
     supabase.from('user_bio').select('*').eq('user_id', user.id).maybeSingle(),
   ])

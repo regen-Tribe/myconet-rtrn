@@ -101,7 +101,10 @@
 .dl4-sug__state--accepted { color: #15803d; }
 .dl4-sug__why { font-size: 12px; color: var(--ink-3, #6b7180); margin-top: 3px; }
 .dl4-sug__acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
-.dl4-select { font: inherit; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--rule, #e7e9ef); background: var(--surface, #fff); color: var(--ink-2, #3a3f4a); max-width: 100%; }
+/* "Put it in" (a v4 ComboBox: circles with their seals, then tasks), as small as the buttons beside it */
+.dl4-where { min-width: 200px; max-width: 100%; }
+.dl4-where .cb-field { min-height: 32px; padding: 0 8px 0 10px; border-radius: 8px; font-size: 12.5px; color: var(--ink-2, #3a3f4a); }
+.dl4-where .cb-field > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dl4-btn { font: inherit; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 5px 11px; cursor: pointer; white-space: nowrap; color: var(--ink-2, #3a3f4a); background: var(--surface, #fff); border: 1px solid var(--rule, #e7e9ef); }
 .dl4-btn--primary { color: #fff; background: var(--m7, #4338ca); border-color: transparent; }
 .dl4-err { font-size: 12px; color: #b91c1c; margin-top: 4px; }

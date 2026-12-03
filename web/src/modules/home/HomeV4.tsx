@@ -2,10 +2,12 @@ import Link from 'next/link'
 import { createClient } from '@/core/lib/supabase/server'
 import { loadBranding } from '@/core/lib/branding-server'
 import { loadMenuState } from '@/core/lib/menu-server'
+import { JOIN_REVIEWER } from '@/core/lib/join-path'
 import { menuGroups } from '@/core/lib/nav'
 import { isFullMember, isJoiningOrAbove } from '@/core/lib/roles'
 import { ACTIVE_PROJECT_STATUSES } from '@/core/lib/project-status'
-import { COMMUNITY_NAME, DESIGN_REVIEW } from '@/core/lib/instance'
+import { COMMUNITY_NAME, DESIGN_REVIEW, MEMBER_TIERS } from '@/core/lib/instance'
+import { loadOnSite, loadTierCounts } from '@/core/lib/tiers'
 import { Icon, IconTile, NextStep } from '@/core/components/v4'
 import { glanceText } from './lib/at-a-glance'
 import './home-v4.css'
@@ -104,14 +106,14 @@ export default async function HomeV4() {
   const steps: Step[] | null = !uid
     ? [
         { title: `Read about ${name}`, text: 'What we’re building and how we live', href: '/about', done: false },
-        { title: 'Meet the members', text: 'Who’s here and what they offer', href: '/members', done: false },
+        { title: 'Meet the members', text: 'Who they are and what they offer', href: '/members', done: false },
         { title: 'Create your account', text: 'Then tell us who you are, in three short steps', href: '/auth/signup', done: false },
       ]
     : !joined
       ? [
           { title: `Read about ${name}`, text: 'What we’re building and how we live', href: '/about', done: false },
           { title: 'Fill in your profile', text: 'A photo and a line about you', href: '/profile/edit', done: hasProfile },
-          { title: appRes.data ? 'Your application is in' : 'Start joining', text: appRes.data ? 'A circle lead answers within a week' : 'Tell the community who you are', href: '/join', done: !!appRes.data },
+          { title: appRes.data ? 'You’ve asked to join' : 'Start joining', text: appRes.data ? `${JOIN_REVIEWER[0].toUpperCase()}${JOIN_REVIEWER.slice(1)} answers within a week` : 'Tell the community who you are', href: '/join', done: !!appRes.data },
         ]
       : !member
         ? [
@@ -126,11 +128,17 @@ export default async function HomeV4() {
   const proposals = (proposalsRes.data ?? []) as { id: string; title: string; closes_at: string | null }[]
   const openVotes = proposalsRes.count ?? 0
   const projects = (projectsRes.data ?? []) as { id: string; title: string }[]
-  const faces = ((facesRes.data ?? []) as { id: string; first_name: string | null; avatar_url: string | null }[]).filter(f => f.avatar_url)
+  // Member tiers: the Members tile says the two numbers, and its faces are the people on site you may see (none
+  // for visitors, explorers and guests)
+  const [tierCounts, onSite] = MEMBER_TIERS ? await Promise.all([loadTierCounts(supabase), loadOnSite(supabase, uid)]) : [null, []]
+  const faces = tierCounts
+    ? onSite.filter(p => p.avatar).slice(0, 7).map(p => ({ id: p.id ?? p.name, first_name: p.name, avatar_url: p.avatar }))
+    : ((facesRes.data ?? []) as { id: string; first_name: string | null; avatar_url: string | null }[]).filter(f => f.avatar_url)
 
   // A live number per page, when there is one to show
   const meta: Record<string, string | null> = {
-    members: peopleRes.count ? plural(peopleRes.count, 'person', 'people') : null,
+    members: tierCounts ? `${tierCounts.onSite} on site now · ${plural(tierCounts.members, 'member')}`
+      : peopleRes.count ? plural(peopleRes.count, 'person', 'people') : null,
     calendar: monthRes.count ? `${monthRes.count} in the next 30 days` : null,
     circles: circlesRes.count ? plural(circlesRes.count, 'circle') : null,
     operations: projectsRes.count ? `${plural(projectsRes.count, 'project')} under way` : null,
@@ -161,7 +169,7 @@ export default async function HomeV4() {
       <header className={`hv4-hero${steps ? ' hv4-hero--journey' : ''}`} style={branding.banner_url ? { backgroundImage: `url(${branding.banner_url})` } : undefined}>
         <span className="hv4-hero__chip">
           {BRAND_MARK ? <img src={BRAND_MARK} alt="" aria-hidden="true" /> : null}
-          {name} <i>on MyCoNet</i>
+          {name} <i>Portal</i>
         </span>
         <div className="hv4-hero__in">
           <h1>{firstName ? <>Welcome, <em>{firstName}</em></> : <>Welcome to <em>{name}</em></>}</h1>
@@ -197,7 +205,7 @@ export default async function HomeV4() {
       )}
 
       {/* 3 · The community, and the portal */}
-      <section className="hv4-pair" aria-label={`About ${name} and MyCoNet`}>
+      <section className="hv4-pair" aria-label={`About ${name} and its portal`}>
         <div className="hv4-card hv4-about">
           <span className="hv4-eyebrow">The community</span>
           <h2 className="hv4-h">About {name}</h2>
@@ -209,9 +217,9 @@ export default async function HomeV4() {
         <div className="hv4-portal">
           <MyceliumDrawing />
           <span className="hv4-eyebrow">Your portal</span>
-          <h2 className="hv4-h">This is MyCoNet, your way into {name}</h2>
+          <h2 className="hv4-h">This is the {name} Portal, your way in</h2>
           <p>
-            Everything {name} does together lives here: who’s here and what they offer, what’s on, the work we share,
+            Everything {name} does together lives here: who the members are and what they offer, what’s on, the work we share,
             our agreements and the decisions we take. What you add keeps the community’s second brain up to date,
             so nothing gets lost between meetings.
           </p>

@@ -53,8 +53,8 @@ const M5 = '#15803d'
 const STEPS = ['Values & best practice', 'Match with a buddy', 'Submit application']
 
 const STATUS_LABELS: Record<string, { label: string; color: string; desc: string }> = {
-  pending:   { label: 'Under review',    color: '#f59e0b', desc: 'Your application has been received and is waiting for the team to review it.' },
-  reviewing: { label: 'Reviewing',       color: '#3b82f6', desc: 'The community team is actively reviewing your application.' },
+  pending:   { label: 'Sent',            color: '#f59e0b', desc: 'Your application has been received and is waiting for a steward to read it.' },
+  reviewing: { label: 'In review',       color: '#3b82f6', desc: 'A steward is reading your application.' },
   accepted:  { label: 'Accepted!',       color: '#22c55e', desc: 'Welcome to the community! Check your email for next steps.' },
   rejected:  { label: 'Not a fit (yet)', color: '#ef4444', desc: 'This application was not accepted at this time.' },
 }
@@ -130,7 +130,7 @@ const ROLE_MAP = [
       'Full edit access to every module',
       'Activate, pause, or archive tasks',
       'Manage all member roles and permissions',
-      'Access all admin panels across the platform',
+      'Access all admin panels across the portal',
     ],
   },
 ]
@@ -357,7 +357,7 @@ function Step3Submit({ userId, questions, signedCount, totalValues, onBack, onSu
   return (
     <div style={{ background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 14, padding: '24px', boxShadow: 'var(--shadow-sm)' }}>
       <h3 style={{ fontSize: 20, fontWeight: 700, color: 'var(--ink)', marginBottom: 6 }}>Submit application</h3>
-      <p style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 20, lineHeight: 1.6 }}>Review your progress and submit your application to the community team.</p>
+      <p style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 20, lineHeight: 1.6 }}>Review your progress and send your application to the stewards.</p>
       <div style={{ background: 'var(--bg-2)', border: '1px solid var(--rule)', borderRadius: 10, padding: '14px 18px', marginBottom: 20 }}>
         <div style={{ fontSize: 13, color: 'var(--ink-2)', marginBottom: 6 }}>
           <span style={{ color: 'var(--ink)', fontWeight: 600 }}>{signedCount}</span> of <span style={{ color: 'var(--ink)', fontWeight: 600 }}>{totalValues}</span> values signed
@@ -642,7 +642,7 @@ export default function JoinClient({
         <div style={{ maxWidth: 560, textAlign: 'center', margin: '60px auto 0' }}>
           <div style={{ width: 64, height: 64, borderRadius: '50%', background: `color-mix(in srgb, ${M5} 12%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', color: M5 }}><V4Icon name="check" size={28} /></div>
           <h1 style={{ fontSize: 28, fontWeight: 800, marginBottom: 12, color: 'var(--ink)' }}>Application submitted</h1>
-          <p style={{ color: 'var(--ink-2)', fontSize: 15, lineHeight: 1.65, marginBottom: 32 }}>Thank you for applying. The community team will review your answers and reach out soon.</p>
+          <p style={{ color: 'var(--ink-2)', fontSize: 15, lineHeight: 1.65, marginBottom: 32 }}>Thank you for applying. A steward will read your answers and reach out soon.</p>
           <button
             onClick={() => setShowForm(false)}
             style={{ display: 'inline-block', background: M5, color: '#fff', fontSize: 14, fontWeight: 600, padding: '10px 24px', borderRadius: 8, border: 'none', cursor: 'pointer', textDecoration: 'none' }}

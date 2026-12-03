@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
+import { CirclePicker } from '@/core/components/v4/CirclePicker'
 import { CalendarPicker } from './CalendarPicker'
 
 /**
@@ -70,10 +71,7 @@ export function NewTaskModal({ defaultCircle, onClose, onAdded }: {
           </div>
           <div>
             <label style={label} htmlFor="nt-circle">Circle</label>
-            <select id="nt-circle" value={circle} onChange={e => setCircle(e.target.value)} style={input}>
-              <option value="">Choose a circle…</option>
-              {circles.slugs.map(c => <option key={c} value={c}>{circles.meta(c).emoji} {circles.meta(c).label}</option>)}
-            </select>
+            <CirclePicker id="nt-circle" value={circle} onChange={setCircle} allowEmpty={false} emptyLabel="Choose a circle…" />
           </div>
           <div>
             <span style={label}>When (optional)</span>

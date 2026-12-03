@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import Link from 'next/link'
 import { Card, Icon, IconTile, PageHeader } from '@/core/components/v4'
-import { profileColumns } from '@/core/lib/public-profile'
+import { profileColumns, loadBios } from '@/core/lib/public-profile'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { loadCircleRows } from '@/core/lib/circles-server'
 import { DESIGN_REVIEW } from '@/core/lib/instance'
@@ -9,6 +9,9 @@ import MembersGridV4, { type MemberCard } from './MembersGridV4'
 import MembersEveryone from './MembersEveryone'
 import './members-v4.css'
 import { LISTED } from '@/core/lib/listed'
+import { MEMBER_TIERS } from '@/core/lib/instance'
+import { loadMyTier, loadOnSite, loadTierCounts, seesPeople } from '@/core/lib/tiers'
+import { OnSiteNow, TierNumbers } from '@/core/components/tiers/Tiers'
 
 type Match = { profile: { id: string; username: string | null; first_name: string | null; last_name: string | null; avatar_url: string | null }; score: number; reasons: string[] }
 type Activity = { id: string; who: string; act: string; href: string; ts: number }
@@ -39,7 +42,7 @@ export default async function MembersV4({ supabase, userId, joined = !!userId, m
     supabase.from('user_requests').select('user_id, title:request_text').order('created_at', { ascending: false }),
     loadCircleRows(supabase),
     // Design review's Filter (skills): only signed in, where bios are readable
-    DESIGN_REVIEW && userId ? supabase.from('user_bio').select('user_id, skills') : Promise.resolve({ data: [], error: null }),
+    DESIGN_REVIEW && userId ? loadBios(supabase, null).then(data => ({ data, error: null })) : Promise.resolve({ data: [], error: null }),
   ])
   const circleBySlug = new Map(circles.map(c => [c.slug, { slug: c.slug, name: c.name, color: c.color ?? 'var(--ink-4)' }]))
   const circlesOf = new Map<string, string[]>()
@@ -75,6 +78,39 @@ export default async function MembersV4({ supabase, userId, joined = !!userId, m
   // Design review (decision #22): people first. Title and its line, one toolbar row (views, search, Filter),
   // the people, then what's new. Best matches are the "Matches for you" view; finishing your profile is the
   // menu's next step; the visitor banner is the menu's Create account.
+  // Member tiers (core/lib/tiers.ts): visitors, explorers and guests see two numbers; the extended community and
+  // people on site see who is here, then everyone who shows themselves
+  if (MEMBER_TIERS) {
+    const [counts, me, onSite] = await Promise.all([loadTierCounts(supabase), loadMyTier(supabase, userId), loadOnSite(supabase, userId)])
+    if (counts && !seesPeople(me?.tier)) return (
+      <div className="v4-page">
+        <PageHeader eyebrow="Community" title="Members" subtitle={<>Who lives here, and who is part of {COMMUNITY_NAME} from afar.</>} />
+        <TierNumbers counts={counts} action={!userId
+          ? <><p>Join to meet the people behind the numbers.</p><Link href="/join" className="v4-btn v4-btn--primary">Join</Link><Link href="/auth/login" className="v4-btn v4-btn--secondary">Sign in</Link></>
+          : me?.tier === 'guest'
+            ? <p>You’ll meet everyone when you arrive, or once you join.</p>
+            : <><p>Finish joining to meet the people behind the numbers.</p><Link href="/join" className="v4-btn v4-btn--primary">Finish joining</Link></>} />
+      </div>
+    )
+    if (counts) {
+      const here = new Set(onSite.map(p => p.id).filter(Boolean))
+      const marked = people.map(p => ({ ...p, onSite: here.has(p.id) }))
+      return (
+        <div className="v4-page">
+          <PageHeader
+            eyebrow="Community"
+            title="Members"
+            subtitle={<><b>{counts.onSite} on site now</b> · {counts.members} members. See what they offer and what they’re looking for.</>}
+          />
+          <OnSiteNow id="on-site" list={onSite} total={counts.onSite} />
+          <h2 className="tr-h2">Everyone who shows themselves <span>{people.length}</span></h2>
+          <MembersEveryone people={marked} circles={[...circleBySlug.values()]} signedIn={!!userId} />
+          <NewThisWeek activity={activity} />
+        </div>
+      )
+    }
+  }
+
   if (DESIGN_REVIEW) return (
     <div className="v4-page">
       <PageHeader

@@ -131,8 +131,8 @@ export function CalendarFeedsModal({ initial, onClose }: { initial: CalendarFeed
                 <input type="checkbox" checked={f.enabled} disabled={!!busy} onChange={e => update(f.id, { enabled: e.target.checked })} /> Keep syncing
               </label>
               {f.url.startsWith('https://calendar.google.com/') && (
-                <label style={{ display: 'flex', gap: 5, alignItems: 'center' }} title="Public events posted in MyCoNet go into this Google calendar too, and follow later edits. Members-only events stay here.">
-                  <input type="checkbox" checked={f.push_new_events} disabled={!!busy} onChange={e => update(f.id, { push_new_events: e.target.checked })} /> Add public MyCoNet events to Google
+                <label style={{ display: 'flex', gap: 5, alignItems: 'center' }} title="Public events posted in the portal go into this Google calendar too, and follow later edits. Members-only events stay here.">
+                  <input type="checkbox" checked={f.push_new_events} disabled={!!busy} onChange={e => update(f.id, { push_new_events: e.target.checked })} /> Add the portal’s public events to Google
                 </label>
               )}
             </div>

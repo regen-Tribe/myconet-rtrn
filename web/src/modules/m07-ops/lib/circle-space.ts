@@ -33,11 +33,11 @@ export async function updateCircleSpace(admin: SupabaseClient, c: CircleRow, opt
     .eq('circle', c.slug).not('notes_path', 'is', null).order('meeting_date', { ascending: false }).limit(12)
   const inside = [...opts.paths].filter(p => p.startsWith(`${folder}/`) && p.endsWith('.md') && !/\/(README|board)\.md$/.test(p))
     .map(p => p.slice(folder.length + 1)).sort()
-  const leads = [...opts.leads, ...(c.leads_to_assign ? [`${c.leads_to_assign} (not on MyCoNet yet)`] : [])]
+  const leads = [...opts.leads, ...(c.leads_to_assign ? [`${c.leads_to_assign} (not on the portal yet)`] : [])]
 
   const part = [
     START,
-    '## In MyCoNet',
+    '## In the portal',
     '',
     `**Circle:** ${c.emoji ?? ''} ${c.name}${c.archived_at ? ` · **retired** ${c.archived_at.slice(0, 10)}` : ''} · **Leads:** ${leads.length ? leads.join(', ') : '_none yet_'}`,
     `[Board status](board.md) · [Open the board](${appUrl}/operations?circle=${c.slug}) · [Meeting notes](${appUrl}/meetings?circle=${c.slug})`,
@@ -84,8 +84,8 @@ export async function updateCircleSpace(admin: SupabaseClient, c: CircleRow, opt
     if (root && !root.includes(`${folder}/README`)) {
       const prefix = root.match(/\[\[((?:[^\]|]*\/)?)[^\]|/]+\/README\|/)?.[1]?.replace(/[^/]+\/README$/, '') ?? null
       const line = prefix !== null && root.includes('[[')
-        ? `- [[${prefix}${folder}/README|${c.name}]] · MyCoNet circle`
-        : `- [${c.name}](${enc(folder)}/README.md) · MyCoNet circle`
+        ? `- [[${prefix}${folder}/README|${c.name}]] · circle in the portal`
+        : `- [${c.name}](${enc(folder)}/README.md) · circle in the portal`
       const lines = root.split('\n')
       // After the last item of the map (the first list after "## Map"), else at the end
       const mapAt = lines.findIndex(l => /^##\s+Map/i.test(l))

@@ -20,6 +20,8 @@ export interface Project {
   updated_at?: string
   created_by?: string | null
   lead_user_id?: string | null
+  /** A few words to group work across circles, e.g. Shopping list, Research (v4.155) */
+  tags?: string[] | null
 }
 
 export type ProjectSummary = Pick<Project, 'id' | 'title'>
@@ -56,6 +58,9 @@ export interface Deliverable {
   source_meeting_id?: string | null
   source_item?: string | null
   user_profiles?: { first_name: string | null; username: string | null } | null
+  /** A few words to group work across circles, e.g. Shopping list, Research (v4.155) */
+  tags?: string[] | null
+  created_at?: string | null
 }
 
 export interface ProjectUpdate {

@@ -5,6 +5,7 @@ export type BookingStatus = 'pending' | 'confirmed' | 'declined' | 'cancelled'
 
 export interface PersonLite {
   first_name: string | null
+  last_name?: string | null
   username: string | null
 }
 

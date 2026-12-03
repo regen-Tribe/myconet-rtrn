@@ -199,6 +199,24 @@ html, body {
 
 a { color: inherit; text-decoration: none; }
 
+/* ─── Dropdown arrow: one drawn chevron for every <select> ───────────
+   The browser's own arrow sits on the right edge and pill or rounded frames
+   cut it off (Alban, 28 Nov). Ours sits 12px inside the frame, with room for it.
+   Longhands with !important so inline `background:` / `padding:` can't drop it. */
+select:not([multiple]):not([size]) {
+  -webkit-appearance: none !important; appearance: none !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7180' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  background-size: 12px 12px !important;
+  padding-right: 34px !important;
+  text-overflow: ellipsis;
+}
+[data-theme="dark"] select:not([multiple]):not([size]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23b4b9c4' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+select:not([multiple]):not([size])::-ms-expand { display: none; }
+
 @media (max-width: 640px) {
   button:not(.no-min-height),
   a:not(.no-min-height),
@@ -1270,7 +1288,7 @@ img.v4-avatar { object-fit: cover; padding: 0; }
 [data-design="v4"] :is(.v4-main, .modal-shell__dialog) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not(.v4-input),
 [data-design="v4"] :is(.v4-main, .modal-shell__dialog) select:not(.v4-select),
 [data-design="v4"] :is(.v4-main, .modal-shell__dialog) textarea:not(.v4-input) {
-  border: 0 !important; box-shadow: inset 0 0 0 1px var(--rule) !important; border-radius: 12px !important; background: var(--surface) !important;
+  border: 0 !important; box-shadow: inset 0 0 0 1px var(--rule) !important; border-radius: 12px !important; background-color: var(--surface) !important;
 }
 [data-design="v4"] :is(.v4-main, .modal-shell__dialog) .v4-search input { box-shadow: none !important; background: none !important; }
 [data-design="v4"] :is(.v4-main, .modal-shell__dialog) div[style*="border-top:3px solid"],

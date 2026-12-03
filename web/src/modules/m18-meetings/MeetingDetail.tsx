@@ -1,6 +1,7 @@
 'use client'
 
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
+import { CirclePicker } from '@/core/components/v4/CirclePicker'
 import { DraftSwipe } from '@/modules/m07-ops/DraftSwipe'
 import { DecisionList } from '@/modules/m07-ops/DecisionList'
 import type { DecisionRow } from '@/modules/m07-ops/lib/decisions'
@@ -36,7 +37,6 @@ const ago = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'sho
 
 /** The leads' bar: circle, Circle only, run the pipeline, confirm drafts, email again */
 function LeadBar({ m, drafts, onBoard = 0, emailOn, secondBrainOn, teams = null }: { m: Meeting; drafts: number; onBoard?: number; emailOn: boolean; secondBrainOn: boolean; teams?: TaskTeamOption[] | null }) {
-  const circles = useCircles()
   const router = useRouter()
   const [circle, setCircle] = useState(m.circle ?? '')
   const [circleOnly, setCircleOnly] = useState(m.visibility === 'circle')
@@ -112,10 +112,7 @@ function LeadBar({ m, drafts, onBoard = 0, emailOn, secondBrainOn, teams = null 
           {step(1, 'Circle', circleDone && !changed, (
             <>
               <div className="mt4-step__row">
-                <select className="v4-select" value={circle} onChange={e => pickCircle(e.target.value)} aria-label="Circle">
-                  <option value="">No circle yet</option>
-                  {circles.slugs.map(c => <option key={c} value={c}>{DESIGN_REVIEW ? cap(circles.meta(c).label) : circles.meta(c).label}</option>)}
-                </select>
+                <CirclePicker size="sm" value={circle} onChange={pickCircle} emptyLabel="No circle yet" />
                 {teams && circleTeams.length > 0 && (
                   <select className="v4-select" value={team} onChange={e => setTeam(e.target.value)} aria-label="Subcircle">
                     <option value="">The whole circle</option>
@@ -173,10 +170,7 @@ function LeadBar({ m, drafts, onBoard = 0, emailOn, secondBrainOn, teams = null 
     <div style={{ marginTop: 18, padding: '14px 16px', borderRadius: 12, border: '1px solid color-mix(in srgb, var(--m18) 30%, var(--rule))', background: 'color-mix(in srgb, var(--m18) 5%, var(--surface))', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--m18)' }}>For leads</div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <select value={circle} onChange={e => setCircle(e.target.value)} aria-label="Circle" style={{ fontSize: 13, padding: '7px 9px', borderRadius: 8, border: '1px solid var(--rule)', background: 'var(--surface)', color: 'var(--ink)' }}>
-          <option value="">No circle yet</option>
-          {circles.slugs.map(c => <option key={c} value={c}>{circles.meta(c).emoji} {circles.meta(c).label}</option>)}
-        </select>
+        <CirclePicker size="sm" value={circle} onChange={setCircle} emptyLabel="No circle yet" />
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: circle ? 'var(--ink-2)' : 'var(--ink-4)', cursor: circle ? 'pointer' : 'default' }}>
           <input type="checkbox" checked={circleOnly && !!circle} disabled={!circle} onChange={e => setCircleOnly(e.target.checked)} />
           <InlineIcon name="lock" />Circle only
@@ -456,7 +450,7 @@ export default function MeetingDetail({ meeting: m, tasks: loaded, taskOptions =
                       <span style={{ fontSize: 12, color: 'var(--ink-3)', whiteSpace: 'nowrap' }}>{t.project_title ? `Subtask of “${t.project_title}”` : 'On the board'} ↗</span>
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 3 }}>
-                      {t.assignee ?? (t.person_name ? `${t.person_name} (not on MyCoNet yet)` : 'No one assigned')}
+                      {t.assignee ?? (t.person_name ? `${t.person_name} (not on the portal yet)` : 'No one assigned')}
                       {t.due_date && ` · ${fmtTaskWhen(t.due_date, t.due_time)}`}
                       {t.item_text && t.item_text !== t.title && <span style={{ color: 'var(--ink-4)' }}> · “{t.item_text.slice(0, 120)}”</span>}
                     </div>

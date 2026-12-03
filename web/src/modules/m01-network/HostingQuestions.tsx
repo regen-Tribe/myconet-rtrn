@@ -48,9 +48,11 @@ interface Props {
   onSuggest?: (idea: Idea) => void
   /** The id of the idea being suggested right now */
   suggesting?: string | null
+  /** The "Private: …" line; left out where the tab's eye already says it (SECTION_VISIBILITY) */
+  note?: boolean
 }
 
-export function HostingQuestions({ value: a, onChange, open, onOpen, onSuggest, suggesting }: Props) {
+export function HostingQuestions({ value: a, onChange, open, onOpen, onSuggest, suggesting, note = true }: Props) {
   const set = <K extends keyof HostingAnswers>(k: K, v: HostingAnswers[K]) => onChange({ ...a, [k]: v })
   const setIdea = (id: string, title: string) => set('ideas', a.ideas.map(i => (i.id === id ? { ...i, title } : i)))
   const hasIdeas = a.ideas.some(i => i.title.trim() && !i.project_id)
@@ -74,7 +76,7 @@ export function HostingQuestions({ value: a, onChange, open, onOpen, onSuggest, 
 
   return (
     <div className="hq">
-      <p className="hq-note"><Icon name="lock" size={14} />Private: only you, the admins and whoever hosts guests. The kitchen sees diet and allergies.</p>
+      {note && <p className="hq-note"><Icon name="lock" size={14} />Private: only you, the admins and whoever hosts guests. The kitchen sees diet and allergies.</p>}
 
       {group('coming', 0, 'Coming here', (
         <>

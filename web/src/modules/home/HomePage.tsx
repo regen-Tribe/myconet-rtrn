@@ -9,7 +9,7 @@ import { communityName as getCommunityName, DESIGN, DESIGN_REVIEW } from '@/core
 import { ACTIVE_PROJECT_STATUSES } from '@/core/lib/project-status'
 import { EVENT_SELECT, toEvent } from '@/modules/m14-events/lib/queries'
 import { isFullMember as checkFullMember, isJoiningOrAbove } from '@/core/lib/roles'
-import { profileColumns, profileDetailsOf, withProfileDetails } from '@/core/lib/public-profile'
+import { profileColumns, profileDetailsOf, withProfileDetails, loadBios } from '@/core/lib/public-profile'
 import HomeV4 from './HomeV4'
 import { LISTED } from '@/core/lib/listed'
 
@@ -93,7 +93,7 @@ export default async function HomePage(props: { searchParams?: Promise<{ tour?: 
       supabase.from('applications').select('status').eq('user_id', user.id).maybeSingle(),
       supabase.from('user_bio').select('*').eq('user_id', user.id).maybeSingle(),
       memberIds.length > 0
-        ? supabase.from('user_bio').select('*').in('user_id', memberIds)
+        ? loadBios(supabase, memberIds).then(data => ({ data }))
         : Promise.resolve({ data: [] }),
     ])
     firstName = profileRes.data?.first_name ?? null
