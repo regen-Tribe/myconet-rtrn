@@ -2,6 +2,11 @@
 
 ---
 
+## 2026-12-03 — Core v4.154.1 → v4.163.3 (PR #115; deployed 28d20313): caught up with Sonia's releases
+- Sonia's v4.155.0–v4.163.2: Stays (booking wizard, payments, charges, signatures, daily jobs, booked before), member tiers, who sees each part of a profile, the Operations board review (task window, Focus, **tags**, avatars), one calendar for stays, Report a bug, one word per idea, WhatsApp hello. Plus v4.163.3 (Oscar): "Send the link again" on a fully paid stay.
+- **18 core migrations applied first via the Supabase MCP**, each read before applying (stays, stays_members, stays_daily, stays_incoming_payments, stays_server_grants, member_tiers, stays_guest_type, stays_lead, profile_visibility in two parts with a lock timeout after the first try timed out and rolled back, stays_follow_beds, stays_shared_beds, stay_photos, task_tags, stays_agreement_copies, stay_charges, stay_signatures, stays_booked_before, bug_reports, stays_booked_before_on_site). `meetings_added_by_server` was already applied on 2026-11-28.
+- Checked after: 16 profiles and the same roles; visitors still read all 16 profiles (section visibility off); 2 bookings, 0 stays; member tiers, section visibility and join at once all off (time zone UTC); new tables with RLS on; tags on tasks; 4 private buckets. Stays stays off here (no "stays" in config).
+
 ## 2026-11-29 — Core v4.154.0 + v4.154.1 (PR #111; deployed 895546ae)
 - v4.154.0 (Sonia, #191): add a meeting from a transcript you already have. **Migration** `meetings_added_by_server` (drops the direct insert policy) applied first via the Supabase MCP.
 - v4.154.1 (Oscar, #192): rename a bigger task and change its description, in its Settings.
