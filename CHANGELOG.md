@@ -5,6 +5,70 @@ change behaviour); major = something communities must act on, with upgrade notes
 A community's history before v4.0.0 is in its own `instance/log.md`. The same notes
 are shown in the app at `/changelog` (`web/src/app/changelog/page.tsx`).
 
+## v4.166.2 — 2026-12-04 — A guest who booked a stay signs up without typing their name and email again
+
+Sonia's whole-journey test (30 Nov): booked as a guest, approved, agreed, then went to the portal's Sign up
+(`/join?step=signup`) to start an account: name and email were empty, and because the email was already known
+the portal sent a set-password email. After that the account was confirmed but still marked a placeholder, so
+the stay page kept asking for a password and the stay never logged "made their account".
+
+- `m20-stays/lib/known-guest.ts` (new): the private stay page remembers the person on this device (name, email,
+  the link's token; localStorage `stays-guest`). `/join` Sign up fills in name and email from it, and with that
+  email sets the password through the stay's own account route (`/api/stays/link/[token]/account`, the same as
+  the stay page's Choose a password; 8 characters) and signs in, then carries on at the photo screen. Any other
+  answer than a too-short password falls back to the usual sign-up. Sign in fills in the email.
+- `m20-stays/book/private-server.ts`: opening the stay link finishes an account that was confirmed and signed
+  in another way but still says placeholder (`finishAccount`: placeholder off, stays_promote, Who sees you,
+  the booking's photo, the log line).
+- Files: `web/src/modules/m20-stays/lib/known-guest.ts`, `web/src/modules/m20-stays/book/{PrivateStay.tsx,private-server.ts}`,
+  `web/src/modules/m05-join/JoinNow.tsx`, `web/src/app/auth/login/page.tsx`. No migration.
+
+## v4.166.1 — 2026-12-04 — People's side panel shows log times in the community's time zone
+
+Found in the signed-in live check on Protopia (4 Dec). Two display fixes in Stays (M20), no migration:
+- `admin/PersonPanel.tsx › logWhen`: the side panel's Log printed times in the browser's own zone (13:00 in Europe for
+  what the stay page's Log showed as 06:00 in Costa Rica). It now uses `COMMUNITY_TZ` and a 24-hour clock, like
+  `lib/show.ts › when` on the stay page. It also keeps the server and the browser drawing the same time (React #418).
+- `admin/ContactsTable.tsx`: the Cards view (a phone's default) showed the phone number as stored ("+50660001234");
+  it now goes through `showPhone`, as the grid, the side panel and the stay page do.
+
+## v4.166.0 — 2026-12-04 — Joining asks who sees you, then you confirm
+
+Sonia (29 Nov), on You're in: "this is confusing - no button to firmly confirm my selection first?" The switch
+"Show me to other members" sat on the celebration screen, already on, and saved on every tap. Joining at once
+(`m05-join/JoinNow.tsx`) now has a seventh screen, `share`, between A bit more about you and You're in: two options
+(Shared / Private, words in `core/lib/who-sees.ts`: `SHOWN`, `PRIVATE`), shared picked by default where Stays or the
+eyes are on (#126), and **Confirm and join**, which writes `show_to_members` and then calls `join_now()`. Skip for
+now on A bit more about you goes to it too. You're in shows the choice and Change (Edit profile). Decision #148
+adds to #107 and #126. No migration.
+
+## v4.165.0 — 2026-12-04 — Pay with Wise opens with the amount filled in
+
+Sonia (1 Dec): "can we have it set for a specific receive amount based on the booking $ amount?" A new setting,
+`stays.wise.payMe` (a Wisetag such as `yourname`, or a `https://wise.com/pay/me/…` or `/pay/business/…` link), and
+`lib/wise-link.ts` builds each payment's link: `?amount=&currency=&description=`, the amount rounded to cents, the
+stay's currency, and the reference (`PROTO-4821 Maya Rivers`, cut to Wise's 40 characters, code first). Wise documents
+these for business links; for a personal Wisetag its payer page reads them too (read from Wise's page code, 1 Dec
+2026): with an amount and a currency the account receives, the amount step is filled in and locked. Finish booking
+(`book/FinishFlow.tsx`) uses an admin's pasted link first, then both pasted links for the whole stay, then the built
+link, then the account details. The stay page's Approve and People's Approve panel say the links are made for you
+when `payMe` is set; People's payment method reads Wise for an approved stay. `scripts/instance.mjs` checks the value.
+No migration.
+
+## v4.164.0 — 2026-12-04 — The next step shows only what's yours (a community switch)
+
+Sonia (29 Nov): an admin's next step read "Decide: <a meeting draft assigned to someone else>", which looked like a
+vote and wasn't hers. `reviewMenuState` (`core/lib/menu-server.ts`) now ranks, for everyone joined: people waiting
+(applications, stay requests, booking requests, oldest first, with the person's name and avatar), a stay review
+(stage `left`, check-out in the last 14 days, only when the new `stays.reviewUrl` is set), late tasks (one by title,
+more as a count), a task due today or tomorrow, a profile under 60%; else no card. Drafts, votes and "Find a task to
+help on" left it. `NextStep` has `who` and `external`; `MenuV4` shows the photo or initial and clamps both lines;
+My dashboard hides its green box when there's no step. `loadStaysToReview` returns the oldest booker.
+Behind a new switch, `"nextStepMine": true` (`core/lib/instance.ts › NEXT_STEP_MINE`, needs the design review), off
+by default: without it `everyoneStep` keeps the earlier next step (drafts, votes, "Find a task to help on") and the
+card its two-line look (the one-line cut is `.mv4-next--mine`). Protopia turns it on. Decision #134 replaces #20 where
+the switch is on. No migration.
+
 ## v4.163.3 — 2026-12-03 — Send the link again" on a fully paid stay sends "You're coming!
 
 Oscar, 3 Dec: Protopia needed to send Jimena's booking email again; her stay is `fully_paid`. The send-link route

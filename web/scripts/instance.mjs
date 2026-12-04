@@ -50,6 +50,7 @@ export function loadInstance() {
   if (cfg.knowledge?.repo && !/^[\w.-]+\/[\w.-]+$/.test(cfg.knowledge.repo)) problems.push('knowledge.repo: "owner/repo"')
   if (cfg.assistant?.secondBrain && !cfg.knowledge?.repo) problems.push('assistant.secondBrain needs knowledge.repo (the second brain)')
   if (cfg.sectionVisibility && !(cfg.design === 'v4' && cfg.designReview)) problems.push('sectionVisibility needs "design": "v4" and "designReview": true (the eyes sit in the design review\'s Edit profile)')
+  if (cfg.nextStepMine && !(cfg.design === 'v4' && cfg.designReview)) problems.push('nextStepMine needs "design": "v4" and "designReview": true (the next step it changes is the design review\'s)')
   if (cfg.hostingQuestions && !(cfg.design === 'v4' && cfg.designReview)) problems.push('hostingQuestions needs "design": "v4" and "designReview": true (the questions sit in the design review\'s Edit profile)')
   const mail = cfg.meetings?.notesEmail
   if (mail) {
@@ -60,6 +61,7 @@ export function loadInstance() {
   if (sr) {
     if (sr.meetLink && !/^https:\/\//.test(sr.meetLink)) problems.push('stays.meetLink: an https:// link')
     if (sr.agreements?.url && !/^https:\/\//.test(sr.agreements.url)) problems.push('stays.agreements.url: an https:// link')
+    if (sr.wise?.payMe && !/^@?[A-Za-z0-9._-]{2,40}$|^https:\/\/(www\.)?wise\.com\/pay\/(me|business)\/[A-Za-z0-9._-]{2,60}\/?([?#].*)?$/.test(String(sr.wise.payMe).trim())) problems.push('stays.wise.payMe: a Wisetag ("yourname") or a https://wise.com/pay/me/… or /pay/business/… link')
     if (sr.deposit && !(Number(sr.deposit.max) >= 0 && Number(sr.deposit.percent) >= 0 && Number(sr.deposit.percent) <= 100)) problems.push('stays.deposit: { "max": 500, "percent": 50 }')
     if (sr.dailyHour !== undefined && sr.dailyHour !== false && !(Number.isInteger(sr.dailyHour) && sr.dailyHour >= 0 && sr.dailyHour <= 23)) problems.push('stays.dailyHour: the hour of the morning jobs in the community\'s time zone, 0–23 (false = off)')
     if (sr.holdDays !== undefined && !(Number.isInteger(sr.holdDays) && sr.holdDays >= 1 && sr.holdDays <= 30)) problems.push('stays.holdDays: a whole number of days, 1–30')
@@ -116,7 +118,7 @@ function staysPublic(sr) {
     meetLink: sr.meetLink ?? '',
     deposit: { max: Number(sr.deposit?.max ?? 500), percent: Number(sr.deposit?.percent ?? 50) },
     holdDays: Number(sr.holdDays ?? 3),
-    wise: { details },
+    wise: { details, payMe: typeof sr.wise?.payMe === 'string' ? sr.wise.payMe.trim() : '' },
     turnstileSiteKey: sr.turnstileSiteKey ?? '',
     agreements: {
       version: String(sr.agreements?.version ?? ''), url: sr.agreements?.url ?? '', title: sr.agreements?.title ?? 'Community Agreements',
@@ -124,6 +126,7 @@ function staysPublic(sr) {
     },
     food: { perDay: Number(sr.food?.perDay ?? 0), fromHours: Number(sr.food?.fromHours ?? 20), everyHours: Number(sr.food?.everyHours ?? 0), offPerMonth: Number(sr.food?.offPerMonth ?? 0) },
     sheetName: typeof sr.sheetName === 'string' ? sr.sheetName.slice(0, 40) : '',
+    reviewUrl: sr.reviewUrl ?? '',
   }
 }
 
@@ -143,6 +146,8 @@ function publicEnv(cfg) {
     NEXT_PUBLIC_DESIGN_REVIEW: cfg.designReview ? '1' : '',
     // Joining is instant, in six short screens, with no steward (core/lib/instance.ts › JOIN_AT_ONCE): "1" = on
     NEXT_PUBLIC_JOIN_AT_ONCE: cfg.joinAtOnce ? '1' : '',
+    // The next step shows only what's really yours (core/lib/instance.ts › NEXT_STEP_MINE): "1" = on
+    NEXT_PUBLIC_NEXT_STEP_MINE: cfg.nextStepMine ? '1' : '',
     // Member tiers: who is on site and who is extended community, and who sees whom (core/lib/instance.ts › MEMBER_TIERS)
     NEXT_PUBLIC_MEMBER_TIERS: cfg.tiers ? '1' : '',
     // Who edits the Blueprint: "admins" = admins only; empty = admins and circle leads (core/lib/roles › canEditBlueprint)

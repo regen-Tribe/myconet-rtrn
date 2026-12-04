@@ -5,10 +5,11 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { isCircleAdmin, isJoiningOrAbove, ROLE_LABELS } from '@/core/lib/roles'
 import { isMenuActive, menuGroups, tabKeys, type MenuItem } from '@/core/lib/nav'
-import { COMMUNITY_NAME, DESIGN_REVIEW, JOIN_AT_ONCE } from '@/core/lib/instance'
+import { COMMUNITY_NAME, DESIGN_REVIEW, JOIN_AT_ONCE, NEXT_STEP_MINE } from '@/core/lib/instance'
 import { VERSION } from '@/core/lib/version'
 import type { MenuState } from '@/core/lib/menu-server'
 import { Icon } from '@/core/components/v4'
+import { colorForId, initialForName } from '@/core/lib/format'
 // Design review: the join path's marks and the locked items' note (rules under html[data-review])
 import './menu-review.css'
 
@@ -43,7 +44,13 @@ function NextStepCard({ state, onClose, collapsed }: { state: MenuState; onClose
   const showJourney = !DESIGN_REVIEW && (state.journey === 0 || state.journey === 1)
   return (
     <div className="mv4-nextwrap">
-      <Link href={n.href} onClick={onClose} className="mv4-next">
+      <Link href={n.href} onClick={onClose} className={`mv4-next${NEXT_STEP_MINE ? ' mv4-next--mine' : ''}`} title={`${n.title} · ${n.line}`} {...(n.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+        {n.who && (
+          // The person waiting on you (Sonia, 29 Nov: "give the name of the person and ideally avatar")
+          n.who.avatar
+            ? <img className="mv4-next__who" src={n.who.avatar} alt="" />
+            : <span className="mv4-next__who" style={{ background: colorForId(n.who.id) }} aria-hidden="true">{initialForName(n.who.name)}</span>
+        )}
         <span className="mv4-next__txt">
           <small>Your next step</small>
           <b>{n.title}</b>

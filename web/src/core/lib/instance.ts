@@ -31,6 +31,13 @@ export const JOIN_AT_ONCE = DESIGN_REVIEW && process.env.NEXT_PUBLIC_JOIN_AT_ONC
  *  (supabase/migrations/20270108000000_member_tiers.sql; core/lib/tiers.ts). Built on the design review's look. */
 export const MEMBER_TIERS = DESIGN_REVIEW && process.env.NEXT_PUBLIC_MEMBER_TIERS === '1'
 
+/** The next step shows only what's really yours ("nextStepMine": true; needs the design review): a person waiting on
+ *  you with their name and photo, a review of the stay you just left, your late tasks, a task due today or tomorrow, a
+ *  profile under 60%; else no card, and the card is one line of title and one of detail (design/decisions.md #134).
+ *  Without it the next step is as before: drafts to decide, votes, "Find a task to help on". Protopia first (Sonia,
+ *  29 Nov 2026; core core/lib/menu-server.ts). */
+export const NEXT_STEP_MINE = DESIGN_REVIEW && process.env.NEXT_PUBLIC_NEXT_STEP_MINE === '1'
+
 /** The Blueprint's working name for the neighborhood, falling back to the short name. */
 export function communityName(answers: Record<string, unknown> | null | undefined): string {
   const name = answers?.project_name
