@@ -14,12 +14,13 @@ import { DESCRIBES, pastel } from '@/core/lib/skills-interests'
 import { CLAIM_KEY, type JoinNowProfile, type Screen } from './join-now-screens'
 import './join-now.css'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
-import { CHOOSE_SHARED, SHOW_ME_LABEL, WHO_SEES_LINE } from '@/core/lib/who-sees'
+import { accountFromStay, knownGuest, type KnownGuest } from '@/modules/m20-stays/lib/known-guest'
+import { CHOOSE_SHARED, PRIVATE, SHOW_ME_LABEL, SHOWN, WHO_SEES_LINE } from '@/core/lib/who-sees'
 
 /**
  * The first onboarding with "joinAtOnce" (Sonia, 28 Nov 2026; design/decisions.md #107, the Miro board's blue row):
- * Welcome, then six short screens. Sign up · Check your email · Photo and one line · What are you up to in this
- * world? · A bit more about you · You're in. Finishing makes the person a joining member at once (join_now() in
+ * Welcome, then seven short screens. Sign up · Check your email · Photo and one line · What are you up to in this
+ * world? · A bit more about you · Who sees you (picked, then Confirm and join) · You're in. Finishing makes the person a joining member at once (join_now() in
  * the database): no application, no steward.
  *
  * Phone first: every screen is exactly one screen tall, with one question or one small group, one line of help at
@@ -27,8 +28,8 @@ import { CHOOSE_SHARED, SHOW_ME_LABEL, WHO_SEES_LINE } from '@/core/lib/who-sees
  * Words: LEXICON.md › Joining. The page stands alone: no menu, tab bar or assistant around it (AppShell).
  */
 
-/** The six screens after Welcome, for the progress marks */
-const STEPS: Screen[] = ['signup', 'email', 'photo', 'world', 'more', 'in']
+/** The seven screens after Welcome, for the progress marks */
+const STEPS: Screen[] = ['signup', 'email', 'photo', 'world', 'more', 'share', 'in']
 
 const PORTAL = `${COMMUNITY_NAME} Portal`
 const BRAND_MARK = process.env.NEXT_PUBLIC_BRAND_MARK || ''
@@ -68,6 +69,11 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
   // The address is already known here (a guest who booked, or an account): a link to set a password was sent instead
   const [known, setKnown] = useState(false)
   const [resend, setResend] = useState<'idle' | 'sending' | 'sent'>('idle')
+  // Someone who opened their stay's private link on this device: name and email filled in, and Sign up makes the
+  // account from the stay at once (m20-stays/lib/known-guest.ts)
+  const [guest, setGuest] = useState<KnownGuest | null>(null)
+  const asGuest = !!guest && mail.trim().toLowerCase() === guest.email.toLowerCase()
+  const minPassword = asGuest ? 8 : 6
 
   // The four screens once signed in
   const [pending, setPending] = useState<File | null>(null)
@@ -76,7 +82,9 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
   const [world, setWorld] = useState(profile?.public_bio ?? '')
   const [types, setTypes] = useState<string[]>(profile?.user_types ?? [])
   const [homes, setHomes] = useState<Home[]>(() => homesOf(profile?.city, profile?.country))
-  const [shown, setShown] = useState(profile?.show_to_members ?? false)
+  // Who sees you: shared by default where Stays or the eyes are on (decision #126), chosen and confirmed on its own
+  // screen before joining, never switched on the celebration screen
+  const [shown, setShown] = useState(!!profile?.show_to_members || (!isJoiningOrAbove(role) && (STAYS_ON || SECTION_VISIBILITY)))
   const [copied, setCopied] = useState(false)
 
   // The screen is in the address, so a reload or the email's link opens the same one
@@ -91,6 +99,15 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
     try { if (inviter?.username) window.localStorage.setItem(INVITE_KEY, inviter.username) } catch { /* private mode */ }
   }, [inviter])
 
+  useEffect(() => {
+    if (userId || preview) return
+    const g = knownGuest()
+    if (!g) return
+    setGuest(g)
+    setName(n => n || g.name)
+    setMail(m => m || g.email)
+  }, [userId, preview])
+
   const go = (to: Screen) => { setError(''); setScreen(to) }
   const fullName = [me?.first_name, me?.last_name].filter(Boolean).join(' ') || 'You'
   const callback = () => `${window.location.origin}/auth/callback?onboarding=1`
@@ -100,9 +117,22 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
     setError(''); setKnown(false); setResend('idle')
     const [first, ...rest] = name.trim().split(/\s+/)
     if (!first) { setError('Add your name.'); return }
-    if (password.length < 6) { setError('Use at least 6 characters for the password.'); return }
+    if (password.length < minPassword) { setError(`Use at least ${minPassword} characters for the password.`); return }
     if (preview) { go('email'); return }
     setBusy(true)
+    // Their stay's email: the password makes that profile theirs now, no email to wait for (the link proved it)
+    if (asGuest && guest) {
+      const made = await accountFromStay(guest, password)
+      if (made?.error) { setBusy(false); setError(made.error); return }
+      if (made?.exists) { setBusy(false); setError('You already have an account with this email. Sign in instead.'); return }
+      if (made?.made) {
+        const { error: signIn } = await supabase.auth.signInWithPassword({ email: guest.email, password })
+        setBusy(false)
+        if (signIn) { setError('Your account is ready. Sign in with your email and password.'); return }
+        router.refresh(); go('photo'); return
+      }
+      // null: the link no longer works here, so the usual sign-up below
+    }
     let invitedBy = inviter?.username ?? null
     try { invitedBy ??= window.localStorage.getItem(INVITE_KEY) } catch { /* private mode */ }
     const { data, error: err } = await supabase.auth.signUp({
@@ -157,30 +187,18 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
     setBusy(false)
   }
 
-  /** The last step: an explorer becomes a joining member, at once (the database decides, not this screen) */
+  /** The last step, from Who sees you: the confirmed choice is saved, then an explorer becomes a joining member at once
+   *  (the database decides, not this screen). Sonia, 29 Nov: "no button to firmly confirm my selection first?" */
   async function finish() {
     setError('')
-    if (preview) { setShown(true); go('in'); return }
+    if (preview || !userId) { go('in'); return }
     setBusy(true)
+    const { error: e1 } = await supabase.from('user_profiles').update({ show_to_members: shown }).eq('id', userId)
+    if (e1) { setBusy(false); setError(`Couldn’t save your choice: ${e1.message}. Try again.`); return }
     const { error: err } = await supabase.rpc('join_now')
     setBusy(false)
     if (err) { setError(`Couldn’t finish joining: ${err.message}. Try again.`); return }
-    // Shown to other members by default, as when booking a stay (Sonia, 28 Nov: "default is it is shared"); the switch
-    // on You're in turns it off. Written only here, when they join, so a choice made later is never undone
-    // Only where Stays or the eyes are on; elsewhere the switch starts off, as before
-    if ((STAYS_ON || SECTION_VISIBILITY) && !shown && userId) {
-      const { error: e2 } = await supabase.from('user_profiles').update({ show_to_members: true }).eq('id', userId)
-      if (!e2) setShown(true)
-    }
     go('in'); router.refresh()
-  }
-
-  async function flipShown() {
-    const next = !shown
-    setShown(next); setError('')
-    if (preview || !userId) return
-    const { error: err } = await supabase.from('user_profiles').update({ show_to_members: next }).eq('id', userId)
-    if (err) { setShown(!next); setError(`Couldn’t save: ${err.message}. Try again.`) }
   }
 
   async function copyInvite() {
@@ -190,7 +208,7 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
   }
 
   const at = STEPS.indexOf(screen)
-  const backTo: Partial<Record<Screen, Screen>> = { signup: 'welcome', email: 'signup', world: 'photo', more: 'world' }
+  const backTo: Partial<Record<Screen, Screen>> = { signup: 'welcome', email: 'signup', world: 'photo', more: 'world', share: 'more' }
   const flipType = (t: string) => setTypes(prev => (prev.includes(t) ? prev.filter(x => x !== t) : [...prev, t]))
 
   return (
@@ -258,7 +276,7 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
               </label>
               <label className="jn-field"><span>Password</span>
                 <span className="jn-pass">
-                  <input type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" required minLength={6} placeholder="At least 6 characters" />
+                  <input type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" required minLength={minPassword} placeholder={`At least ${minPassword} characters`} />
                   <button type="button" onClick={() => setShowPassword(s => !s)} aria-pressed={showPassword}>{showPassword ? 'Hide' : 'Show'}</button>
                 </span>
               </label>
@@ -354,24 +372,48 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
               {error && <p className="jn-error" role="alert">{error}</p>}
             </main>
             <footer className="jn-foot">
-              <button type="button" className="jn-btn" disabled={busy} onClick={() => save({ user_types: types, ...homesToFields(homes) }, finish)}>{busy ? 'Joining…' : 'Continue'}</button>
-              <button type="button" className="jn-quiet" disabled={busy} onClick={finish}>Skip for now</button>
+              <button type="button" className="jn-btn" disabled={busy} onClick={() => save({ user_types: types, ...homesToFields(homes) }, () => go('share'))}>{busy ? 'Saving…' : 'Continue'}</button>
+              <button type="button" className="jn-quiet" disabled={busy} onClick={() => go('share')}>Skip for now</button>
             </footer>
           </>
         )}
 
-        {/* 6 · You're in: a joining member straight away. Being shown to other members is the person's own choice */}
+        {/* 6 · Who sees you: the person's own choice, picked and confirmed here; joining happens on the button */}
+        {screen === 'share' && (
+          <>
+            <main className="jn-body">
+              <h1 className="jn-title">Who sees you</h1>
+              <p className="jn-text">{WHO_SEES_LINE}</p>
+              <div className="jn-pick" role="radiogroup" aria-label={SHOW_ME_LABEL}>
+                {([[true, SHOWN, 'users'], [false, PRIVATE, 'lock']] as const).map(([value, opt, icon]) => (
+                  <button key={opt.title} type="button" role="radio" aria-checked={shown === value} onClick={() => setShown(value)}>
+                    <span className="jn-pick__icon"><Icon name={icon} size={20} /></span>
+                    <span className="jn-pick__txt"><b>{opt.title}</b><small>{opt.line}</small></span>
+                    <span className="jn-pick__dot" aria-hidden="true">{shown === value && <Icon name="check" size={16} />}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="jn-text jn-text--small">You can change this any time in your profile.</p>
+              {error && <p className="jn-error" role="alert">{error}</p>}
+            </main>
+            <footer className="jn-foot">
+              <button type="button" className="jn-btn" disabled={busy} onClick={finish}>{busy ? 'Joining…' : 'Confirm and join'}</button>
+            </footer>
+          </>
+        )}
+
+        {/* 7 · You're in: a joining member straight away. What they chose on Who sees you, and where to change it */}
         {screen === 'in' && (
           <>
             <main className="jn-body jn-body--center">
               <span className="jn-badge jn-badge--good"><Icon name="check" size={28} /></span>
               <h1 className="jn-title">You’re in</h1>
               <p className="jn-text">Welcome to {COMMUNITY_NAME}{me?.first_name ? `, ${me.first_name}` : ''}. You’re part of the community, wherever you are.</p>
-              <div className="jn-switch">
-                <span id="jn-shown"><b>{SHOW_ME_LABEL}</b><small>{shown ? 'You’re listed on Members.' : 'Off: you’re not listed on Members or in search.'}</small></span>
-                <button type="button" role="switch" aria-checked={shown} aria-labelledby="jn-shown" onClick={flipShown}><i /></button>
+              <div className="jn-chosen">
+                <Icon name={shown ? 'users' : 'lock'} size={18} />
+                <span><b>{shown ? 'Shared with members' : 'Private'}</b><small>{shown ? 'You’re listed on Members.' : 'You’re not listed on Members or in search.'}</small></span>
+                <Link href={CHOOSE_SHARED.href} className="jn-inline">Change</Link>
               </div>
-              {SECTION_VISIBILITY && <p className="jn-text jn-text--small">{WHO_SEES_LINE} <Link href={CHOOSE_SHARED.href} className="jn-inline">{CHOOSE_SHARED.label}</Link></p>}
               <div className="jn-next">
                 <Link href="/profile/edit"><Icon name="user" size={20} /><b>Finish your profile</b></Link>
                 <Link href={STAYS_ON ? '/book' : '/amenities'}><Icon name="bed" size={20} /><b>{STAYS_ON ? 'Stay with us' : 'Plan a stay'}</b></Link>

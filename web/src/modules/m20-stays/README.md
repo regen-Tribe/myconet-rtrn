@@ -111,7 +111,10 @@ values as cards, one column on a phone with the first sentence and More, then th
 `signature_path`, shown to the team on the stay's page) → **payment** (the deposit,
 `deposit.max` or `deposit.percent` whichever is less, or the whole stay; the amount and the reference with Copy ("write your full name": Copy gives `STAY-4821 Maya Rivers`, the code first so a bank that cuts it keeps it); one
 **Pay with Wise** button to the Wise link the admin made for that payment when confirming (`stays.pay_link`, and
-`balance_link` for the balance), opening in a new tab, then "I paid"; a payment with no link of its own shows
+`balance_link` for the balance), or, without one, the community's own Wise link (`stays.wise.payMe`, a Wisetag or a
+`/pay/business/` link) with that payment's amount, currency and reference filled in (`lib/wise-link.ts`: Wise reads
+`?amount=&currency=&description=`, the note at most 40 characters; documented by Wise for business links, read from its
+page code for personal Wisetags, 1 Dec 2026), opening in a new tab, then "I paid"; a payment with no link at all shows
 `stays.wise.details` with Copy, or, with none set, "We'll send you the payment details on WhatsApp", while the stay's
 page tells admins it's not set up) → **I paid** (an optional screenshot into the private `stay-payments`
 bucket) → **Almost booked!** ("Keep me posted"; keep visiting as a guest, or create your account). After the deposit

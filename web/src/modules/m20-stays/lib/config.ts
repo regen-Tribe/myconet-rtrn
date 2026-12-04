@@ -7,6 +7,8 @@
  * (public.stay_settings) and the hospitality lead (a lead of a circle with the "hosting" duty).
  */
 
+import { wiseBase } from './wise-link'
+
 export interface StayDetail { label: string; value: string }
 
 export interface StaySettings {
@@ -16,8 +18,10 @@ export interface StaySettings {
   deposit: { max: number; percent: number }
   /** Days a confirmed stay holds its room for Finish booking */
   holdDays: number
-  /** The account details, each with a copy button, shown only when an admin hasn't pasted a Wise link for the stay */
-  wise: { details: StayDetail[] }
+  /** Wise. `payMe`: the community's own Wise link or Wisetag ("yourname"): each payment gets it with its amount, currency
+   *  and reference filled in (lib/wise-link.ts), unless an admin pasted a Wise link for the stay. `details`: the account
+   *  details, each with a copy button, shown only when there's no link at all */
+  wise: { details: StayDetail[]; payMe: string }
   /** Cloudflare Turnstile site key for the public booking link; empty = the public link stays closed */
   turnstileSiteKey: string
   /** What a guest agrees to before paying: the community's values (from the Blueprint), the Community Agreements and
@@ -29,6 +33,9 @@ export interface StaySettings {
   food: { perDay: number; fromHours: number; everyHours: number; offPerMonth: number }
   /** The name of the button that puts People's grid in the team's own sheet's column order ("Sheet order" when empty) */
   sheetName: string
+  /** Where a guest leaves a review (Google, a volunteering site…): the menu's next step asks for one in the two weeks after a
+   *  stay ends. Empty = never asked */
+  reviewUrl: string
 }
 
 function read(): StaySettings | null {
@@ -43,6 +50,7 @@ function read(): StaySettings | null {
       holdDays: Number(v.holdDays) >= 1 ? Math.round(Number(v.holdDays)) : 3,
       wise: {
         details: Array.isArray(v.wise?.details) ? v.wise.details.filter(d => d && typeof d.label === 'string').map(d => ({ label: d.label, value: String(d.value ?? '') })) : [],
+        payMe: typeof v.wise?.payMe === 'string' ? v.wise.payMe.trim() : '',
       },
       turnstileSiteKey: typeof v.turnstileSiteKey === 'string' ? v.turnstileSiteKey : '',
       agreements: {
@@ -59,6 +67,7 @@ function read(): StaySettings | null {
         offPerMonth: Number(v.food?.offPerMonth) > 0 ? Number(v.food?.offPerMonth) : 0,
       },
       sheetName: typeof v.sheetName === 'string' ? v.sheetName.trim().slice(0, 40) : '',
+      reviewUrl: typeof v.reviewUrl === 'string' && /^https:\/\//.test(v.reviewUrl) ? v.reviewUrl : '',
     }
   } catch {
     return null
@@ -72,3 +81,6 @@ export const STAYS_ON = STAY_SETTINGS !== null
 
 /** Payment details are set up when at least one line has a value */
 export const paymentReady = (s: StaySettings | null = STAY_SETTINGS) => !!s && s.wise.details.some(d => d.value.trim())
+
+/** The community's own Wise link, to fill in per payment (lib/wise-link.ts); '' when not set or not a Wise link */
+export const wisePayMe = (s: StaySettings | null = STAY_SETTINGS) => (s ? wiseBase(s.wise.payMe) : '')

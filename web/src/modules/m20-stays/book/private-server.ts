@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { appUrl, sendStayMessage } from '../lib/mail'
 import { toGuest } from '../lib/messages'
 import { claimOnFirstOpen, issueLink, logStay, openByToken } from '../lib/server'
-import { chosenAccountSettled, finishChosenAccount } from '../lib/account'
+import { chosenAccountSettled, finishAccount, finishChosenAccount } from '../lib/account'
 import { stayLink } from '../lib/tokens'
 import type { StayChargeRow, StayPaymentRow, StayPersonRow, StayRow } from '../lib/types'
 import { STAY_SETTINGS } from '../lib/config'
@@ -122,7 +122,15 @@ export async function finishExtras(service: SupabaseClient, v: PrivateView, room
   let hasAccount = false
   if (v.me.profile_id) {
     const { data } = await service.auth.admin.getUserById(v.me.profile_id)
-    hasAccount = !!data.user?.email_confirmed_at && !data.user?.user_metadata?.placeholder
+    const u = data.user
+    hasAccount = !!u?.email_confirmed_at && !u?.user_metadata?.placeholder
+    // Made theirs another way (the portal's Sign up found the email known and sent a set-password link): the email
+    // is confirmed and they've signed in, but the profile still says placeholder, so the page kept asking for a
+    // password and the stay never got "made their account" (Sonia's whole-journey test, 30 Nov). Finish it now.
+    if (u && !hasAccount && u.email_confirmed_at && u.last_sign_in_at && u.user_metadata?.placeholder
+      && u.email?.toLowerCase() === v.me.email?.toLowerCase()) {
+      try { await finishAccount(service, u, v.me, v.stay); hasAccount = true } catch { /* stays as it was; the card still offers a password */ }
+    }
   }
   return {
     settings: STAY_SETTINGS ? { wise: STAY_SETTINGS.wise, agreements: STAY_SETTINGS.agreements } : null,

@@ -81,6 +81,21 @@ html[data-review] .jn-switch button { flex-shrink: 0; width: 52px; height: 32px;
 html[data-review] .jn-switch button i { display: block; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .15s; }
 html[data-review] .jn-switch button[aria-checked='true'] { background: var(--rv-primary, #2f6b48); }
 html[data-review] .jn-switch button[aria-checked='true'] i { transform: translateX(20px); }
+/* Who sees you: two options, one picked; the button below confirms it */
+html[data-review] .jn-pick { width: 100%; display: grid; gap: 10px; }
+html[data-review] .jn-pick button { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 20px; border: 2px solid transparent; background: var(--bg, #f1f4fc); color: var(--ink, #111317); text-align: left; cursor: pointer; font: inherit; }
+html[data-review] .jn-pick button[aria-checked='true'] { border-color: var(--rv-primary, #2f6b48); background: var(--green, #d3f1dc); }
+html[data-review] .jn-pick__icon { width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--surface, #fff); }
+html[data-review] .jn-pick__txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+html[data-review] .jn-pick__txt b { font-size: 16px; font-weight: 600; }
+html[data-review] .jn-pick__txt small { font-size: 13px; line-height: 1.4; color: var(--ink-2, #3a3f4a); }
+html[data-review] .jn-pick__dot { width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--ink-4, #9aa0ad); display: grid; place-items: center; box-sizing: border-box; color: #fff; }
+html[data-review] .jn-pick button[aria-checked='true'] .jn-pick__dot { border-color: var(--rv-primary, #2f6b48); background: var(--rv-primary, #2f6b48); }
+/* You're in: the choice, said back, with Change */
+html[data-review] .jn-chosen { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 20px; background: var(--bg, #f1f4fc); text-align: left; }
+html[data-review] .jn-chosen > span { flex: 1; min-width: 0; }
+html[data-review] .jn-chosen b { display: block; font-size: 15px; font-weight: 600; }
+html[data-review] .jn-chosen small { display: block; font-size: 13px; color: var(--ink-3, #6b7180); margin-top: 2px; }
 html[data-review] .jn-next { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 html[data-review] .jn-next a { display: grid; gap: 8px; justify-items: start; align-content: start; padding: 14px 16px; border-radius: 20px; text-align: left; text-decoration: none; color: var(--ink, #111317); background: #eee3bd; }
 html[data-review] .jn-next a:first-child { background: #e6def1; }

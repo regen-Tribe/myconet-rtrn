@@ -17,6 +17,7 @@ import { useHydrated, useMedia, useStored } from '../lib/stored'
 import { EmptyState, Icon, Result, type IconName } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { defaultDeposit } from '../lib/deal'
+import { wisePayMe } from '../lib/config'
 import { canMoveStage, STAGES, STAGE_LABEL, STATUS_LABEL, type Status } from '../lib/stages'
 import { GUEST_TYPES, GUEST_TYPE_LABEL, type GuestType } from '../lib/guest-type'
 import { actionRank, onSiteByDates, PHASES, rowStatus, stc } from './status-ui'
@@ -27,6 +28,7 @@ import type { StayAccess } from '../lib/types'
 import type { Account, ContactRow, Needs } from './contacts-server'
 import { nextAction, URGENCY, type ActionKey } from './next-action'
 import { SheetTable, type GroupBy } from './SheetTable'
+import { showPhone } from '../book/PhoneField'
 import { StatusPill } from './StatusPill'
 import '../contacts.css'
 
@@ -338,7 +340,7 @@ export function Row({ r, ctx, actionsOnly = false, onOpen, onDone }: { r: Contac
       <span className="ct-name" role="cell">
         {r.avatar ? <img src={r.avatar} alt="" /> : <i aria-hidden="true">{(r.name[0] ?? '?').toUpperCase()}</i>}
         <span><b>{r.name}</b>
-          {r.email || r.phone ? <>{r.email && <small className="ct-mail">{r.email}</small>}{r.phone && <small>{r.phone}</small>}</> : <small>No contact details</small>}
+          {r.email || r.phone ? <>{r.email && <small className="ct-mail">{r.email}</small>}{r.phone && <small>{showPhone(r.phone)}</small>}</> : <small>No contact details</small>}
           {r.needs.length > 0 && <small className="ct-needs">{r.needs.map(n => NEEDS[n]).join(' · ')}</small>}
         </span>
       </span>
@@ -451,6 +453,7 @@ function ConfirmPanel({ r, busy, holdDays, onConfirm }: { r: ContactRow; busy: b
   const [total, setTotal] = useState(s.total?.toString() ?? (r.sheet?.estimate && r.sheet.toBePaid ? String(r.sheet.toBePaid) : ''))
   const [deposit, setDeposit] = useState(s.deposit?.toString() ?? '')
   const [link, setLink] = useState('')
+  const payMe = wisePayMe()
   const t = Number(total)
   return (
     <div className="ct-form">
@@ -461,8 +464,9 @@ function ConfirmPanel({ r, busy, holdDays, onConfirm }: { r: ContactRow; busy: b
           <input className="v4-input" inputMode="decimal" value={total} onChange={e => { setTotal(e.target.value); setDeposit('') }} placeholder="Total" /></label>
         <label className="ct-field"><small>Deposit</small>
           <input className="v4-input" inputMode="decimal" value={deposit} onChange={e => setDeposit(e.target.value)} placeholder={t > 0 ? `${defaultDeposit(t)}` : 'Deposit'} /></label>
-        <label className="ct-field"><small>Wise payment link</small>
-          <input className="v4-input" type="url" value={link} onChange={e => setLink(e.target.value)} placeholder={`Name it ${s.ref}`} /></label>
+        {/* With the community's Wise link set, each payment's link is made with its amount (lib/wise-link.ts, Sonia 1 Dec) */}
+        <label className="ct-field"><small>{payMe ? 'Wise link (optional)' : 'Wise payment link'}</small>
+          <input className="v4-input" type="url" value={link} onChange={e => setLink(e.target.value)} placeholder={payMe ? 'Made for you: leave empty' : `Name it ${s.ref}`} /></label>
         <button type="button" className="ct-chip ct-chip--go" disabled={busy || total === '' || !(t >= 0)}
           onClick={() => onConfirm({ total: t, deposit: deposit === '' ? defaultDeposit(t) : Number(deposit), holdDays, note: null, payLink: link })}>Approve the stay</button>
       </div>

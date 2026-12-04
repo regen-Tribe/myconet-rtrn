@@ -5,7 +5,8 @@
  * the time, where the stay is with one main action (StayStatus, every state the guest can land on).
  */
 import { useRouter } from 'next/navigation'
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
+import { rememberGuest } from '../lib/known-guest'
 import { BookFlow } from './BookFlow'
 import type { BookData } from './book-server'
 import type { PrivateView } from './private-server'
@@ -28,6 +29,11 @@ export function PrivateStay({ v, token, book, x, viewer = 'visitor', children }:
   const [cancelling, setCancelling] = useState<'' | 'sending' | 'reading'>('')
   if (cancelling === 'reading' && !reading) setCancelling('')
   const closeFinish = () => { setClosing(true); startReading(() => router.refresh()) }
+  // Remembered on this device, so the portal's Sign up and Sign in fill in who they are (lib/known-guest.ts)
+  const myName = [v.me.first_name, v.me.last_name].filter(Boolean).join(' ')
+  useEffect(() => {
+    if (viewer === 'visitor' && v.me.email) rememberGuest({ name: myName, email: v.me.email, token })
+  }, [viewer, myName, v.me.email, token])
 
   if (editing) return <BookFlow data={book} siteKey="" mode="edit" initial={v.values} token={token} onDone={() => setEditing(false)} />
   if (finishing) return <FinishFlow v={v} token={token} x={x} balance={finishing === 'balance'} closing={closing} onClose={closeFinish} />

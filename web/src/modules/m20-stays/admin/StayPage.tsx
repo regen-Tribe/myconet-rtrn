@@ -14,7 +14,7 @@ import { clashesWith } from '../lib/clash'
 import { StatusPill } from './StatusPill'
 import { createClient } from '@/core/lib/supabase/client'
 import { defaultDeposit, nights } from '../lib/deal'
-import { paymentReady, STAY_SETTINGS } from '../lib/config'
+import { paymentReady, STAY_SETTINGS, wisePayMe } from '../lib/config'
 import { EVENT_LABEL } from '../lib/event-words'
 import { BOOKED, canMoveStage, EARLY, STAGE_LABEL, statusOf, type Stage } from '../lib/stages'
 import { dates, day, fullName, money, sourceLabel, smsLink, telLink, waHello, whatsappLink, dayAt, when } from '../lib/show'
@@ -346,6 +346,7 @@ function Decide({ d, holdDays, busy, run, error, changeRoom }: { d: StayDetail; 
   const [note, setNote] = useState(s.deal_note ?? '')
   const [payLink, setPayLink] = useState(s.pay_link ?? '')
   const [balanceLink, setBalanceLink] = useState(s.balance_link ?? '')
+  const payMe = wisePayMe()
   const [reason, setReason] = useState('')
   const [declining, setDeclining] = useState(false)
   const ready = !!s.item_id && !!s.check_in && !!s.check_out
@@ -384,11 +385,14 @@ function Decide({ d, holdDays, busy, run, error, changeRoom }: { d: StayDetail; 
         <label>Deposit<input className="v4-input" inputMode="decimal" value={deposit} onChange={e => setDeposit(e.target.value)} placeholder={t > 0 ? String(defaultDeposit(t)) : ''} /></label>
         <label>Hold, days<input className="v4-input" inputMode="numeric" value={hold} onChange={e => setHold(e.target.value)} /></label>
         <label className="sty-wide">Note on the deal (the guest sees it)<input className="v4-input" value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. 25 hours a week of work-trade; food $20 a day" /></label>
-        <label className="sty-wide">Wise payment link for the deposit<input className="v4-input" type="url" value={payLink} onChange={e => setPayLink(e.target.value)} placeholder="https://wise.com/pay/…" /></label>
-        <label className="sty-wide">Wise link for the balance (optional)<input className="v4-input" type="url" value={balanceLink} onChange={e => setBalanceLink(e.target.value)} placeholder="https://wise.com/pay/…" /></label>
-        <p className="sty-quiet sty-wide">In Wise, put <b>{s.ref}</b> in each link&apos;s name, so the payment is easy to find. {paymentReady()
-          ? 'Without a link the guest sees the account details.'
-          : 'Not set up yet: the config has no Wise account details, so without a link the guest is told you\'ll send them on WhatsApp.'}</p>
+        <label className="sty-wide">Wise payment link for the deposit{payMe ? ' (optional)' : ''}<input className="v4-input" type="url" value={payLink} onChange={e => setPayLink(e.target.value)} placeholder={payMe ? 'Made for you: leave empty' : 'https://wise.com/pay/…'} /></label>
+        <label className="sty-wide">Wise link for the balance (optional)<input className="v4-input" type="url" value={balanceLink} onChange={e => setBalanceLink(e.target.value)} placeholder={payMe ? 'Made for you: leave empty' : 'https://wise.com/pay/…'} /></label>
+        {/* Sonia, 1 Dec: each payment gets the community's Wise link with its amount filled in (lib/wise-link.ts) */}
+        <p className="sty-quiet sty-wide">{payMe
+          ? <>Leave these empty: the guest&apos;s Pay with Wise opens <b>{payMe.replace('https://', '')}</b> with the amount and <b>{s.ref}</b> filled in, for the deposit, the rest or the whole stay. Paste a link only to use a different one.</>
+          : <>In Wise, put <b>{s.ref}</b> in each link&apos;s name, so the payment is easy to find. {paymentReady()
+            ? 'Without a link the guest sees the account details.'
+            : 'Not set up yet: the config has no Wise account details, so without a link the guest is told you\'ll send them on WhatsApp.'}</>}</p>
       </div>
       <div className="sty-row">
         <Button disabled={!ready || !!d.bedTaken || !(t >= 0) || total === '' || !!busy} onClick={confirm}>{busy === 'confirm' ? 'Approving…' : d.bedTaken ? 'Change the room first' : s.stage === 'confirmed' ? 'Save the deal' : 'Approve'}</Button>
