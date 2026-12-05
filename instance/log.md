@@ -2,6 +2,10 @@
 
 ---
 
+## 2026-12-05 — Core v4.163.3 → v4.166.5 (PR #117; deployed 75682e65): Sonia's security fixes
+- Sonia's v4.164.0–v4.166.5: next step shows only what's yours (switch), Pay with Wise amount, joining asks who sees you, log times in the community's zone, stay signup without retyping, "Happening now", what's still to pay, and **v4.166.5's security fixes from the 3 Dec review** (sign-in redirect only to this site, security headers, server-only functions, agent/do role gate, constant-time secret compares).
+- **Migration** `server_only_functions` applied via the Supabase MCP just before the deploy (checked: `private.calendar_sync_key`, `extensions.digest` present). Live: v4.166.5 with CSP frame-ancestors, nosniff, HSTS, Referrer-Policy and Permissions-Policy headers. No feature uses camera, microphone or location (checked).
+
 ## 2026-12-03 — Core v4.154.1 → v4.163.3 (PR #115; deployed 28d20313): caught up with Sonia's releases
 - Sonia's v4.155.0–v4.163.2: Stays (booking wizard, payments, charges, signatures, daily jobs, booked before), member tiers, who sees each part of a profile, the Operations board review (task window, Focus, **tags**, avatars), one calendar for stays, Report a bug, one word per idea, WhatsApp hello. Plus v4.163.3 (Oscar): "Send the link again" on a fully paid stay.
 - **18 core migrations applied first via the Supabase MCP**, each read before applying (stays, stays_members, stays_daily, stays_incoming_payments, stays_server_grants, member_tiers, stays_guest_type, stays_lead, profile_visibility in two parts with a lock timeout after the first try timed out and rolled back, stays_follow_beds, stays_shared_beds, stay_photos, task_tags, stays_agreement_copies, stay_charges, stay_signatures, stays_booked_before, bug_reports, stays_booked_before_on_site). `meetings_added_by_server` was already applied on 2026-11-28.
