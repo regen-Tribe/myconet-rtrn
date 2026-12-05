@@ -7,6 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { balanceDue, chargesTotal } from '../lib/deal'
+import { wisePayMe } from '../lib/config'
 import { inclVat, moneyElsewhere } from '../lib/money'
 import { addDays, fullName, realEmail, sourceLabel, todayKey } from '../lib/show'
 import { GUEST_TYPE_LABEL, guestTypeOf, nightsBetween, type GuestType } from '../lib/guest-type'
@@ -312,7 +313,7 @@ function sheetOf(s: StayRow, pays: StayPaymentRow[], charges: StaysData['charges
     hoursOff: off ? { hours: off.hours, perMonth: off.perMonth } : null,
     foodCharged,
     noAmount: !s.booked_before && total === null && !wt.covered && ['fully_paid', 'arriving', 'on_site', 'left'].includes(s.stage) && !paid,
-    payMethod: methods.length ? methods.join(', ') : s.pay_link ? 'Wise' : null,
+    payMethod: methods.length ? methods.join(', ') : s.pay_link || (wisePayMe() && s.total_amount !== null) ? 'Wise' : null,
   }
 }
 

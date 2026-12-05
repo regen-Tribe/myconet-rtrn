@@ -1,9 +1,9 @@
 /**
  * Server-side calendar feed sync. Fetches each due feed, expands it with parseFeed()
- * and hands the occurrences to calendar_feed_apply(). The database functions allow it
- * when the caller is an admin or passes CALENDAR_SYNC_SECRET (the portal's own server).
+ * and hands the occurrences to calendar_feed_apply(). The database functions are closed to browsers:
+ * only the portal's own server (the service client) calls them. "Sync now" checks for an admin first.
  */
-import { createClient as createSupabase, type SupabaseClient } from '@supabase/supabase-js'
+import { createServiceClient } from '@/core/lib/supabase/service'
 import { FEED_DAYS_AHEAD, parseFeed } from './feeds'
 import { classifyTitle } from './feed-url'
 import type { EventKind, FeedRule } from '../types'
@@ -30,13 +30,13 @@ async function fetchFeed(url: string): Promise<string> {
 }
 
 /**
- * Syncs the feeds that are due (or just `feedId`, now). `supabase` is an admin's client
- * for "Sync now"; without it, a session-less client is used with the sync secret.
+ * Syncs the feeds that are due (or just `feedId`, now), as the portal's own server.
+ * The caller decides who may ask: /calendar after it renders, or an admin's "Sync now".
  */
-export async function syncCalendarFeeds(opts: { supabase?: SupabaseClient; feedId?: string; maxAgeMinutes?: number } = {}): Promise<FeedSyncResult[]> {
+export async function syncCalendarFeeds(opts: { feedId?: string; maxAgeMinutes?: number } = {}): Promise<FeedSyncResult[]> {
   const secret = process.env.CALENDAR_SYNC_SECRET ?? null
-  const supabase = opts.supabase ?? (secret ? anonClient() : null)
-  if (!supabase) return []
+  let supabase: ReturnType<typeof createServiceClient>
+  try { supabase = createServiceClient() } catch { return [] }
 
   const { data: feeds, error } = await supabase.rpc('calendar_feeds_claim', {
     p_secret: secret, p_max_age: `${opts.maxAgeMinutes ?? 60} minutes`, p_feed_id: opts.feedId ?? null,
@@ -68,10 +68,4 @@ export async function syncCalendarFeeds(opts: { supabase?: SupabaseClient; feedI
     }
   }
   return results
-}
-
-function anonClient(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  return url && key ? createSupabase(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) : null
 }

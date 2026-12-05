@@ -1,3 +1,4 @@
+import { sameSecret } from '@/core/lib/secret'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { moduleOn } from '@/core/lib/modules'
@@ -16,7 +17,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function POST(req: NextRequest) {
   const secret = process.env.PROTOPIA_INGEST_SECRET
-  if (!moduleOn('meetings') || !secret || req.nextUrl.searchParams.get('key') !== secret) {
+  if (!moduleOn('meetings') || !secret || !sameSecret(req.nextUrl.searchParams.get('key'), secret)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
   let body: { meetingId?: string; meeting_id?: string; client_reference_id?: string; clientReferenceId?: string }

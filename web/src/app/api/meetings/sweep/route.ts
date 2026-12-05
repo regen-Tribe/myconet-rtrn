@@ -1,3 +1,4 @@
+import { sameSecret } from '@/core/lib/secret'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { moduleOn } from '@/core/lib/modules'
@@ -16,7 +17,7 @@ const STALE_MS = 10 * 60_000
 
 export async function POST(req: NextRequest) {
   const secret = process.env.MEETINGS_SWEEP_SECRET
-  if (!moduleOn('meetings') || !secret || req.headers.get('x-sweep-key') !== secret) {
+  if (!moduleOn('meetings') || !secret || !sameSecret(req.headers.get('x-sweep-key'), secret)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
   const started = Date.now()

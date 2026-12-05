@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/core/lib/supabase/server'
+import { createServiceClient } from '@/core/lib/supabase/service'
 import { deleteEvent, googleCalendarId, googlePushOn } from '@/modules/m14-events/lib/google-calendar'
 import { pushEventToGoogle, type Google } from '@/modules/m14-events/lib/google-push'
 
@@ -23,7 +24,9 @@ export async function POST(req: NextRequest) {
 
   const secret = process.env.CALENDAR_SYNC_SECRET ?? null
   const feeds = async () => {
-    const { data } = await supabase.rpc('calendar_push_feeds', { p_secret: secret })
+    // The linked calendars are read by the server itself (the function is closed to browsers)
+    let data: unknown = null
+    try { ({ data } = await createServiceClient().rpc('calendar_push_feeds', { p_secret: secret })) } catch { /* no service key: no push */ }
     return (data ?? []) as { id: string; url: string; push_new_events: boolean }[]
   }
   const pushCalendar = async () => {

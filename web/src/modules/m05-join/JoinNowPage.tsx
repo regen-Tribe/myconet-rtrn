@@ -66,7 +66,7 @@ export default async function JoinNowPage({ searchParams }: { searchParams?: Pro
 
   // Joined: "You're in" (the switch and the two cards stay reachable here). Exploring: the asked screen, or the
   // first one with nothing in it yet
-  const mine: Screen[] = ['photo', 'world', 'more']
+  const mine: Screen[] = ['photo', 'world', 'more', 'share']
   const firstEmpty: Screen = !profile.headline ? 'photo' : !profile.public_bio ? 'world' : 'more'
   const initialScreen: Screen = isJoiningOrAbove(role) ? 'in' : asked && mine.includes(asked) ? asked : firstEmpty
 

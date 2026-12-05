@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@/core/lib/supabase/server'
+import { createServiceClient } from '@/core/lib/supabase/service'
 
 /**
  * "Forgot password?" goes through the portal's server so each request is recorded in
@@ -17,10 +18,13 @@ export async function POST(request: NextRequest) {
   const origin = new URL(request.url).origin
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/reset-password` })
 
-  await supabase.rpc('auth_email_log_add', {
-    p_secret: process.env.CALENDAR_SYNC_SECRET ?? null, p_kind: 'reset', p_email: email,
-    p_ok: !error, p_error: error ? `${error.status ?? ''} ${error.message}`.trim() : null,
-  })
+  // The log is the server's own write; a failed log never stops the email
+  try {
+    await createServiceClient().rpc('auth_email_log_add', {
+      p_secret: process.env.CALENDAR_SYNC_SECRET ?? null, p_kind: 'reset', p_email: email,
+      p_ok: !error, p_error: error ? `${error.status ?? ''} ${error.message}`.trim() : null,
+    })
+  } catch { /* no service key: nothing logged */ }
 
   if (error) {
     const message = error.status === 429

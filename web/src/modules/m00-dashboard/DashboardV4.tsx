@@ -31,7 +31,7 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
   firstName: string
   communityName: string
   application: { status: string; created_at?: string | null } | null
-  events: { id: string; title: string; starts_at: string; location: string | null; all_day?: boolean | null }[]
+  events: { id: string; title: string; starts_at: string; ends_at?: string | null; location: string | null; all_day?: boolean | null }[]
 }) {
   const isJoining = roleAtLeast(role, 'joining')
   const isMember = roleAtLeast(role, 'member')
@@ -84,11 +84,13 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
   const featuredId = [...mineByProject.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
   const featured = projects.find(p => p.id === featuredId) ?? projects.find(p => p.status === 'in_progress') ?? null
   const nextEvent = events[0] ?? null
+  // An event that has started is "Happening now", with when it ends (decision #149)
+  const eventRunning = !!nextEvent && new Date(nextEvent.starts_at).getTime() <= Date.now()
   // Stays (M20): the first card is Stay with us, or Your stay once they have one (Sonia, 28 Nov)
   const myStay = STAYS_ON && userId ? await loadMyStay(supabase, userId) : null
 
   // The one next step, by role (the green box). Words: LEXICON.md
-  let next = !userId
+  let next: { title: string; text: string; href: string } | null = !userId
     ? { title: 'Create account', text: DESIGN_REVIEW ? `Join ${communityName} in two steps.` : `Join ${communityName} by invitation.`, href: '/auth/signup' }
     : !isJoining
       ? application
@@ -109,7 +111,8 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
   const review = DESIGN_REVIEW && userId
     ? await Promise.all([loadMenuState(supabase, userId, role), !isJoining ? loadJoinPath(supabase, userId, role) : null])
     : null
-  if (review?.[0].next) next = { title: review[0].next.title, text: review[0].next.line, href: review[0].next.href }
+  // No step from the menu ("nextStepMine": nothing waiting on them, nothing late or due): no green box either (decisions #134)
+  if (review) next = review[0].next ? { title: review[0].next.title, text: review[0].next.line, href: review[0].next.href } : null
   const joinPath = review?.[1] ?? null
   // Member tiers: where you are says it (on site until…, extended community, your stay starts…), not the role
   const [tierCounts, myTier, onSite] = MEMBER_TIERS
@@ -230,7 +233,7 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
             </>
           ) : (
             <>
-              <NextStep title={next.title} text={next.text} href={next.href} />
+              {next && <NextStep title={next.title} text={next.text} href={next.href} />}
               {joinPath && (
                 <div className="v4-card jr-dash">
                   <JoinPathView path={joinPath} hrefs={{ values: stepHref('values'), profile: stepHref('profile'), application: stepHref('application') }} />
@@ -260,13 +263,13 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
           </>)}
 
           {nextEvent && !onlyWayIn && (<>
-            <div className="v4-eyebrow rv-only rv-cardlabel">Next event</div>
+            <div className="v4-eyebrow rv-only rv-cardlabel">{eventRunning ? 'Happening now' : 'Next event'}</div>
             <Card href="/calendar" className="v4-mt">
               <div className="v4-card-head">
                 <IconTile name="calendar" tone="red" />
                 <div>
                   <b>{nextEvent.title}</b>
-                  <small>{when(nextEvent.starts_at, nextEvent.all_day)}{nextEvent.location ? ` · ${nextEvent.location}` : ''}</small>
+                  <small>{eventRunning ? nowUntil(nextEvent.starts_at, nextEvent.ends_at, nextEvent.all_day) : when(nextEvent.starts_at, nextEvent.all_day)}{nextEvent.location ? ` · ${nextEvent.location}` : ''}</small>
                 </div>
               </div>
               <div className="v4-tags"><Tag icon="right">Open Calendar</Tag></div>
@@ -319,6 +322,14 @@ export default async function DashboardV4({ supabase, userId, role, firstName, c
 const TZ = process.env.COMMUNITY_TIME_ZONE || 'UTC'
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, ...o }).format(new Date(iso))
 function day(iso: string) { return fmt(iso.length === 10 ? iso + 'T12:00:00Z' : iso, { weekday: 'short', day: 'numeric', month: 'short' }) }
+/** A running event: "Now until 13:00", with the day when it ends on another day ("Now until Sat 5 Dec · 13:00"). */
+function nowUntil(startIso: string, endIso?: string | null, allDay?: boolean | null) {
+  if (!endIso) return allDay ? 'Now · all day' : `Now · since ${time(startIso)}`
+  // An all-day event ends at the start of the day after its last day
+  if (allDay) { const last = new Date(new Date(endIso).getTime() - 1).toISOString(); return day(last) === day(new Date().toISOString()) ? 'Now · all day' : `Now until ${day(last)}` }
+  return day(endIso) === day(new Date().toISOString()) ? `Now until ${time(endIso)}` : `Now until ${day(endIso)} · ${time(endIso)}`
+}
+function time(iso: string) { return fmt(iso, { hour: '2-digit', minute: '2-digit', hour12: false }) }
 function when(iso: string, allDay?: boolean | null) { return allDay ? day(iso) : `${day(iso)} · ${fmt(iso, { hour: '2-digit', minute: '2-digit', hour12: false })}` }
 function closesIn(iso: string | null) {
   if (!iso) return 'Open'

@@ -1,5 +1,5 @@
 /** The first onboarding's screens, in order (JoinNow.tsx). A plain module, so the server page can read them too. */
-export const SCREENS = ['welcome', 'signup', 'email', 'photo', 'world', 'more', 'in'] as const
+export const SCREENS = ['welcome', 'signup', 'email', 'photo', 'world', 'more', 'share', 'in'] as const
 export type Screen = (typeof SCREENS)[number]
 
 export interface JoinNowProfile {

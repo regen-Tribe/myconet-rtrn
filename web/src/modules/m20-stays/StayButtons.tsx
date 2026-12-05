@@ -14,9 +14,9 @@ export function StayButtons({ cta, size = 'md', className }: { cta: StayCta; siz
       {join && <Button size={size} icon="users" href="/join">Join the portal</Button>}
       {cta.stay
         // Where it stands, in guest words (stayTag): a tag in the button; Finish your booking is the main button.
-        // On a phone the dates go first when it's tight, so it stays one line
+        // On a phone the dates go first when it's tight; where the tag still doesn't fit it goes under, never cut
         ? <Button size={size} variant={cta.stay.tone === 'act' ? 'primary' : 'secondary'} icon="bed" href="/stay/me" className="stb-mine">
-            Your stay{cta.stay.line && <i className="stb-dates"> · {cta.stay.line}</i>}<b className={`stb-tag stb-tag--${cta.stay.tone}`}>{cta.stay.tag}</b>
+            <span className="stb-what">Your stay{cta.stay.line && <i className="stb-dates"> · {cta.stay.line}</i>}</span><b className={`stb-tag stb-tag--${cta.stay.tone}`}>{cta.stay.tag}</b>
           </Button>
         : <Button size={size} variant={join ? 'secondary' : 'primary'} icon="bed" href="/book">Stay with us</Button>}
     </div>

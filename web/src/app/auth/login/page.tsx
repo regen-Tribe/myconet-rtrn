@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { COMMUNITY_DESCRIPTION, COMMUNITY_NAME, DESIGN, DESIGN_REVIEW, JOIN_AT_ONCE } from '@/core/lib/instance'
 import { useBranding } from '@/core/components/BrandingProvider'
 import { AuthField, AuthFrame, AuthHead, AuthNotice } from '../AuthReview'
+import { knownGuest } from '@/modules/m20-stays/lib/known-guest'
 
 type Mode = 'login' | 'register' | 'forgot'
 
@@ -31,6 +32,8 @@ export default function AuthPage() {
   const [loginPassword, setLoginPassword] = useState('')
   const [loginError, setLoginError] = useState('')
   const [loginLoading, setLoginLoading] = useState(false)
+  // Someone who opened their stay's private link on this device: their email is filled in (m20-stays/lib/known-guest.ts)
+  useEffect(() => { const g = knownGuest(); if (g) setLoginEmail(e => e || g.email) }, [])
 
   const [regEmail, setRegEmail] = useState('')
   const [regPassword, setRegPassword] = useState('')

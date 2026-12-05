@@ -54,7 +54,9 @@ button; only the step's own content scrolls). It opens on its own (`StaysShell`:
   request · Finish booking by <date> · Pay the rest · Ask for other dates. With nothing to do: Explore the portal /
   Join the portal, or Go back to the portal. Finish booking itself is `FinishFlow.tsx`.
 - **Your stay** carries a tag in guest words (`lib/my-stay.ts › stayTag`): Waiting for approval, On the waiting list, Finish
-  your booking by <date>, Booked, You're here.
+  your booking by <date>, Booked, You're here. A booked stay whose booker still has money to pay says **Pay the rest ·
+  $X** on the filled button (the private page's own sum; payments and charges are read with the service client after
+  the person's session has read the stay). The tag is never cut: where it doesn't fit beside the dates it goes under them.
 - **Card names** (`kinds.ts › cardLabel`, `oneOf`, `chosenLabel`): a whole place by its name (Glass house 1); several
   beds "Female dorm bed"; several rooms "Private rooms"; in sentences "A private room is available" (never "free": LEXICON); to the guest and the team "Female dorm
   bed" or "Private room" (the team picks which at Confirm). Prices on the place step say "plus 10% VAT" and every total
@@ -111,7 +113,10 @@ values as cards, one column on a phone with the first sentence and More, then th
 `signature_path`, shown to the team on the stay's page) → **payment** (the deposit,
 `deposit.max` or `deposit.percent` whichever is less, or the whole stay; the amount and the reference with Copy ("write your full name": Copy gives `STAY-4821 Maya Rivers`, the code first so a bank that cuts it keeps it); one
 **Pay with Wise** button to the Wise link the admin made for that payment when confirming (`stays.pay_link`, and
-`balance_link` for the balance), opening in a new tab, then "I paid"; a payment with no link of its own shows
+`balance_link` for the balance), or, without one, the community's own Wise link (`stays.wise.payMe`, a Wisetag or a
+`/pay/business/` link) with that payment's amount, currency and reference filled in (`lib/wise-link.ts`: Wise reads
+`?amount=&currency=&description=`, the note at most 40 characters; documented by Wise for business links, read from its
+page code for personal Wisetags, 1 Dec 2026), opening in a new tab, then "I paid"; a payment with no link at all shows
 `stays.wise.details` with Copy, or, with none set, "We'll send you the payment details on WhatsApp", while the stay's
 page tells admins it's not set up) → **I paid** (an optional screenshot into the private `stay-payments`
 bucket) → **Almost booked!** ("Keep me posted"; keep visiting as a guest, or create your account). After the deposit

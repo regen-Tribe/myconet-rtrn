@@ -4,6 +4,54 @@ import Link from 'next/link'
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
   {
+    version: 'v4.166.5',
+    date: '2026-12-05',
+    title: 'Sign-in always lands on the portal, and the server\'s own calls stay with the server',
+    items: ['After signing in you always land on a page of the portal, and the portal now tells browsers not to show it inside another site.'],
+  },
+  {
+    version: 'v4.166.4',
+    date: '2026-12-05',
+    title: 'Your stay shows what\'s still to pay, and its tag is never cut',
+    items: ['The Your stay button in the menu shows its whole tag: when it doesn\'t fit beside the dates it goes on a second line.', 'If you booked a stay and something is still to pay, the button turns green and says "Pay the rest" with the amount.'],
+  },
+  {
+    version: 'v4.166.3',
+    date: '2026-12-05',
+    title: 'My dashboard shows a running event as "Happening now", and the next one after it',
+    items: ['While an event is running, My dashboard says "Happening now" and when it ends, instead of "Next event" with the day it started.', 'The next event shows again after a long event ends. Before, the card could disappear for the rest of the day.'],
+  },
+  {
+    version: 'v4.166.2',
+    date: '2026-12-04',
+    title: 'A guest who booked a stay signs up without typing their name and email again',
+    items: ['If you opened your stay\'s private link, the portal\'s Sign up and Sign in already have your name and email, and Sign up makes your account straight away (no email to wait for).', 'Someone who set their password another way no longer sees "Choose a password" on their stay.'],
+  },
+  {
+    version: 'v4.166.1',
+    date: '2026-12-04',
+    title: 'People\'s side panel shows log times in the community\'s time zone',
+    items: ['In People, the side panel\'s log shows the same times as the stay page (the community\'s time zone, not your device\'s).', 'People\'s cards on a phone show phone numbers grouped, like the grid and the stay page.'],
+  },
+  {
+    version: 'v4.166.0',
+    date: '2026-12-04',
+    title: 'Joining asks who sees you, then you confirm',
+    items: ['Joining now has a Who sees you screen before You\'re in: pick Shared or Private, then Confirm and join.', 'You\'re in says back what you chose, with a Change link, instead of a switch that saved as soon as you touched it.'],
+  },
+  {
+    version: 'v4.165.0',
+    date: '2026-12-04',
+    title: 'Pay with Wise opens with the amount filled in',
+    items: ['Stays (communities that turn it on): Pay with Wise opens the community\'s Wise page with the amount and your booking reference already filled in, for the deposit, the rest or the whole stay.', 'The team no longer has to make a Wise link for every stay; a link they paste still wins.'],
+  },
+  {
+    version: 'v4.164.0',
+    date: '2026-12-04',
+    title: 'The next step shows only what\'s yours (a community switch)',
+    items: ['Communities that turn on "nextStepMine": your next step is now only something that\'s really yours: a person waiting on you (with their name and photo), a review of a stay you just left, your late tasks, a task due today or tomorrow, or a profile under 60%.', 'When nothing like that is waiting, there\'s no next-step card, and the card takes one line each for the title and the detail.'],
+  },
+  {
     version: 'v4.163.3',
     date: '2026-12-03',
     title: 'Send the link again" on a fully paid stay sends "You\'re coming!',

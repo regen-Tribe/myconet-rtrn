@@ -15,7 +15,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Icon, Result } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { linkStatus } from './link-status'
-import { dates, dayAt, dayY, fullName, money, sourceLabel, telLink, waHello, whatsappLink } from '../lib/show'
+import { COMMUNITY_TZ, dates, dayAt, dayY, fullName, money, sourceLabel, telLink, waHello, whatsappLink } from '../lib/show'
 import { showPhone } from '../book/PhoneField'
 import { nights } from '../lib/deal'
 import { moneyElsewhere, stayMoney, type StayMoney } from '../lib/money'
@@ -115,11 +115,12 @@ export function PersonPanel({ r, ctx, stayId, decide = false, onClose }: { r: Co
   )
 }
 
-/** "8 Mar, 14:05", with the year when it isn't this year ("8 Mar 2025, 14:05") */
+/** "8 Mar, 14:05", with the year when it isn't this year ("8 Mar 2025, 14:05"), in the community's time zone like the
+ *  stay page's Log (the browser's own zone showed 13:00 here for what the stay page showed as 06:00: live check, 4 Dec) */
 function logWhen(iso: string): string {
   const t = new Date(iso)
   const other = t.getFullYear() !== new Date().getFullYear()
-  return t.toLocaleString('en-GB', { day: 'numeric', month: 'short', ...(other ? { year: 'numeric' } : {}), hour: '2-digit', minute: '2-digit' })
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', ...(other ? { year: 'numeric' } : {}), hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: COMMUNITY_TZ }).format(t)
 }
 
 /** Another stay wants this place on some of the same nights (lib/clash.ts, the stay page's rule): "Already booked 30 Nov –

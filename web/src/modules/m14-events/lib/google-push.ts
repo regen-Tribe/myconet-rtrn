@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { EVENT_SELECT, toEvent } from './queries'
+import { createServiceClient } from '@/core/lib/supabase/service'
 import { canEditEvent } from './permissions'
 import { deleteEvent, googleCalendarId, googlePushOn, moveFeedEvent, upsertEvent } from './google-calendar'
 
@@ -15,15 +16,18 @@ export type PushResult = { ok: true; google: Google; googleError?: string } | { 
 export async function pushEventToGoogle(supabase: SupabaseClient, userId: string, eventId: string, action: 'times' | 'saved', origin: string): Promise<PushResult> {
   const secret = process.env.CALENDAR_SYNC_SECRET ?? null
   const feeds = async () => {
-    const { data } = await supabase.rpc('calendar_push_feeds', { p_secret: secret })
+    // The two calendar_push_* functions are the server's own (closed to browsers): `supabase` stays the person's
+    let data: unknown = null
+    try { ({ data } = await createServiceClient().rpc('calendar_push_feeds', { p_secret: secret })) } catch { /* no service key: no push */ }
     return (data ?? []) as { id: string; url: string; push_new_events: boolean }[]
   }
   const pushCalendar = async () => {
     const f = (await feeds()).find(x => x.push_new_events && googleCalendarId(x.url))
     return f ? googleCalendarId(f.url) : null
   }
-  const mark = (id: string | null, uid: string | null) =>
-    supabase.rpc('calendar_push_mark', { p_secret: secret, p_event_id: eventId, p_google_event_id: id ?? '', p_google_ical_uid: uid ?? '' })
+  const mark = async (id: string | null, uid: string | null) => {
+    try { await createServiceClient().rpc('calendar_push_mark', { p_secret: secret, p_event_id: eventId, p_google_event_id: id ?? '', p_google_ical_uid: uid ?? '' }) } catch { /* no service key */ }
+  }
   const link = `${origin}/calendar?event=${eventId}`
   const done = (google: Google, googleError?: string): PushResult => ({ ok: true, google, ...(googleError ? { googleError } : {}) })
 
