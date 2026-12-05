@@ -4,6 +4,7 @@ import { blocked, circleOf, describe, execute, loadBoard, type DoAction } from '
 import { doMe } from '@/modules/assistant/lib/do-access'
 import { requestBoardReview } from '@/modules/m07-ops/lib/board-review'
 import { createClient } from '@/core/lib/supabase/server'
+import { isJoiningOrAbove } from '@/core/lib/roles'
 import { CATALOG, describeGeneral, executeGeneral, loadRefs, type GeneralAction } from '@/modules/assistant/lib/do-catalog'
 import { checkEvent, describeEvent, eventBlocked, executeEvent } from '@/modules/assistant/lib/do-events'
 
@@ -13,6 +14,8 @@ import { checkEvent, describeEvent, eventBlocked, executeEvent } from '@/modules
 export async function POST(req: NextRequest) {
   const me = await doMe()
   if (!me) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 })
+  // The same gate as agent/plan; every change below is still checked against this person's rights
+  if (!isJoiningOrAbove(me.role)) return NextResponse.json({ error: 'Members can ask the assistant to do things.' }, { status: 403 })
   const { actions, instruction } = await req.json().catch(() => ({})) as { actions?: DoAction[]; instruction?: string }
   if (!Array.isArray(actions) || !actions.length) return NextResponse.json({ error: 'Nothing to do.' }, { status: 400 })
   const admin = createServiceClient()

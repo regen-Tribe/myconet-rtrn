@@ -52,8 +52,8 @@ Migrations: `supabase/migrations/20261101_m14_events.sql`, `20261102_m14_event_t
 
 Feed events have `feed_id` + `external_uid` (unique together; the UID plus the occurrence's original
 start for repeats), so a sync updates rather than duplicates and RSVPs survive. Writes go through
-`calendar_feeds_claim()` / `calendar_feed_apply()` (security definer), allowed for an admin or a caller
-with `CALENDAR_SYNC_SECRET` (hash in `private.calendar_sync_key`, set with `supabase/setup/calendar-sync-key.sql`).
+`calendar_feeds_claim()` / `calendar_feed_apply()` (security definer), which only the portal's own server may call
+(the service client; `CALENDAR_SYNC_SECRET`, hash in `private.calendar_sync_key`, is passed too when it's set). "Sync now" checks for an admin in its route.
 
 Policies use `private.my_role()` / `private.my_lead_circles()` (security definer, not exposed over the API).
 

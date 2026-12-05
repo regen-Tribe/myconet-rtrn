@@ -12,6 +12,8 @@ export const WHO_SEES_LINE = 'Your name will be visible to members on site, and 
 export const SHOW_ME_LABEL = 'Show me to other members'
 
 /** What the switch means, on and off */
+export const SHOWN = { title: 'Shared', line: `Members see your profile: everyone who has joined ${COMMUNITY_NAME}, here or away.` }
+export const PRIVATE = { title: 'Private', line: 'Only your name, and only to people staying here while you are.' }
 export const SHOWN_LINE = `Shared: members see your profile, everyone who has joined ${COMMUNITY_NAME}, here or away.`
 export const PRIVATE_LINE = 'Private: only your name, and only to people staying here while you are.'
 

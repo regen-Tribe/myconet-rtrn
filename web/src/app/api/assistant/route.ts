@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/core/lib/supabase/server'
+import { createServiceClient } from '@/core/lib/supabase/service'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { NOT_COVERED, assistantPrompt, blueprintText, sourcesText, type LibraryDoc } from '@/modules/assistant/lib/context'
 import { brainSources, brainViewer } from '@/modules/assistant/lib/brain'
@@ -37,7 +38,10 @@ export async function POST(req: NextRequest) {
   // Count this question: visitors per hashed IP (30 days), people per account (24 h)
   const ip = req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
   const key = user ? `user:${user.id}` : `anon:${await sha256(`${COMMUNITY_NAME}|${ip}`)}`
-  const { data: count, error: countErr } = await supabase.rpc('assistant_count_question', { p_key: key, p_window_hours: user ? 24 : 720 })
+  // Counting and logging are the server's own calls: nobody can reach those functions from a browser
+  let admin: ReturnType<typeof createServiceClient>
+  try { admin = createServiceClient() } catch { return NextResponse.json({ error: 'The assistant is not available right now.' }, { status: 503 }) }
+  const { data: count, error: countErr } = await admin.rpc('assistant_count_question', { p_key: key, p_window_hours: user ? 24 : 720 })
   if (countErr) return NextResponse.json({ error: 'The assistant is not available right now.' }, { status: 503 })
   if (!user && (count as number) > FREE_QUESTIONS) {
     return NextResponse.json({ error: `Sign in to keep asking — visitors get ${FREE_QUESTIONS} questions.`, needLogin: true }, { status: 401 })
@@ -121,7 +125,7 @@ export async function POST(req: NextRequest) {
       if (rest) controller.enqueue(encoder.encode(rest))
       // Log the question for admins (Admin › Questions); a failed log never affects the answer
       const answered = !full.includes(NOT_COVERED)
-      await supabase.rpc('assistant_log_question', { p_question: question, p_answer: full.replace(NOT_COVERED, '').trim(), p_answered: answered })
+      await admin.rpc('assistant_log_question', { p_question: question, p_answer: full.replace(NOT_COVERED, '').trim(), p_answered: answered, p_user_id: user?.id ?? null })
         .then(() => undefined, () => undefined)
     },
   }))

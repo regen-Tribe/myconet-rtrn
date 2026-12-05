@@ -15,6 +15,7 @@ import { Icon } from '@/core/components/v4'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { dates, day, money } from '../lib/show'
 import type { StaySettings } from '../lib/config'
+import { wisePayLink } from '../lib/wise-link'
 import type { PrivateView } from './private-server'
 import { AccountBox, KeepPosted } from './AccountBox'
 import { DocHead, Folds, Md, ValueCards } from './AgreementText'
@@ -76,12 +77,17 @@ export function FinishFlow({ v, token, x, balance = false, closing = false, onCl
   const deposit = Number(s.deposit_amount ?? 0), total = Number(s.total_amount ?? 0)
   const [kind, setKind] = useState<'deposit' | 'full' | 'balance'>(balance ? 'balance' : 'deposit')
   const amount = kind === 'deposit' ? deposit : kind === 'full' ? total : x.due
+  // What to write in Wise's reference: their full name (Sonia, 29 Nov: easy to remember), after the stay's code when
+  // they copy it, so a reference cut short by the bank still keeps the code
+  const payRef = [s.ref, v.me.first_name, v.me.last_name].filter(Boolean).join(' ')
   // The Wise link an admin made for this payment (a link carries its amount): the deposit's, or the balance's.
-  // The whole stay, or a balance with no link of its own, is paid with the account details
-  const wiseLink = (kind === 'deposit' ? s.pay_link : kind === 'balance' ? s.balance_link : null) || ''
   // The whole stay with both links: the deposit's, then the balance's, then one "I paid" (QA re-test, 29 Nov: Whole stay
   // only said "We'll send details on WhatsApp")
+  const adminLink = (kind === 'deposit' ? s.pay_link : kind === 'balance' ? s.balance_link : null) || ''
   const wiseBoth = kind === 'full' && s.pay_link && s.balance_link ? [s.pay_link, s.balance_link] : null
+  // Otherwise the community's own Wise link with this payment's amount, currency and reference filled in (Sonia, 1 Dec:
+  // "a specific receive amount based on the booking $ amount"; lib/wise-link.ts). Only with neither: the account details
+  const wiseLink = adminLink || (wiseBoth ? '' : wisePayLink(x.settings?.wise.payMe, amount, s.currency, payRef))
   const [file, setFile] = useState<File | null>(null)
   const [copied, setCopied] = useState('')
   const ready = !!x.settings?.wise.details.some(d => d.value.trim())
@@ -127,9 +133,6 @@ export function FinishFlow({ v, token, x, balance = false, closing = false, onCl
     }
   }
 
-  // What to write in Wise's reference: their full name (Sonia, 29 Nov: easy to remember), after the stay's code when
-  // they copy it, so a reference cut short by the bank still keeps the code
-  const payRef = [s.ref, v.me.first_name, v.me.last_name].filter(Boolean).join(' ')
   const copy = (label: string, value: string) => { void navigator.clipboard?.writeText(value); setCopied(label); setTimeout(() => setCopied(''), 1500) }
 
   const title: Record<Step, string> = {
@@ -241,8 +244,8 @@ export function FinishFlow({ v, token, x, balance = false, closing = false, onCl
           <div className="sb-fields">
             {!balance && (
               <div className="sb-row">
-                <button type="button" className={`sb-chip${kind === 'deposit' ? ' on' : ''}`} aria-pressed={kind === 'deposit'} onClick={() => { setKind('deposit'); setError('') }}>Deposit {money(deposit, s.currency)}</button>
-                <button type="button" className={`sb-chip${kind === 'full' ? ' on' : ''}`} aria-pressed={kind === 'full'} onClick={() => { setKind('full'); setError('') }}>Whole stay {money(total, s.currency)}</button>
+                <button type="button" className={`sb-chip${kind === 'deposit' ? ' on' : ''}`} aria-pressed={kind === 'deposit'} onClick={() => { setKind('deposit'); setError(''); setOpened(false) }}>Deposit {money(deposit, s.currency)}</button>
+                <button type="button" className={`sb-chip${kind === 'full' ? ' on' : ''}`} aria-pressed={kind === 'full'} onClick={() => { setKind('full'); setError(''); setOpened(false) }}>Whole stay {money(total, s.currency)}</button>
               </div>
             )}
             {/* Sonia, 29 Nov: "3 days before you arrive we sent email with a reminder if it wasnt paid - then we remind them

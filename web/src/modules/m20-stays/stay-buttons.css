@@ -12,10 +12,16 @@
 @media (max-width: 768px) { .mv4-stay { display: none; } }
 /* The Dashboard's first row */
 .stb-dash { margin-bottom: 14px; }
-/* Your stay: the dates, then where it stands as a soft tag (Waiting for approval amber, Booked green) */
-.stb-mine > span { display: inline-flex; align-items: center; gap: 0; min-width: 0; }
+/* Your stay: the dates, then where it stands as a soft tag (Waiting for approval amber, Booked green). The tag is
+   never cut (Sonia, 5 Dec: "it is cut out"): where the two don't fit one line, as in the menu, the tag goes under
+   the dates and the button grows to two lines */
+.stb .v4-btn.stb-mine { height: auto; min-height: 42px; padding-block: 6px; border-radius: 21px; }
+.stb .v4-btn--sm.stb-mine { min-height: 34px; border-radius: 17px; }
+.stb .v4-btn.stb-mine > span { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; min-width: 0; overflow: visible; white-space: normal; }
+.stb-mine svg { flex-shrink: 0; }
+.stb-what { white-space: nowrap; }
 .stb-dates { font-style: normal; }
-.stb-tag { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.stb-tag { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
 .stb-tag--wait { background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }
 .stb-tag--good { background: var(--green, #d3f1dc); color: var(--green-ink, #2e7a4a); }
 .stb-tag--act { background: rgba(255,255,255,.22); color: inherit; }

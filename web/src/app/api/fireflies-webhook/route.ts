@@ -1,3 +1,4 @@
+import { sameSecret } from '@/core/lib/secret'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { moduleOn } from '@/core/lib/modules'
@@ -10,7 +11,7 @@ import { fetchTranscript, transcriptFields } from '@/modules/m18-meetings/lib/fi
 // the second-brain note and emails the leads.
 export async function POST(req: NextRequest) {
   const secret = process.env.FIREFLIES_WEBHOOK_SECRET
-  if (!moduleOn('meetings') || !secret || req.nextUrl.searchParams.get('key') !== secret) {
+  if (!moduleOn('meetings') || !secret || !sameSecret(req.nextUrl.searchParams.get('key'), secret)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
   let body: { meetingId?: string; meeting_id?: string; clientReferenceId?: string; client_reference_id?: string }

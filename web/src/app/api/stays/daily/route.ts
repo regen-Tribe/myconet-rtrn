@@ -1,3 +1,4 @@
+import { sameSecret } from '@/core/lib/secret'
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
@@ -36,7 +37,7 @@ const PER_JOB = 6
 
 export async function POST(req: NextRequest) {
   const secret = process.env.STAYS_DAILY_SECRET
-  if (!STAYS_ON || !secret || req.headers.get('x-stays-key') !== secret) {
+  if (!STAYS_ON || !secret || !sameSecret(req.headers.get('x-stays-key'), secret)) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
   const service = createServiceClient()

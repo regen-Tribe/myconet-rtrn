@@ -73,7 +73,9 @@ export default async function DashboardPage() {
     // M14 — RLS limits visitors and explorers to public events
     supabase.from('events')
       .select(EVENT_SELECT)
-      .gte('starts_at', new Date(Date.now() - 86400000).toISOString())
+      // Not over yet. Asking for "started in the last day" filled the 10 rows with yesterday's daily schedule,
+      // so the card went empty once a long event ended. An event with no end is kept a day and checked below.
+      .or(`ends_at.gte.${new Date().toISOString()},and(ends_at.is.null,starts_at.gte.${new Date(Date.now() - 86400000).toISOString()})`)
       .order('starts_at', { ascending: true })
       .limit(10),
   ])
@@ -81,8 +83,8 @@ export default async function DashboardPage() {
   const [blueprintRes, memberCountRes, projectsRes, recentMembersRes, recentProjectsRes, openProposalsRes, recentProposalsRes, opsUpdatesRes, opsTasksRes, recentOffersRes, recentSeeksRes, newMembersRes, needHelpRes, upcomingEventsRes] = publicFetches
   const newMembersThisWeek = newMembersRes.count ?? 0
   const projectsNeedingHelp = needHelpRes.count ?? 0
-  // The query starts a day back so today's all-day events count; drop the ones already over, or My dashboard's
-  // "Next event" showed last night's dinner (design review newcomer check, 23 Nov)
+  // An event with no end counts for two hours (a day when it's all-day); drop the ones already over, or
+  // My dashboard's "Next event" showed last night's dinner (design review newcomer check, 23 Nov)
   const now = Date.now()
   const upcomingEvents = (upcomingEventsRes.data ?? []).map(toEvent).filter(e => {
     const start = new Date(e.starts_at).getTime()

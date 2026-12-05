@@ -2,12 +2,14 @@ import { createClient } from '@/core/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { DESIGN_REVIEW, JOIN_AT_ONCE } from '@/core/lib/instance'
+import { safePath } from '@/core/lib/secret'
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
   const onboarding = searchParams.get('onboarding')
-  const redirectTo = searchParams.get('redirectTo') ?? '/home'
+  // Only a path on this site: anything else ("@other.site", "//other.site") would send a signed-in person away
+  const redirectTo = safePath(searchParams.get('redirectTo'))
 
   if (code) {
     const supabase = await createClient()

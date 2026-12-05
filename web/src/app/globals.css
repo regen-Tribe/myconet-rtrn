@@ -1114,6 +1114,9 @@ img.v4-avatar { object-fit: cover; padding: 0; }
 .mv4-next__txt small { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; opacity: .72; }
 .mv4-next__txt b { font-size: 14px; font-weight: 600; line-height: 1.25; }
 .mv4-next__line { font-size: 12px; line-height: 1.4; opacity: .8; }
+/* "nextStepMine" (decisions #134): one line of title and one of detail, cut with … (the whole text on hover) */
+.mv4-next--mine .mv4-next__txt b, .mv4-next--mine .mv4-next__line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mv4-next__who { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0; display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 600; }
 .mv4-next__go { width: 30px; height: 30px; border-radius: 50%; background: var(--action-ink, #235c3b); color: #fff; display: grid; place-items: center; flex-shrink: 0; }
 .mv4-journey { display: grid; gap: 5px; margin: 6px 0 2px; }
 .mv4-journey > span { display: flex; gap: 4px; }

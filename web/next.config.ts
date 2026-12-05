@@ -7,7 +7,20 @@ const V4 = (process.env.NEXT_PUBLIC_DESIGN ?? instance.design ?? '') === 'v4'
 // The Stays module (modules/m20-stays/lib/config.ts): Admin is then Bookings and People
 const STAYS = instance.stays?.requests === true
 
+// Sent with every page and API answer (static files get the same from public/_headers): no other site may show the
+// portal in a frame, browsers don't guess content types, other sites learn only our address, and https only
+const SECURITY_HEADERS = [
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+]
+
 const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: '/:path*', headers: SECURITY_HEADERS }]
+  },
   // Also set here so `next dev` shows the right name without a generated env file
   env: { NEXT_PUBLIC_COMMUNITY_NAME: instance.displayName },
   images: {

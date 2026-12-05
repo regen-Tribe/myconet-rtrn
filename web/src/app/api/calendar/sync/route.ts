@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   const feedId = typeof body.feedId === 'string' ? body.feedId : undefined
 
   try {
-    const results = await syncCalendarFeeds({ supabase, feedId, maxAgeMinutes: 0 })
+    const results = await syncCalendarFeeds({ feedId, maxAgeMinutes: 0 })
     return NextResponse.json({ results })
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 })
