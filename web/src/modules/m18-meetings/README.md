@@ -114,7 +114,9 @@ read it / look for new tasks again, confirm all drafts, email again: `POST /api/
 
 **Who reads meetings:** joining members and above, as before, except **Circle only** meetings
 (`visibility='circle'`): only that circle's members (its teams in /org), its leads and admins
-(`private.in_circle()`, restrictive RLS).
+(`private.in_circle()`, restrictive RLS). A meeting **waiting for a lead** (`needs_review`) is seen only by circle
+leads, project leads, admins and the person who added it, until it's placed (restrictive RLS,
+`20270123000000_meetings_waiting_for_leads.sql`).
 
 **Where people find them:** `/meetings` (circle chips, *My circles*, *All*, search, *Needs review* for leads;
 `?circle=<slug>|mine|all`), a **📝 Meeting notes (N)** button on each circle in `/circles` and in Operations ›

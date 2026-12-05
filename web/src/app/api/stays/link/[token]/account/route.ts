@@ -23,7 +23,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const { data: got } = await service.auth.admin.getUserById(person.profile_id!)
   const user = got.user
   if (!user || user.email?.toLowerCase() !== person.email) return NextResponse.json({ error: 'Something doesn\'t match. Write to us on WhatsApp.' }, { status: 409 })
-  if (user.email_confirmed_at && !user.user_metadata?.placeholder) return NextResponse.json({ ok: true, exists: true })
+  // Only an account nobody has signed in to yet: one that has been signed in to is theirs, even while still marked a
+  // placeholder (a sign-in by email link doesn't clear the mark), so the link never sets its password
+  if (user.last_sign_in_at || (user.email_confirmed_at && !user.user_metadata?.placeholder)) return NextResponse.json({ ok: true, exists: true })
 
   try { await finishAccount(service, user, person, stay, password) } catch {
     return NextResponse.json({ error: 'Could not make your account. Please try again.' }, { status: 500 })

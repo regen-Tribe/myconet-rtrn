@@ -4,6 +4,24 @@ import Link from 'next/link'
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
   {
+    version: 'v4.167.0',
+    date: '2026-12-05',
+    title: 'Up-to-date foundations: Next.js 16.5, the Cloudflare adapter and the PDF reader',
+    items: ['Behind the scenes, MyCoNet now runs on the newest Next.js and Cloudflare tools, which close a set of published security issues. Nothing should look different.'],
+  },
+  {
+    version: 'v4.166.7',
+    date: '2026-12-05',
+    title: 'Design review leftovers: one word per idea in Operations, a calmer switch on The space',
+    items: ['Operations says Watch and Watching everywhere, offers to help read Proposed and Declined, and the assistant is called the assistant.', 'The space\'s Places · Map · My bookings switch darkens the word on hover, like Members.', 'Older forms\' fields have the same soft pale fill as Edit profile.'],
+  },
+  {
+    version: 'v4.166.6',
+    date: '2026-12-05',
+    title: 'Meetings waiting for a lead stay with the leads; a stay link leaves a used account alone',
+    items: ['A meeting waiting for a lead is seen by the leads and the person who added it, and by everyone else once it\'s placed.', 'The account step on a stay\'s private link only sets a password on an account nobody has signed in to yet.'],
+  },
+  {
     version: 'v4.166.5',
     date: '2026-12-05',
     title: 'Sign-in always lands on the portal, and the server\'s own calls stay with the server',

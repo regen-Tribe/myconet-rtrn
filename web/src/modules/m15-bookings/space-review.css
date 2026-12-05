@@ -27,9 +27,10 @@ html[data-review] .spr-bar__views::-webkit-scrollbar { display: none; }
 html[data-review] .spr-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--ctl, #e3e8f4); white-space: nowrap; }
 html[data-review] .spr-seg > a, html[data-review] .spr-seg > button {
   height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13px; font-weight: 600;
-  color: var(--ink-2, #3a3f4a); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; text-decoration: none; flex-shrink: 0;
+  color: var(--ink-3, #6b7180); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; text-decoration: none; flex-shrink: 0;
 }
-html[data-review] .spr-seg > a:hover, html[data-review] .spr-seg > button:hover { background: var(--ctl-hover, #d8deee); }
+/* Hover darkens the word, as on Members' views: a fill one shade off the track's barely showed */
+html[data-review] .spr-seg > a:hover, html[data-review] .spr-seg > button:hover { color: var(--ink, #111317); }
 html[data-review] .spr-seg > .on, html[data-review] .spr-seg > .on:hover { background: var(--ink, #111317); color: #fff; }
 html[data-review] .spr-seg > a:focus-visible, html[data-review] .spr-seg > button:focus-visible { outline: 2px solid var(--ink, #111317); outline-offset: 1px; }
 /* A count on the chosen (black) view turns white so it still reads */
