@@ -2,6 +2,10 @@
 
 ---
 
+## 2026-12-05 — Core v4.166.6 → v4.167.0 (PR #118; deployed d56602f7)
+- v4.166.6–v4.166.7 (Sonia): meetings waiting for a lead stay with the leads; design review leftovers. v4.167.0 (Oscar, #220): Next.js 16.5.0, @opennextjs/cloudflare 1.20.20, wrangler 4.171, pdfjs-dist 6.5.438; production npm audit 7 → 0.
+- **Migration** `meetings_waiting_for_leads` (restrictive read policy on meeting_transcripts) applied via the Supabase MCP right before the deploy. `npm install` before the build. Live: v4.167.0; main pages 200, no error screens.
+
 ## 2026-12-05 — Core v4.163.3 → v4.166.5 (PR #117; deployed 75682e65): Sonia's security fixes
 - Sonia's v4.164.0–v4.166.5: next step shows only what's yours (switch), Pay with Wise amount, joining asks who sees you, log times in the community's zone, stay signup without retyping, "Happening now", what's still to pay, and **v4.166.5's security fixes from the 3 Dec review** (sign-in redirect only to this site, security headers, server-only functions, agent/do role gate, constant-time secret compares).
 - **Migration** `server_only_functions` applied via the Supabase MCP just before the deploy (checked: `private.calendar_sync_key`, `extensions.digest` present). Live: v4.166.5 with CSP frame-ancestors, nosniff, HSTS, Referrer-Policy and Permissions-Policy headers. No feature uses camera, microphone or location (checked).
