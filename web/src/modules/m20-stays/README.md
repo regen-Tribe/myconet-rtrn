@@ -95,7 +95,8 @@ button; only the step's own content scrolls). It opens on its own (`StaysShell`:
   Create account makes the account with the request, its email not confirmed (Supabase signs in no unconfirmed
   email), and the stay isn't joined to it; opening the private link confirms it, for that request only. An email
   with an account already is left alone. Without an account, the private page's first card asks for a password
-  (`AccountBox first`, `/account`; closed for a guest); with one, it says Sign in. Both end in `finishAccount`.
+  (`AccountBox first`, `/account`; closed for a guest; never for an account someone has signed in to, placeholder or
+  not); with one, it says Sign in. Both end in `finishAccount`.
   They can sign in at once; they appear in Members (`approved`) only once a deposit is checked (Sonia, 29 Nov):
   the Checked route calls `showInMembers`, and an account made after that is shown at once. Admin's Account reads the
   account itself (`admin-server.ts › withAccounts`), not `approved`.

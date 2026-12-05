@@ -145,6 +145,17 @@ html[data-review] .v4-cf__sep, html[data-review] .v4-cf__foot { background: none
 html[data-review] .v4-cf__btn:focus-visible, html[data-review] .v4-cf__pill button:focus-visible, html[data-review] .v4-cf__clear:focus-visible { outline-color: var(--ink, #111317); }
 html[data-review] .v4-chip.ops4-latechip { background: var(--yellow, #fff0b3); color: var(--yellow-ink, #7a5b00); }
 html[data-review] .v4-chip.ops4-latechip.v4-chip--on { background: var(--yellow-ink, #7a5b00); color: #fff; }
+/* Older screens' fields, the ones the v4 bridge in globals.css styles (white with a hairline, !important): at rest
+   they take #135's look for boxes you type in, a soft pale fill with a hairline that darkens on hover, so a form
+   reads the same as Edit profile. The bridge's own tokens are re-pointed on the field itself, so no !important is
+   added and every page's own field rules (search pills, Join, Operations, Edit profile) still win. Focus is
+   unchanged: the field turns white. */
+html[data-review] :is(.v4-main, .modal-shell__dialog) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(.v4-input):not(.v4-select):not(:focus):not(.pe4 *):not(.v4-search *) {
+  --surface: var(--field, #f7f8fb); --rule: var(--field-line, #dfe3eb);
+}
+html[data-review] :is(.v4-main, .modal-shell__dialog) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(.v4-input):not(.v4-select):not(:focus):not(.pe4 *):not(.v4-search *):hover {
+  --rule: var(--field-line-hover, #c5cbd7);
+}
 
 /* ─── 8. The same fill on every page's own toolbar (#37) ───────────────────────
    Members (mbv/mbr), Calendar (evr) and The space (spr) built their toolbars in their own PRs; they get the one

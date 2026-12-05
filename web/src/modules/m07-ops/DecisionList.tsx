@@ -1,6 +1,5 @@
 'use client'
 
-import { DESIGN_REVIEW } from '@/core/lib/instance'
 import { useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
@@ -35,7 +34,7 @@ const atPm = () => window.location.hash === '#pm'
  *   - its fields, changed right there, and "✦ What should the assistant do?" (TaskQuickEdit)
  *   - the Draft pill: slide right to approve, left to decline; it then reads Approved / Declined
  *   - Later: set aside on the Ideas for later list
- *   - the project manager's suggestions about it, with Accept / Dismiss
+ *   - the assistant's suggestions about it, with Accept / Dismiss
  * A row with a suggestion but no draft has no pill. Rows stay, with what was decided, until the page is reloaded.
  * The board shows it grouped by meeting (`grouped`); a meeting's page shows its own action items.
  */
@@ -197,7 +196,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
         )}
         {whyRow.suggestions.some(x => x.reason) && (
           <div>
-            <div style={whyLabel}>The project manager’s reasons</div>
+            <div style={whyLabel}>The assistant’s reasons</div>
             {whyRow.suggestions.filter(x => x.reason).map(x => <div key={x.id}>{x.reason}</div>)}
           </div>
         )}
@@ -287,7 +286,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
   }
 
   const row = (t: DecisionRow) => {
-    const who = t.assignee ?? (t.assignee_name ? `${t.assignee_name} (not on MyCoNet yet)` : t.person_name ? `${t.person_name} (not on MyCoNet yet)` : 'Not assigned yet')
+    const who = t.assignee ?? (t.assignee_name ? `${t.assignee_name} (not on the portal yet)` : t.person_name ? `${t.person_name} (not on the portal yet)` : 'Not assigned yet')
     const canEdit = t.can_edit && !!options && t.status !== 'merged'
     const decidable = t.can_edit
     const open = editing.has(t.deliverable_id)
@@ -372,7 +371,7 @@ export function DecisionList({ rows: loaded, options, canDecide, grouped = false
           <div key={g.id} className="v4-card pm4-meeting">
             <button type="button" className="pm4-meeting__head" aria-expanded={isOpen} onClick={() => toggle(setOpenGroups, g.id)}>
               <span className="pm4-meeting__name"><b>{g.id === 'board' ? 'On the board' : g.meeting?.title ?? 'A meeting'}</b>
-                <small suppressHydrationWarning>{[g.meeting?.date ? new Date(g.meeting.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null, drafts ? `${drafts} draft${drafts === 1 ? '' : 's'}` : null, sugs ? `${sugs} with a suggestion` : null].filter(Boolean).join(' · ') || 'Nothing left to decide'}</small>
+                <small suppressHydrationWarning>{[g.meeting?.date ? new Date(g.meeting.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null, drafts ? `${drafts} draft${drafts === 1 ? '' : 's'}` : null, sugs ? `${sugs} with a suggestion` : null].filter(Boolean).join(' · ') || 'Nothing left to confirm'}</small>
               </span>
               {tag(g.meeting?.circle)}
               <span className="pm4-meeting__chev" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
@@ -458,11 +457,11 @@ export function ToDecidePanel({ rows, actions, options, canDecide, circle }: {
     <section id="pm" className="v4-card dl4-panel">
       <div className="dl4-panel__head">
         {/* Design review (#45): one name with the drafts button, and "decide" is Governance's word (LEXICON) */}
-        <b><InlineIcon name="compass" />{DESIGN_REVIEW ? 'Drafts to confirm' : 'To decide'}</b>
+        <b><InlineIcon name="compass" />Drafts to confirm</b>
         <small>{[drafts ? `${drafts} draft${drafts === 1 ? '' : 's'}` : null, sugs ? `${sugs} with a suggestion` : null, done.length ? `${done.length} change${done.length === 1 ? '' : 's'} by the assistant` : null].filter(Boolean).join(' · ')}</small>
         {reviewable.length > 0 && (
           <button type="button" className="dl4-btn dl4-btn--review" disabled={!!review && !review.finished} onClick={reviewAgain}
-            title="The project manager looks at everything pending again, with what you just decided">
+            title="The assistant looks at every draft and suggestion again, with what you just decided">
             <Icon name="spark" size={13} />{review && !review.finished ? `Reviewing… ${review.done} of ${review.total}` : 'Review again'}
           </button>
         )}

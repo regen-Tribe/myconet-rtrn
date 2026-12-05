@@ -387,7 +387,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
                   <PersonPicker id="task-assignee" value={assignee} onChange={setAssignee} people={people} userId={userId} />
                   {assignee === NAME_TAG && (
                     <input autoFocus={!assigneeName} value={assigneeName} onChange={e => setAssigneeName(e.target.value)} maxLength={80}
-                      placeholder="Their name" aria-label="Name of someone not on MyCoNet yet" {...field({ ...small, marginTop: 6 })} />
+                      placeholder="Their name" aria-label="Name of someone not on the portal yet" {...field({ ...small, marginTop: 6 })} />
                   )}
                 </>
               ) : (
@@ -562,7 +562,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
               }}
             >
               <BellIcon filled={subscribed} />
-              {subscribed ? 'Subscribed' : 'Subscribe to updates'}
+              {subscribed ? 'Watching' : 'Watch'}
             </button>
           )}
           {!task.id && (
@@ -574,7 +574,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
           {subs.length > 0 && (
             <div style={{ marginTop: 4 }}>
               <div {...rv('pj5-label', { fontSize: 11, color: 'var(--ink-4)', fontFamily: 'var(--mono)', marginBottom: 6 })}>
-                {RV ? `${subs.length} watching` : `${subs.length} subscriber${subs.length !== 1 ? 's' : ''}`}
+                {`${subs.length} watching`}
               </div>
               <SubscriberNames subs={subs} />
             </div>

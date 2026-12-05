@@ -119,7 +119,9 @@ export async function extractPdfImages(file: File, onProgress?: (page: number, t
   const done = () => stop?.current || Date.now() - started > TIME_BUDGET_MS
   const pdfjs = await import('pdfjs-dist')
   pdfjs.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.mjs`
-  const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
+  // pdf.js 6: the loading task closes the document (PDFDocumentProxy.destroy is gone)
+  const task = pdfjs.getDocument({ data: await file.arrayBuffer() })
+  const pdf = await task.promise
   const pages = Math.min(pdf.numPages, MAX_PAGES)
   const IMAGE_OPS = new Set<number>([pdfjs.OPS.paintImageXObject, pdfjs.OPS.paintImageXObjectRepeat])
   const found = new Map<string, PdfImage>()
@@ -150,7 +152,7 @@ export async function extractPdfImages(file: File, onProgress?: (page: number, t
     }
     page.cleanup()
   }
-  await pdf.destroy()
+  await task.destroy()
   return [...found.values()]
 }
 

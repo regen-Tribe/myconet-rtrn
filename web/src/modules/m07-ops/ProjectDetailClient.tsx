@@ -40,15 +40,15 @@ import { circleChangeBlock, projectEditBlock, type CircleDirectory, type Permiss
 
 const BLOCKING_STATUSES = ['pending', 'accepted', 'active', 'completed']
 const PROPOSAL_STATUS_INFO: Record<string, { label: string; color: string; note: string }> = {
-  pending:   { label: 'Pending review', color: '#f59e0b', note: 'Your offer to help is waiting for the task lead.' },
+  pending:   { label: 'Proposed',       color: '#f59e0b', note: 'Your offer to help is waiting for the task lead.' },
   accepted:  { label: 'Accepted',       color: '#22c55e', note: 'Your offer to help was accepted. It’s on the board as a subtask.' },
-  active:    { label: 'Active',         color: '#3b82f6', note: 'Your collaboration is underway.' },
-  completed: { label: 'Completed',      color: '#94a3b8', note: 'This collaboration has been marked complete.' },
-  rejected:  { label: 'Not accepted',   color: '#ef4444', note: 'Your last offer to help wasn’t accepted. You can send a new one.' },
+  active:    { label: 'Active',         color: '#3b82f6', note: 'Your agreement is under way.' },
+  completed: { label: 'Completed',      color: '#94a3b8', note: 'This agreement has been marked complete.' },
+  rejected:  { label: 'Declined',       color: '#ef4444', note: 'Your last offer to help wasn’t accepted. You can send a new one.' },
 }
 // The review shows an offer's state as a Result badge (square, an icon), never a status colour; words as in LEXICON.md
 const PROPOSAL_RESULT: Record<string, { label: string; tone: Tone }> = {
-  pending:   { label: 'Waiting',   tone: 'attention' },
+  pending:   { label: 'Proposed',  tone: 'attention' },
   accepted:  { label: 'Accepted',             tone: 'good' },
   active:    { label: 'Under way',            tone: 'neutral' },
   completed: { label: 'Completed',            tone: 'neutral' },
@@ -455,7 +455,7 @@ export default function ProjectDetailClient({
               </span>
               {project.open_for_collaborators && isActiveProject(project.status) && (
                 <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#3b82f6', background: '#3b82f615', padding: '3px 10px', borderRadius: 20 }}>
-                  Open for collaborators
+                  Open for helpers
                 </span>
               )}
               {circles.has(project.circle) && (() => {
@@ -534,7 +534,7 @@ export default function ProjectDetailClient({
             }}
           >
             <BellIcon filled={subscribedToProject} />
-            {subscribedToProject ? 'Subscribed' : 'Subscribe'}
+            {subscribedToProject ? 'Watching' : 'Watch'}
           </button>}
         </div>
 
@@ -542,7 +542,7 @@ export default function ProjectDetailClient({
         {projectSubsList.length > 0 && (
           <div style={{ marginBottom: 14 }}>
             <div {...rv('pj5-label', { fontSize: 11, color: 'var(--ink-4)', fontFamily: 'var(--mono)', marginBottom: 5 })}>
-              {RV ? `${projectSubsList.length} watching` : `${projectSubsList.length} subscriber${projectSubsList.length !== 1 ? 's' : ''}`}
+              {`${projectSubsList.length} watching`}
             </div>
             <SubscriberNames subs={projectSubsList} />
           </div>
@@ -897,7 +897,7 @@ export default function ProjectDetailClient({
                               </div>
                               <button
                                 onClick={(e) => toggleDeliverableSubscription(d.id, e)}
-                                title={isSubbed ? 'Unsubscribe' : 'Subscribe'}
+                                title={isSubbed ? 'Stop watching' : 'Watch'}
                                 style={{
                                   background: 'none', border: 'none', padding: '2px 3px',
                                   cursor: 'pointer', borderRadius: 4,

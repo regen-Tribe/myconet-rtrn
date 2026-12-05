@@ -5,6 +5,58 @@ change behaviour); major = something communities must act on, with upgrade notes
 A community's history before v4.0.0 is in its own `instance/log.md`. The same notes
 are shown in the app at `/changelog` (`web/src/app/changelog/page.tsx`).
 
+## v4.167.0 — 2026-12-05 — Up-to-date foundations: Next.js 16.5, the Cloudflare adapter and the PDF reader
+
+From the 3 Dec code review (step 2). `npm audit` (production) went from 7 issues (1 critical, 5 high) to **0**:
+- **next** 16.2.6 → **16.5.0** (and `eslint-config-next`): 16.2.12 still had critical advisories (remote code
+  execution in image optimization / `next/og` / `use cache`, cache poisoning, SSRF); the first clean line is 16.4.5.
+- **@opennextjs/cloudflare** 1.19 → **1.20.20** (needs next ≥16.4.5) and **wrangler** 4.90 → **4.171** (the adapter
+  needs ^4.148).
+- **pdfjs-dist** 5.7 → **6.5.438** (malicious-PDF code execution; used by the Blueprint import). 6.x closes a document
+  through its loading task: `pdf-images.ts` keeps the task and calls `task.destroy()`. Its worker is on cdnjs (200).
+- `npm audit fix` updated postcss, nanoid, sharp and source-map-js underneath. 4 moderate issues remain in dev-only
+  tools (not shipped).
+
+Checked: `tsc` clean, lint 0 errors. Built in RTRN's checkout with OpenNext 1.20.20 and uploaded as a **preview version**
+(not deployed): /, /operations, /calendar, /members, /circles, /about, /join, /meetings, /governance, /changelog,
+/auth/login 200 with no error screens; /dashboard and /profile/edit send visitors to sign in; redirects and 404s match
+the live site; security headers present. **Communities:** run `npm install` after the update (new packages), then
+deploy as usual. No migration.
+
+## v4.166.7 — 2026-12-05 — Design review leftovers: one word per idea in Operations, a calmer switch on The space
+
+Leftovers from the design review and the one-word pass (core #194), never sent because the ops board PR held
+the same files. Words only follow `LEXICON.md`; no new words.
+
+- **Operations** (`m07-ops/DecisionList.tsx`, `TaskModal.tsx`, `ProjectDetailClient.tsx`): "The project manager"
+  becomes **the assistant** (its reasons, the Review again hint); "(not on MyCoNet yet)" becomes **(not on the
+  portal yet)**; the drafts panel is **Drafts to confirm** with or without the design review ("Nothing left to
+  confirm"); Subscribe / Subscribed / "n subscribers" become **Watch / Watching / n watching** in the old look too;
+  an offer to help reads **Proposed** (was "Pending review" / "Waiting") and **Declined** (was "Not accepted"), and
+  "collaboration" becomes **agreement**; "Open for collaborators" becomes **Open for helpers**, as in the review look.
+- **Top bar** (`AppTopBar.tsx`, only seen without the v4 look): the brand reads **{community} · Portal** instead of
+  "MyCoNet · {community}", as the v4 menu does.
+- **The space** (`m15-bookings/space-review.css`, design review only): the unselected views are the quieter grey of
+  Members' switch, and hover darkens the word instead of a fill one shade off the track's (it barely showed).
+- **Fields** (`app/v4-review.css`, design review only): the older raw inputs, selects and text areas that the v4
+  bridge draws white with a hairline now rest on #135's soft pale fill, with a hairline that darkens on hover; they
+  still turn white while you type. Done by re-pointing the bridge's own tokens on those fields, so no `!important`
+  is added and each page's own field rules (search pills, Join, Operations, Edit profile) still win.
+
+No migration, no new setting. Screenshots: `design/screenshots/design-nits-2026-12-04/`.
+
+## v4.166.6 — 2026-12-05 — Meetings waiting for a lead stay with the leads; a stay link leaves a used account alone
+
+Sonia, from the 28 Nov code review. Two fixes, both core.
+
+- **Meetings waiting for a lead** (`needs_review`: a Fireflies meeting before the assistant places it, or one it
+  couldn't place) were readable by everyone who reads Meetings (joining and above). Now only circle leads, project
+  leads, admins (the people who decide it, as `canManage` on the meeting page) and the person who added it; everyone
+  else sees it once it's placed. Restrictive RLS on top of the existing rules. **Migration
+  `20270123000000_meetings_waiting_for_leads.sql`** (apply with the release).
+- **The private link's account step** (`/api/stays/link/[token]/account`): an account someone has signed in to is
+  treated as theirs, placeholder or not, so the step says Sign in instead of choosing a password. No migration.
+
 ## v4.166.5 — 2026-12-05 — Sign-in always lands on the portal, and the server's own calls stay with the server
 
 From the 3 Dec code review (Oscar and Sonia agreed its first step as one release).
