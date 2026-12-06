@@ -5,8 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
-import { CLUBHOUSE, MEMBER_MODULES, menuGroups } from '@/core/lib/nav'
-import { COMMUNITY_NAME, DESIGN, DESIGN_REVIEW } from '@/core/lib/instance'
+import { menuGroups } from '@/core/lib/nav'
+import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { ASK_EVENT } from '@/modules/assistant/AssistantChat'
 import { LISTED } from '@/core/lib/listed'
 
@@ -21,14 +21,12 @@ interface Hit { group: string; label: string; detail?: string; href?: string; as
 
 // The pages the menu shows (the v4 menu's names and addresses with the v4 look). Admin pages
 // stay out: they redirect anyone who can't open them.
-const PAGES = DESIGN === 'v4'
-  ? [
+const PAGES = [
       ...menuGroups(COMMUNITY_NAME).filter(g => g.label !== 'Admin').flatMap(g => g.items).map(i => ({ name: i.name, href: i.href })),
       // Off the v4 menu but still pages people look for
       { name: 'Join', href: '/join' },
       { name: 'Achievements', href: '/achievements' },
     ]
-  : [...CLUBHOUSE, ...MEMBER_MODULES].filter(m => m.href).map(m => ({ name: m.name, href: m.href as string }))
 
 export default function TopBarSearch() {
   const router = useRouter()
@@ -104,12 +102,7 @@ export default function TopBarSearch() {
         border: `1px solid ${open ? 'var(--accent-color)' : 'var(--rule)'}`, background: open ? 'var(--surface)' : 'var(--bg-2)', color: 'var(--ink-3)',
       }}>
         {/* Design review: the set's search icon instead of a hand-made one */}
-        {DESIGN_REVIEW ? <Icon name="search" size={16} /> : (
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" style={{ flexShrink: 0 }}>
-            <circle cx="11" cy="11" r="7" />
-            <line x1="20" y1="20" x2="16.6" y2="16.6" />
-          </svg>
-        )}
+        <Icon name="search" size={16} />
         <input ref={inputRef} value={q} placeholder="Search members, tasks, events… or ask a question"
           aria-label="Search" role="combobox" aria-expanded={open && results.length > 0}
           onChange={e => { setQ(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)}

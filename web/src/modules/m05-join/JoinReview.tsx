@@ -21,7 +21,6 @@ import './join-review.css'
  * opens in a new tab for anyone who wants to read more (Sonia, 24 Nov: "isolate more while providing links if
  * they want to read more", replacing #80's "read and sign on About"). The step is in the address (?step=).
  * The same steps as the menu's next step and the Dashboard (core/lib/join-path.ts). Words: LEXICON.md › Joining.
- * The old page (JoinClient) stays for communities without "designReview".
  */
 
 interface Value { id: string; title: string; description: string }
@@ -330,7 +329,7 @@ function AboutYouStep({ part, userId, profile, bio, requests, pillStats, valueNa
       if (!err) onData({ bio: { values_principles: valuesText } })
     }
     // The last screen sends the application (#93). q0, q1… match the Blueprint's questions, if any; _questions keeps
-    // their wording in case they're edited later (same as JoinClient)
+    // their wording in case they're edited later
     if (last && !err) {
       const payload: Record<string, unknown> = { _questions: questions }
       questions.forEach((_, i) => { payload[`q${i}`] = answers[i]?.trim() ?? '' })

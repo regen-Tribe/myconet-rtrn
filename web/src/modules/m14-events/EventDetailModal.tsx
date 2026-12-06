@@ -10,7 +10,6 @@ import { KIND_META } from './lib/permissions'
 import { categoryColor, eventColor } from './CalendarViews'
 import { ModalShell } from '@/core/components/ModalShell'
 import { EventComments } from './EventComments'
-import { DESIGN_REVIEW } from '@/core/lib/instance'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { kindTagStyle } from './CalendarReview'
 
@@ -142,34 +141,12 @@ export function EventDetailModal({
   return (
     <ModalShell title={event.title} onClose={onClose}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-        {DESIGN_REVIEW ? (
-          // The design review: soft tags; the event type and category keep their colours (#44), a circle shows its seal
-          <div className="evr-tags">
+        <div className="evr-tags">
             {circles.has(event.circle) && <span className="evr-tag"><CircleSeal slug={event.circle} size={16} />{circles.meta(event.circle).label}</span>}
             <span className="evr-tag evr-tag--kind" style={kindTagStyle(color)} title={kindMeta.blurb}>{kindMeta.label}</span>
             {event.category && <span className="evr-tag evr-tag--kind" style={kindTagStyle(categoryColor(event.category))}>{event.category}</span>}
             <span className="evr-tag">{event.is_public ? <><InlineIcon name="globe" />Public</> : <><InlineIcon name="lock" />Members only</>}</span>
           </div>
-        ) : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', background: color, borderRadius: 20, padding: '2px 9px' }}>
-            {KIND_META[event.kind].short}
-          </span>
-          {event.category && (
-            <span style={{ fontSize: 11, fontWeight: 700, color: categoryColor(event.category), background: `color-mix(in srgb, ${categoryColor(event.category)} 12%, var(--surface))`, borderRadius: 20, padding: '2px 9px' }}>
-              {event.category}
-            </span>
-          )}
-          {circles.has(event.circle) && (
-            <span style={{ fontSize: 11, fontWeight: 700, color: circles.meta(event.circle).color, background: `color-mix(in srgb, ${circles.meta(event.circle).color} 12%, var(--surface))`, borderRadius: 20, padding: '2px 9px' }}>
-              {circles.meta(event.circle).emoji} {circles.meta(event.circle).label}
-            </span>
-          )}
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--ink-3)', background: 'var(--bg-2)', borderRadius: 20, padding: '2px 9px' }}>
-            {event.is_public ? <><InlineIcon name="globe" />Public</> : <><InlineIcon name="lock" />Members only</>}
-          </span>
-        </div>
-        )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14, color: 'var(--ink-2)' }}>
           {timeDraft ? (
@@ -277,7 +254,7 @@ export function EventDetailModal({
               {going.length > 0 && <div style={{ marginBottom: 8 }}><div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 6 }}>{going.length} {kindMeta.goingCount}</div><PeopleChips people={going} /></div>}
               {maybe.length > 0 && <div><div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 6 }}>{maybe.length} maybe</div><PeopleChips people={maybe} /></div>}
             </>
-          ) : DESIGN_REVIEW ? (
+          ) : (
             <>
               <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
                 {rsvpBtn('going', kindMeta.goingLabel)}
@@ -289,10 +266,6 @@ export function EventDetailModal({
                 </p>
               )}
             </>
-          ) : (
-            <div style={{ fontSize: 13, color: 'var(--ink-3)' }}>
-              <Link href="/auth/login" style={{ color: 'var(--m14)', fontWeight: 600 }}>Sign in</Link> to RSVP and see who’s going.
-            </div>
           )}
         </div>
 

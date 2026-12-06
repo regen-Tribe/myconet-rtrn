@@ -8,7 +8,6 @@ import { useId, type CSSProperties } from 'react'
 import { useCircles } from '@/core/components/CirclesProvider'
 import { CIRCLE_GLYPHS, SEAL_INK, SEAL_PATH, isCircleGlyph } from './circle-glyphs'
 import { LAND_GLYPHS } from './circle-land'
-import { DESIGN_REVIEW } from '@/core/lib/instance'
 
 /** The seal for a colour and a glyph you already have (the pickers, /design). Pages use `CircleSeal`. */
 export function Seal({ color, glyph, name = 'Circle', size = 20, className, title }: {
@@ -17,7 +16,7 @@ export function Seal({ color, glyph, name = 'Circle', size = 20, className, titl
   const clip = 'seal' + useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const art = isCircleGlyph(glyph) ? CIRCLE_GLYPHS[glyph] : null
   // With the design review on, the "Of this land" drawing (circle-land.ts, decision #33), clipped to the seal
-  const land = DESIGN_REVIEW && isCircleGlyph(glyph) ? LAND_GLYPHS[glyph] : null
+  const land = isCircleGlyph(glyph) ? LAND_GLYPHS[glyph] : null
   return (
     <svg viewBox="0 0 40 40" width={size} height={size} className={['v4-seal', className].filter(Boolean).join(' ')}
       style={{ '--seal': color } as CSSProperties}

@@ -1,4 +1,4 @@
-import { DESIGN } from './instance'
+
 
 /**
  * A community's circles, from the `circles` table (each community defines its own
@@ -52,7 +52,7 @@ export function isMissingIconColumn(error: { code?: string; message?: string } |
   return error.code === 'PGRST204' || error.code === '42703' || /column.*icon|'icon' column/i.test(error.message ?? '')
 }
 
-const UNKNOWN: Omit<CircleMeta, 'label'> = { color: '#64748b', emoji: DESIGN === 'v4' ? '' : '◯', icon: null }
+const UNKNOWN: Omit<CircleMeta, 'label'> = { color: '#64748b', emoji: '', icon: null }
 
 export function circleSet(rows: Circle[]): CircleSet {
   const all = [...rows].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
@@ -61,7 +61,7 @@ export function circleSet(rows: Circle[]): CircleSet {
   const meta = (slug: CircleSlug): CircleMeta => {
     const c = bySlug.get(slug)
     // v4: no emoji in text; the circle's seal (CircleSeal) shows where it has room
-    return c ? { label: c.name, color: c.color, emoji: DESIGN === 'v4' ? '' : c.emoji, icon: c.icon ?? null } : { label: slug, ...UNKNOWN }
+    return c ? { label: c.name, color: c.color, emoji: '', icon: c.icon ?? null } : { label: slug, ...UNKNOWN }
   }
   return {
     list,

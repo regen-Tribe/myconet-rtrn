@@ -14,7 +14,7 @@ import { Slider } from '@/core/components/ui/slider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/core/components/ui/select'
 import { AvatarCropper } from '@/core/components/AvatarCropper'
 import { uploadAvatarBlob } from '@/core/lib/avatar'
-import { COMMUNITY_NAME, DESIGN, DESIGN_REVIEW, HOSTING_QUESTIONS, SECTION_VISIBILITY } from '@/core/lib/instance'
+import { COMMUNITY_NAME, HOSTING_QUESTIONS, SECTION_VISIBILITY } from '@/core/lib/instance'
 import { isJoiningOrAbove } from '@/core/lib/roles'
 import { NO_ANSWERS, hostingFacts, loadHostingAnswers, saveHostingAnswers, type HostingAnswers, type Idea } from '@/core/lib/hosting-questions'
 import { HOSTING_FIELD_GROUP, HostingQuestions, KeepPosted, type HostingGroup } from '@/modules/m01-network/HostingQuestions'
@@ -33,9 +33,6 @@ import { HomePicker } from '@/core/components/v4/HomePicker'
 import { homesOf, homesToFields } from '@/core/lib/homes'
 import { DESCRIBES, PILL_GROUPS, groupOfPill, pastel, valueList, type PillStats } from '@/core/lib/skills-interests'
 import { Globe } from '@/core/components/v4/lucide-compat'
-
-/** The design review layer (decisions #60–#64) */
-const RV = DESIGN === 'v4' && DESIGN_REVIEW
 
 const STEPS = [
   { id: 1, title: 'Basic Info',        icon: User,       description: 'Your public identity' },
@@ -300,11 +297,11 @@ function computeWizardPct(form: FormData, avatarUrl: string | null, hosting?: Ho
 /** Design review: where "Still to add" and ?add= send you (the eleven checks, plus who sees your growth) */
 const JUMPS: Pick<ProfileCheck, 'key' | 'step' | 'field'>[] = [...PROFILE_CHECKS, { key: 'growth' as ProfileCheck['key'], step: 5, field: 'pe-growth' }]
 
-const STEP_LIST = RV ? TABS : STEPS
+const STEP_LIST = TABS
 /** Each person's own eyes (SECTION_VISIBILITY, Sonia 28 Nov 2026): no wizard. The tabs are the sections, each with an
  *  eye for who sees it and its own Save; no progress bar, ticks or Previous / Save & continue */
-const EYES = RV && SECTION_VISIBILITY
-const stepOf = (b: Block) => RV ? (TABS.find(t => t.key === BLOCK_STEP[b][1])?.id ?? 0) : BLOCK_STEP[b][0]
+const EYES = SECTION_VISIBILITY
+const stepOf = (b: Block) => (TABS.find(t => t.key === BLOCK_STEP[b][1])?.id ?? 0)
 
 /** Values as names, one chip each (#89); stored one per line in values_principles */
 function ValueChips({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
@@ -340,17 +337,6 @@ function Field({ label, hint, id, children }: { label: React.ReactNode; hint?: R
 
 /** A repeatable item (an offer, a request, a travel plan): its name and a remove button, then its fields */
 function ItemCard({ title, onRemove, removeLabel, children }: { title: string; onRemove: () => void; removeLabel: string; children: React.ReactNode }) {
-  if (!RV) return (
-    <Card className="border-card-border">
-      <CardContent className="pt-4 space-y-4">
-        <div className="flex justify-between items-center">
-          <p className="font-medium">{title}</p>
-          <Button variant="ghost" size="icon" onClick={onRemove} aria-label={removeLabel}><X className="h-4 w-4" /></Button>
-        </div>
-        {children}
-      </CardContent>
-    </Card>
-  )
   return (
     <div className="pe4-item">
       <div className="pe4-item__head">
@@ -422,9 +408,7 @@ export default function ProfileWizard() {
         supabase.from('user_growth').select('fears, traumas, visibility').eq('user_id', user.id).maybeSingle(),
       ])
       // How many people list each skill and interest (counts only), for the picker's suggestions
-      if (RV) {
-        setStats(await loadPillStats(supabase))
-      }
+      setStats(await loadPillStats(supabase))
 
       // City, country and kinds of people come from profile_details() (decision #71)
       const p = profileRes.data ? { ...(profileRes.data as Record<string, any>), ...(await profileDetailsOf(supabase, user.id)) } as any : null
@@ -500,7 +484,7 @@ export default function ProfileWizard() {
       }
       // Design review: /profile/edit?add=headline opens the step with that field (the profile's next step links here),
       // ?tab=links opens a tab, &eye=1 with its eye bar open (from the profile's "change")
-      const params = RV ? new URLSearchParams(window.location.search) : null
+      const params = new URLSearchParams(window.location.search)
       if (EYES && params?.get('eye')) setEyeOpen(true)
       const add = params?.get('add')
       const tab = params?.get('tab')
@@ -521,7 +505,7 @@ export default function ProfileWizard() {
     if (!j) return
     // With the eyes, who sees your Growth is the Growth tab's eye
     if (EYES && key === 'growth') { setStep(TAB_PARAM.growth); setEyeOpen(true); return }
-    setStep(RV && FIELD_BLOCK[j.field] ? stepOf(FIELD_BLOCK[j.field]) : j.step)
+    setStep(FIELD_BLOCK[j.field] ? stepOf(FIELD_BLOCK[j.field]) : j.step)
     if (HOSTING_FIELD_GROUP[j.field]) setHqOpen(HOSTING_FIELD_GROUP[j.field])
     setForm(prev => {
       if (key === 'offer' && !prev.offers.length) return { ...prev, offers: [{ title: '', description: '', category: '', compensation_model: 'Other', price: '' }] }
@@ -632,14 +616,12 @@ export default function ProfileWizard() {
       // Sync offers: delete all then re-insert. With the design review, a shared skill is an offer too (#90)
       await supabase.from('user_offers').delete().eq('user_id', userId)
       let offers = form.offers
-      if (RV) {
-        const low = (t: string) => t.trim().toLowerCase()
-        const kept = offers.filter(o => !form.skills.some(k => low(k) === low(o.title)) || shared.some(k => low(k) === low(o.title)))
-        const added = shared.filter(k => form.skills.some(x => low(x) === low(k)) && !kept.some(o => low(o.title) === low(k)))
-          .map(k => ({ title: k, description: '', category: PILL_CATEGORY(k), compensation_model: 'Other', price: '' }))
-        offers = [...kept, ...added]
-        setForm(prev => ({ ...prev, offers }))
-      }
+      const low = (t: string) => t.trim().toLowerCase()
+      const kept = offers.filter(o => !form.skills.some(k => low(k) === low(o.title)) || shared.some(k => low(k) === low(o.title)))
+      const added = shared.filter(k => form.skills.some(x => low(x) === low(k)) && !kept.some(o => low(o.title) === low(k)))
+        .map(k => ({ title: k, description: '', category: PILL_CATEGORY(k), compensation_model: 'Other', price: '' }))
+      offers = [...kept, ...added]
+      setForm(prev => ({ ...prev, offers }))
       if (offers.length) {
         await supabase.from('user_offers').insert(
           offers.filter(o => o.title.trim()).map(o => ({
@@ -740,7 +722,7 @@ export default function ProfileWizard() {
   const StepIcon = stepData.icon
   const progress = (step / STEP_LIST.length) * 100
 
-  const V4 = DESIGN === 'v4'
+  const V4 = true
   const done = profileMissing(wizardFacts(form, avatarUrl, HOSTING_QUESTIONS && hqReady ? hq : null))
   return (
     <div className={V4 ? 'v4-page pe4' : 'p-3 sm:p-6 max-w-4xl mx-auto'}>
@@ -786,7 +768,7 @@ export default function ProfileWizard() {
       )}
 
       {/* Header (v4: page header, steps as chips with a tick when passed) */}
-      {V4 && RV && (
+      {V4 && (
         <>
           <PageHeader title="Edit profile"
             actions={EYES ? undefined : <V4Button variant="secondary" icon="check" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</V4Button>} />
@@ -811,9 +793,6 @@ export default function ProfileWizard() {
       )}
       {V4 && (
         <>
-          {!RV && <PageHeader eyebrow="Your profile" title="Edit your profile"
-            subtitle={<>Step <b>{step} of {STEP_LIST.length}</b>: {stepData.title}. Saved when you go to the next step.</>}
-            actions={<V4Button variant="secondary" icon="check" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save draft'}</V4Button>} />}
           {!EYES && <div className="pe4-bar" aria-hidden><i style={{ width: `${progress}%` }} /></div>}
           <nav className={`v4-chiprow pe4-steps${EYES ? ' pe4-steps--tabs' : ''}`} aria-label={EYES ? 'Sections of your profile' : 'Profile steps'}>
             {STEP_LIST.map(s => (
@@ -897,7 +876,7 @@ export default function ProfileWizard() {
                       }
                     </div>
                   </div>
-                  {RV && <span className="pe4-photo__badge" aria-hidden><V4Icon name="camera" size={16} /></span>}
+                  <span className="pe4-photo__badge" aria-hidden><V4Icon name="camera" size={16} /></span>
                 </label>
                 <input id="avatar-upload" type="file" accept="image/*" className="hidden" onChange={handleAvatarPick} aria-label={avatarUrl ? 'Change photo' : 'Add a photo'} />
                 <span className="pe4-photo__hint" style={{ fontSize: 12, color: 'var(--ink-4)' }}>Click photo to change</span>
@@ -915,7 +894,7 @@ export default function ProfileWizard() {
                 <Input id="pe-headline" value={form.headline} onChange={e => update('headline', e.target.value)}
                   placeholder="e.g. Permaculture designer and community builder" />
               </Field>
-              <Field label={RV ? 'What are you up to in this world?' : 'About you'}
+              <Field label="What are you up to in this world?"
                 hint={EYES ? 'A few sentences about you, your work and what brings you here' : 'Public: anyone can see your name, headline, this and your links. The rest of your profile is only for people who have signed up.'}>
                 <Textarea value={form.public_bio} onChange={e => update('public_bio', e.target.value)} rows={4} maxLength={1000}
                   placeholder={EYES ? 'e.g. I grow food and teach composting. I’m here to learn how a community runs.' : 'A few sentences about you, your work and what brings you here'} />
@@ -950,12 +929,12 @@ export default function ProfileWizard() {
               ? <p className="hq-wait">Saving these answers opens once the database is updated.</p>
               : hqError && <p className="hq-error" role="alert">{hqError}</p>
           )}
-          {on('place') && RV && (
+          {on('place') && (
             <div id="pe-city">
               <HomePicker value={homesOf(form.city, form.country)} onChange={h => { const f = homesToFields(h); setForm(prev => ({ ...prev, city: f.city ?? '', country: f.country ?? '' })) }} />
             </div>
           )}
-          {on('place') && !RV && (
+          {on('place') && false && (
             <>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -969,7 +948,7 @@ export default function ProfileWizard() {
               </div>
             </>
           )}
-          {on('types') && RV && (
+          {on('types') && (
             <div className="space-y-3" id="pe-types">
               <Label className="pe4-field__label">What best describes you?</Label>
               <div className="pp-describes">
@@ -982,7 +961,7 @@ export default function ProfileWizard() {
               </div>
             </div>
           )}
-          {on('types') && !RV && (
+          {on('types') && false && (
             <>
               <div className="space-y-3" id="pe-types">
                 <Label>Who are you in this network?</Label>
@@ -1030,7 +1009,7 @@ export default function ProfileWizard() {
               </div>
             </>
           )}
-          {on('tags') && RV && (
+          {on('tags') && (
             <div className="grid gap-8" id="pe-skills">
               <PillPicker label="What are the areas you have experience with?" hint="Pick from the groups, then tap the ones you’re excited to share: they show under Offers."
                 value={form.skills} onChange={v => update('skills', v)} stats={stats} share={{ value: shared, onChange: setShared }} />
@@ -1038,7 +1017,7 @@ export default function ProfileWizard() {
                 value={form.interests} onChange={v => update('interests', v)} stats={stats} ownExample="Mushrooms" />
             </div>
           )}
-          {on('tags') && !RV && (
+          {on('tags') && false && (
             <>
               <div className="space-y-2" id="pe-skills">
                 <Label>Skills</Label>
@@ -1056,7 +1035,7 @@ export default function ProfileWizard() {
           )}
 
           {/* ── Step 2: Values & Purpose (design review: on About, values as names) ── */}
-          {on('values') && RV && (() => {
+          {on('values') && (() => {
             const list = valueList(form.values_principles)
             return (
               <Field id="pe-values" label="Your values" hint="A word or two each, the way the community names its values. Just values; your days and habits have their own place.">
@@ -1071,13 +1050,6 @@ export default function ProfileWizard() {
           })()}
           {on('values') && (
             <>
-              {!RV && <div className="space-y-2">
-                <Label>Core Values & Principles</Label>
-                <Textarea id="pe-values" value={form.values_principles} onChange={e => update('values_principles', e.target.value)}
-                  placeholder="What principles guide your life and work? What do you stand for?"
-                  className="min-h-[150px]" />
-                <p className="text-xs text-muted-foreground">Share what matters most to you and what you believe in</p>
-              </div>}
               <Field label="What are you creating?">
                 <Textarea value={form.what_creating} onChange={e => update('what_creating', e.target.value)}
                   placeholder="The projects, visions or initiatives you’re working on"
@@ -1141,8 +1113,7 @@ export default function ProfileWizard() {
           {/* ── Step 4: Archetypes ── */}
           {on('archetypes') && (
             <>
-              {RV ? <div className="pe4-subhead"><h3 className="pe4-sub">Signs</h3><p className="pe4-field__hint">All optional. Share the ones you know.</p></div>
-                : <p className="text-muted-foreground text-sm">Share your archetypal patterns if you know them — all fields are optional.</p>}
+              <div className="pe4-subhead"><h3 className="pe4-sub">Signs</h3><p className="pe4-field__hint">All optional. Share the ones you know.</p></div>
               <div className="grid sm:grid-cols-3 gap-4">
                 {[
                   { label: 'Sun sign',    val: form.astrologySun,    key: 'astrologySun' },
@@ -1258,7 +1229,7 @@ export default function ProfileWizard() {
                   </ItemCard>
                 ))}
               </div>
-              <Button variant="outline" className={RV ? 'w-full pe4-add' : 'w-full'}
+              <Button variant="outline" className="w-full pe4-add"
                 onClick={() => update('offers', [...form.offers, { title: '', description: '', category: '', compensation_model: 'Other', price: '' }])}>
                 <Plus className="mr-2 h-4 w-4" />Add offer
               </Button>
@@ -1304,9 +1275,9 @@ export default function ProfileWizard() {
                   </ItemCard>
                 ))}
               </div>
-              <Button variant="outline" className={RV ? 'w-full pe4-add' : 'w-full'}
+              <Button variant="outline" className="w-full pe4-add"
                 onClick={() => update('requests', [...form.requests, { request_text: '', category: '', urgency: 'normal' }])}>
-                <Plus className="mr-2 h-4 w-4" />{RV ? 'Add request' : 'Add Request'}
+                <Plus className="mr-2 h-4 w-4" />Add request
               </Button>
             </>
           )}
@@ -1344,9 +1315,9 @@ export default function ProfileWizard() {
                   </ItemCard>
                 ))}
               </div>
-              <Button variant="outline" className={RV ? 'w-full pe4-add' : 'w-full'}
+              <Button variant="outline" className="w-full pe4-add"
                 onClick={() => update('placesTraveling', [...form.placesTraveling, { location: '', startDate: '', endDate: '', notes: '' }])}>
-                <Plus className="mr-2 h-4 w-4" />{RV ? 'Add travel plan' : 'Add Travel Plan'}
+                <Plus className="mr-2 h-4 w-4" />Add travel plan
               </Button>
             </>
           )}
@@ -1363,7 +1334,7 @@ export default function ProfileWizard() {
         <div className="pe4-nav">
           <V4Button variant="secondary" icon="left" onClick={() => setStep(s => s - 1)} disabled={step === 1}>Previous</V4Button>
           <V4Button onClick={handleNext} disabled={saving} icon={step === STEP_LIST.length ? 'check' : undefined}>
-            {saving ? 'Saving…' : step === STEP_LIST.length ? (RV ? 'Save' : 'Save and finish') : RV ? <>Save & continue <V4Icon name="right" size={16} /></> : <>Next: {STEP_LIST[step]?.title} <V4Icon name="right" size={15} /></>}
+            {saving ? 'Saving…' : step === STEP_LIST.length ? ('Save') : <>Save & continue <V4Icon name="right" size={16} /></>}
           </V4Button>
         </div>
       ) : (

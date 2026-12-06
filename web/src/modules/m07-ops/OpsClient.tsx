@@ -25,20 +25,16 @@ import { DeliverablesTab } from './DeliverablesTab'
 import { UpdatesTab } from './UpdatesTab'
 import { CirclesTab } from './CirclesTab'
 import { PermissionNoticeModal } from './PermissionNoticeModal'
-import { NewTaskModal } from './NewTaskModal'
 import { fmtTaskWhen, isTaskOverdue, taskDate } from '@/core/lib/tasks'
 import { DraftSwipe } from './DraftSwipe'
 import type { Project, Deliverable, ProjectUpdate, SubscriberProfile, AgentSuggestion, PmAction } from './types'
 import { ToDecidePanel } from './DecisionList'
 import type { DecisionRow } from './lib/decisions'
-import { NameTag } from './NameTag'
 import { TaskModal, onTaskChange, type TaskPerson, type TaskProjectOption, type TaskTeamOption } from './TaskModal'
 import { PriorityPicker } from './Priority'
 import { TagPills, tagSuggestions } from './TagPicker'
 import { ProjectModal } from './ProjectModal'
-import { modLabel } from '@/core/lib/module-label'
-import { DESIGN, DESIGN_REVIEW } from '@/core/lib/instance'
-import { Button, Chip, ChipRow, Count, PageHeader, InlineIcon, Icon } from '@/core/components/v4'
+import { Button, Count, PageHeader, InlineIcon, Icon } from '@/core/components/v4'
 import { CircleFilter, parseCircleParam, setCircleParam } from '@/core/components/v4/CircleFilter'
 import { rememberSectionUrl } from '@/core/lib/section-return'
 import './ops-v4.css'
@@ -85,215 +81,6 @@ interface OpsClientProps {
 }
 
 type OpsTab = 'board' | 'tasks' | 'updates' | 'circles'
-
-// ─── Stat Card ───────────────────────────────────────────────────────────────
-
-function StatCard({ label, value, delta, valueColor = 'var(--ink)', onClick, active }: {
-  label: string; value: string | number; delta: string; valueColor?: string
-  onClick?: () => void; active?: boolean
-}) {
-  if (DESIGN === 'v4') {
-    const body = <><small>{label}</small><b style={{ color: valueColor }}>{value}</b><span>{delta}</span></>
-    return onClick
-      ? <button type="button" className={`v4-stat v4-stat--click${active ? ' on' : ''}`} onClick={onClick} aria-pressed={active}>{body}</button>
-      : <div className="v4-stat">{body}</div>
-  }
-  return (
-    <div
-      onClick={onClick}
-      style={{
-        background: active ? 'color-mix(in srgb, #f59e0b 10%, var(--surface))' : 'var(--surface)',
-        border: `1px solid ${active ? '#f59e0b' : 'var(--rule)'}`,
-        borderRadius: 10, padding: '14px 16px',
-        cursor: onClick ? 'pointer' : 'default',
-        transition: 'border-color 120ms, background 120ms',
-      }}
-    >
-      <div style={{ fontFamily: 'var(--mono)', fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-3)', marginBottom: 4 }}>
-        {label}
-      </div>
-      <div style={{ fontFamily: 'var(--mono)', fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em', color: valueColor }}>
-        {value}
-      </div>
-      <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 2 }}>{delta}</div>
-    </div>
-  )
-}
-
-// ─── Project Kanban Card ─────────────────────────────────────────────────────
-
-function ProjectKanbanCard({
-  project, subtaskCount, doneCount, canMove, subscribers, leadName, teamName,
-  onDragStart, onDragEnd, onBlockedDrag, isDragging,
-}: {
-  project: Project; subtaskCount: number; doneCount: number; canMove: boolean
-  /** The circle team it belongs to, if any (v4.37.0) */
-  teamName?: string | null
-  subscribers: SubscriberProfile[]
-  leadName: string | null
-  onDragStart?: (id: string) => void; onDragEnd?: () => void; isDragging?: boolean
-  /** Called when the user tries to drag a card they can't move. */
-  onBlockedDrag?: () => void
-}) {
-  const circles = useCircles()
-  const circleMeta = circles.has(project.circle) ? circles.meta(project.circle) : null
-  const accent = circleMeta?.color ?? 'var(--m7)'
-
-  const deadline = project.deadline ? new Date(project.deadline + 'T00:00:00') : null
-  const today = new Date(); today.setHours(0, 0, 0, 0)
-  const isOverdue = deadline && deadline < today && project.status !== 'done'
-
-  // Format subscriber names: "Oscar · Vaipunu · +3"
-  const subNames = subscribers.map(s => s.first_name ?? s.username ?? 'Member')
-
-  return (
-    <Link href={`/operations/${project.id}`} style={{ textDecoration: 'none', display: 'block', marginBottom: 8 }}>
-      <div
-        // Blocked cards stay draggable so the attempt can explain itself
-        className="ops-card"
-        draggable={canMove || !!onBlockedDrag}
-        onDragStart={(e) => {
-          if (!canMove) { e.preventDefault(); onBlockedDrag?.(); return }
-          e.dataTransfer.effectAllowed = 'move'
-          e.dataTransfer.setData('text/plain', project.id)
-          onDragStart?.(project.id)
-        }}
-        onDragEnd={canMove ? () => onDragEnd?.() : undefined}
-        title={canMove ? undefined : "You can't move this card — drag it to see why"}
-        style={{
-          background: 'var(--surface)', border: '1px solid var(--rule)',
-          borderLeft: `3px solid ${accent}`, borderRadius: 8,
-          padding: '10px 12px', boxShadow: 'var(--shadow-sm)',
-          cursor: canMove ? 'grab' : 'pointer',
-          opacity: isDragging ? 0.5 : 1,
-        }}
-      >
-        <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4, color: 'var(--ink)', lineHeight: 1.35 }}>
-          {project.title}
-        </div>
-
-        {/* Lead name */}
-        {leadName && (
-          <div style={{ fontSize: 10, color: 'var(--ink-3)', marginBottom: 4, fontFamily: 'var(--mono)' }}>
-            Led by <span style={{ color: 'var(--ink-2)', fontWeight: 600 }}>{leadName}</span>
-          </div>
-        )}
-
-        {circleMeta && (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 9, fontWeight: 600, color: circleMeta.color, background: `${circleMeta.color}15`, padding: '1px 6px', borderRadius: 20, marginBottom: 5 }}>
-            {circleMeta.emoji} {circleMeta.label}
-          </div>
-        )}
-        {teamName && (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 9, fontWeight: 600, color: 'var(--ink-3)', background: 'var(--bg-2)', padding: '1px 6px', borderRadius: 20, marginBottom: 5, marginLeft: circleMeta ? 4 : 0 }}>
-            {teamName}
-          </div>
-        )}
-
-        {project.description && (
-          <p style={{
-            fontSize: 11, color: 'var(--ink-3)', margin: '0 0 6px', lineHeight: 1.4,
-            display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-          }}>
-            {project.description}
-          </p>
-        )}
-
-        {/* Subscriber names */}
-        {subNames.length > 0 && (
-          <div style={{ fontSize: 10, color: 'var(--ink-3)', marginBottom: 6, lineHeight: 1.4 }}>
-            <span style={{ color: 'var(--ink-4)' }}>Watching: </span>
-            <span style={{ color: 'var(--ink-2)', fontWeight: 500 }}>
-              {subNames.slice(0, 3).join(' · ')}
-              {subNames.length > 3 && <span style={{ color: 'var(--ink-4)' }}> · +{subNames.length - 3}</span>}
-            </span>
-          </div>
-        )}
-
-        {/* Footer row: subtasks + deadline */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, flexWrap: 'wrap', gap: 4 }}>
-          <span style={{ fontFamily: 'var(--mono)', fontSize: 10, color: 'var(--ink-4)' }}>
-            {subtaskCount === 0 ? 'no tasks' : `${doneCount}/${subtaskCount} done`}
-          </span>
-          {deadline && (
-            <span style={{
-              fontFamily: 'var(--mono)', fontSize: 9, fontWeight: 600,
-              color: isOverdue ? '#ef4444' : 'var(--ink-4)',
-              background: isOverdue ? '#fef2f2' : 'transparent',
-              padding: isOverdue ? '1px 4px' : 0, borderRadius: 4,
-            }}>
-              {deadline.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-            </span>
-          )}
-        </div>
-      </div>
-    </Link>
-  )
-}
-
-// ─── Task Kanban Card ────────────────────────────────────────────────────────
-// A task with no project (v4.34.0): on the main board on its own, tagged with its circle. It opens in its pop-up
-// right here on the board.
-
-function TaskKanbanCard({ task, canMove, onOpen, projectTitle, onDragStart, onDragEnd, onBlockedDrag, isDragging, onApproved, onDeclined }: {
-  task: Deliverable; canMove: boolean; onOpen: () => void
-  /** In the All tasks view: the project it's in */
-  projectTitle?: string | null
-  /** A draft was approved or declined from its pill */
-  onApproved?: () => void; onDeclined?: () => void
-  onDragStart?: (id: string) => void; onDragEnd?: () => void; onBlockedDrag?: () => void; isDragging?: boolean
-}) {
-  const circles = useCircles()
-  const meta = task.circle && circles.has(task.circle) ? circles.meta(task.circle) : null
-  const late = isTaskOverdue(task.due_date, task.due_time, task.status)
-  return (
-    <div
-      role="button" tabIndex={0} aria-label={task.title}
-      onClick={onOpen}
-      onKeyDown={e => { if (e.key === 'Enter') onOpen() }}
-      style={{ display: 'block', marginBottom: 8 }}
-    >
-      <div
-        className="ops-card"
-        draggable={canMove || !!onBlockedDrag}
-        onDragStart={(e) => {
-          if (!canMove) { e.preventDefault(); onBlockedDrag?.(); return }
-          e.dataTransfer.effectAllowed = 'move'
-          e.dataTransfer.setData('text/plain', `task:${task.id}`)
-          onDragStart?.(`task:${task.id}`)
-        }}
-        onDragEnd={canMove ? () => onDragEnd?.() : undefined}
-        title={canMove ? undefined : "You can't move this card — drag it to see why"}
-        style={{
-          background: 'var(--surface)', border: '1px solid var(--rule)',
-          borderLeft: `3px solid ${meta?.color ?? 'var(--m7)'}`, borderRadius: 8,
-          padding: '8px 12px', boxShadow: 'var(--shadow-sm)',
-          cursor: canMove ? 'grab' : 'pointer', opacity: isDragging ? 0.5 : 1,
-        }}
-      >
-        <div style={{ fontSize: 12.5, fontWeight: 500, marginBottom: 5, color: 'var(--ink)', lineHeight: 1.35 }}>
-          {task.needs_review && <DraftSwipe taskId={task.id} canDecide={canMove} onApproved={onApproved} onDeclined={onDeclined} />}{task.title}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <PriorityPicker taskId={task.id} priority={task.priority} canEdit={canMove} />
-          {projectTitle && <span title="Part of task" style={{ fontSize: 9, fontWeight: 600, color: 'var(--ink-3)', background: 'var(--bg-2)', border: '1px solid var(--rule)', padding: '0 6px', borderRadius: 20, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>▣ {projectTitle}</span>}
-          {meta && (
-            <span style={{ fontSize: 9, fontWeight: 600, color: meta.color, background: `${meta.color}15`, padding: '1px 6px', borderRadius: 20 }}>
-              {meta.emoji} {meta.label}
-            </span>
-          )}
-          {task.assignee_username && <span style={{ fontSize: 10, color: 'var(--ink-3)', fontFamily: 'var(--mono)' }}>@{task.assignee_username}</span>}
-          {!task.assignee_id && task.assignee_name && <NameTag name={task.assignee_name} style={{ fontSize: 10, color: 'var(--ink-3)', fontFamily: 'var(--mono)' }} />}
-          {task.due_date && (
-            <span style={{ fontFamily: 'var(--mono)', fontSize: 9, fontWeight: 600, color: late ? '#ef4444' : 'var(--ink-4)', marginLeft: 'auto' }}>
-              {fmtTaskWhen(task.due_date, task.due_time)}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
 
 // ─── v4 cards (Task board, v4.62.0) ──────────────────────────────────────────
 // On screen a project is a "task" and its deliverables are its "subtasks" (LEXICON, 20 Nov); a deliverable with no
@@ -511,7 +298,6 @@ export default function OpsClient({
     if (change.kind === 'deleted') setBoardTasks(prev => prev.filter(x => x.id !== change.id))
     else setBoardTasks(prev => prev.some(x => x.id === change.task.id) ? prev.map(x => (x.id === change.task.id ? { ...x, ...change.task } : x)) : [...prev, change.task])
   }), [])
-  const draftCount = boardTasks.filter(d => d.needs_review).length
   const projectsById = new Map(boardProjects.map(p => [p.id, p]))
   // Who may change a task: its project's leads, or for a task with no project the same rule by its circle
   // (core/lib/ops-permissions.ts; the database checks it again)
@@ -574,10 +360,6 @@ export default function OpsClient({
       router.refresh()
     }
   }
-
-  const sprintLabel = sprintName ?? 'Operations'
-  const onTrackCount = boardTasks.filter(d => d.status === 'in_progress').length
-  const totalProjects = boardProjects.filter(p => !p.is_chores && ['backlog', 'in_progress', 'review'].includes(p.status)).length
 
   const subtasksByProject = new Map<string, { total: number; done: number }>()
   for (const d of boardTasks) {
@@ -676,105 +458,22 @@ export default function OpsClient({
     BOARD_COLUMNS.map(col => [col.key, filteredTasks.filter(t => t.status === col.key)])
   )
 
-  function tabStyle(tab: typeof activeTab): React.CSSProperties {
-    const isActive = activeTab === tab
-    return {
-      fontSize: 13, fontWeight: isActive ? 600 : 400,
-      color: isActive ? 'var(--ink)' : 'var(--ink-3)',
-      padding: '8px 14px', background: 'none', border: 'none',
-      borderBottom: isActive ? '2px solid var(--m7)' : '2px solid transparent',
-      cursor: 'pointer', marginBottom: -1, transition: 'color 120ms', outline: 'none',
-    }
-  }
-
   return (
-    <div className={DESIGN === 'v4' ? 'v4-page v4-page--wide v4-ops' : undefined} style={DESIGN === 'v4' ? undefined : { padding: '26px 32px 60px' }}>
+    <div className="v4-page v4-page--wide v4-ops">
 
-{DESIGN === 'v4' ? (
-        <PageHeader eyebrow={sprintName ? `Working together · ${sprintName}` : 'Working together'} title={DESIGN_REVIEW ? 'Operations' : 'Task board'}
+<PageHeader eyebrow={sprintName ? `Working together · ${sprintName}` : 'Working together'} title="Operations"
           subtitle={<><b>{activeCount} task{activeCount !== 1 ? 's' : ''} on the go</b> · {deliverableCount - doneCount} open subtask{deliverableCount - doneCount !== 1 ? 's' : ''} · {doneCount} done</>}
           actions={<>
             {/* One button (Oscar: "it should just be one button of new task"): the task window, empty, over the board */}
-            {isAdmin && <Button variant={DESIGN_REVIEW ? 'primary' : 'next'} icon="plus" onClick={() => setNewTask(true)}>New task</Button>}
-            {canPropose && !isAdmin && <Button variant={DESIGN_REVIEW ? 'primary' : 'next'} href="/operations/new">Suggest a task</Button>}
+            {isAdmin && <Button variant="primary" icon="plus" onClick={() => setNewTask(true)}>New task</Button>}
+            {canPropose && !isAdmin && <Button variant="primary" href="/operations/new">Suggest a task</Button>}
             {/* Read-only before joining, and saying how that changes (decisions #73, #79) */}
-            {DESIGN_REVIEW && !canPropose && !isAdmin && <Button variant="quiet" href={userId ? '/join' : '/auth/signup'}>{userId ? 'Suggest tasks once you’ve joined · Start joining' : 'Create account to help'}</Button>}
+            {!canPropose && !isAdmin && <Button variant="quiet" href={userId ? '/join' : '/auth/signup'}>{userId ? 'Suggest tasks once you’ve joined · Start joining' : 'Create account to help'}</Button>}
           </>} />
-) : (<>
-      {/* ── Page Head ─────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24, gap: 16, flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'color-mix(in srgb, var(--m7) 10%, var(--surface))', color: 'var(--m7)', fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '3px 10px', borderRadius: 20, marginBottom: 10 }}>
-            {modLabel('07', 'Operations', 'Module')}
-          </div>
-          <h1 style={{ fontFamily: 'var(--display)', fontSize: 28, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.1, margin: '0 0 8px' }}>
-            {sprintLabel}
-          </h1>
-          <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0 }}>
-            {activeCount} active · {deliverableCount} task{deliverableCount !== 1 ? 's' : ''} · {doneCount} done
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {/* Propose project — visible to joining+ non-admins */}
-          {canPropose && !isAdmin && (
-            <Link href="/operations/new" style={{
-              fontSize: 13, fontWeight: 500, color: 'var(--ink-2)',
-              background: 'var(--surface)', border: '1px solid var(--rule)',
-              borderRadius: 8, padding: '8px 16px', cursor: 'pointer',
-              textDecoration: 'none', whiteSpace: 'nowrap', display: 'inline-block',
-            }}>
-              + Suggest a project
-            </Link>
-          )}
-          {/* One-off task for a circle — the same people who can add tasks */}
-          {isAdmin && (
-            <button onClick={() => setNewTask(true)} style={{
-              fontSize: 13, fontWeight: 600, color: 'var(--m7)', background: 'var(--surface)',
-              border: '1px solid color-mix(in srgb, var(--m7) 40%, var(--rule))', borderRadius: 8, padding: '8px 16px',
-              cursor: 'pointer', whiteSpace: 'nowrap',
-            }}>
-              + Task
-            </button>
-          )}
-          {/* Create project — visible to ops admins */}
-          {isAdmin && (
-            <Link href="/operations/new" style={{
-              fontSize: 13, fontWeight: 600, color: '#fff', background: 'var(--m7)',
-              border: 'none', borderRadius: 8, padding: '8px 16px',
-              cursor: 'pointer', textDecoration: 'none', whiteSpace: 'nowrap', display: 'inline-block',
-            }}>
-              + Project
-            </Link>
-          )}
-        </div>
-      </div>
-</>)}
 
       {/* ── Stat Cards (v4: the summary line in the header, Late and Drafts as chips) ── */}
-      {DESIGN !== 'v4' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10, marginBottom: 18 }}>
-        <StatCard label="Active" value={activeCount} delta={`+${activeCount} this sprint`} />
-        <StatCard label="Tasks" value={deliverableCount} delta={`${doneCount} done · ${deliverableCount - doneCount} to go`} />
-        <StatCard label="On track" value={onTrackCount} valueColor="var(--m5)" delta="across active tasks" />
-        <StatCard
-          label="At risk" value={atRiskCount}
-          valueColor={atRiskCount > 0 ? '#f59e0b' : 'var(--ink)'}
-          delta={atRiskCount === 0 ? 'no late items' : `${atRiskCount} overdue · click to filter`}
-          active={overdueOnly}
-          onClick={atRiskCount > 0 ? () => { setOverdueOnly(v => !v); setActiveTab('board') } : undefined}
-        />
-        <StatCard label="Tasks" value={totalProjects} delta={`${totalProjects} total`} />
-        {draftCount > 0 && (
-          <StatCard
-            label="Drafts" value={draftCount} valueColor="#b45309"
-            delta="tasks to confirm · click to see" active={activeTab === 'tasks' && draftsOnly}
-            onClick={() => { setDraftsOnly(true); setActiveTab('tasks') }}
-          />
-        )}
-      </div>}
 
-{DESIGN_REVIEW ? (
-        <div className="ops5-toolbar">
+<div className="ops5-toolbar">
           {/* Design review: one row. What the page shows (views) on the left; the lists that need someone on the right */}
           <span className="v4-seg" role="group" aria-label="View">
             <button type="button" aria-pressed={activeTab === 'board'} className={activeTab === 'board' ? 'on' : ''} onClick={() => setActiveTab('board')}><Icon name="board" size={16} />Board</button>
@@ -798,59 +497,19 @@ export default function OpsClient({
           {/* Drafts to confirm lives in one place, the yellow panel below the toolbar (decision #48) */}
           {/* Later is a board column since v4.123.0 (Oscar), so no Ideas for later button here */}
         </div>
-) : DESIGN === 'v4' ? (
-        <ChipRow>
-          {/* One row for what the page shows: the board of tasks, the board of every subtask, the list, … */}
-          <Chip on={activeTab === 'board' && view === 'projects'} onClick={() => { setActiveTab('board'); pickView('projects') }}>Tasks</Chip>
-          <Chip on={activeTab === 'board' && view === 'tasks'} onClick={() => { setActiveTab('board'); pickView('tasks') }}>All subtasks</Chip>
-          <Chip on={activeTab === 'tasks'} onClick={() => setActiveTab('tasks')}>List</Chip>
-          <Chip on={activeTab === 'updates'} onClick={() => setActiveTab('updates')}>Updates</Chip>
-          <Chip on={activeTab === 'circles'} onClick={() => setActiveTab('circles')}>Circles</Chip>
-          {draftCount > 0 && (
-            <Chip on={activeTab === 'tasks' && draftsOnly} count={draftCount} onClick={() => { setDraftsOnly(true); setActiveTab('tasks') }}>Drafts to confirm</Chip>
-          )}
-        </ChipRow>
-) : (<>
-      {/* ── Tab Row ───────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--rule)', marginBottom: 18 }}>
-        <button onClick={() => setActiveTab('board')} style={tabStyle('board')}>Board</button>
-        <button onClick={() => setActiveTab('tasks')} style={tabStyle('tasks')}>Tasks</button>
-        <button onClick={() => setActiveTab('updates')} style={tabStyle('updates')}>Updates</button>
-        <button onClick={() => setActiveTab('circles')} style={tabStyle('circles')}>Circles</button>
-      </div>
-</>)}
 
       {/* ── Board ─────────────────────────────────────────────────────── */}
       {activeTab === 'board' && (
         <>
           {/* Overdue filter banner */}
-          {overdueOnly && DESIGN !== 'v4' && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 10,
-              background: 'color-mix(in srgb, #f59e0b 10%, var(--surface))',
-              border: '1px solid #f59e0b', borderRadius: 8,
-              padding: '8px 14px', marginBottom: 12,
-            }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: '#b45309' }}><InlineIcon name="alert" />Showing only tasks with late subtasks</span>
-              <button
-                onClick={() => setOverdueOnly(false)}
-                style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 600, color: '#b45309', background: 'none', border: 'none', cursor: 'pointer', padding: '2px 6px' }}
-              >
-                Clear filter <InlineIcon name="x" />
-              </button>
-            </div>
-          )}
-{DESIGN === 'v4' ? (
-          <>
-          {DESIGN_REVIEW && filtersOpen && <div className="ops5-backdrop" onClick={() => setFiltersOpen(false)} aria-hidden="true" />}
-          <div className={`v4-opsfilters ops4-filters${DESIGN_REVIEW ? ' ops5-sheet' : ''}${filtersOpen ? ' ops5-sheet--open' : ''}`} role={DESIGN_REVIEW && filtersOpen ? 'dialog' : undefined} aria-label={DESIGN_REVIEW ? 'Filter the board' : undefined}>
-            {DESIGN_REVIEW && <div className="ops5-sheet__head"><b>Filter the board</b><button type="button" className="v4-btn v4-btn--primary v4-btn--sm" onClick={() => setFiltersOpen(false)}>Done</button></div>}
-            {DESIGN_REVIEW && (
-              <span className="v4-seg ops5-cards" role="group" aria-label="Cards on the board">
+<>
+          {filtersOpen && <div className="ops5-backdrop" onClick={() => setFiltersOpen(false)} aria-hidden="true" />}
+          <div className={`v4-opsfilters ops4-filters ops5-sheet${filtersOpen ? ' ops5-sheet--open' : ''}`} role={filtersOpen ? 'dialog' : undefined} aria-label="Filter the board">
+            <div className="ops5-sheet__head"><b>Filter the board</b><button type="button" className="v4-btn v4-btn--primary v4-btn--sm" onClick={() => setFiltersOpen(false)}>Done</button></div>
+            <span className="v4-seg ops5-cards" role="group" aria-label="Cards on the board">
                 <button type="button" aria-pressed={view === 'projects'} className={view === 'projects' ? 'on' : ''} onClick={() => pickView('projects')}>Tasks</button>
                 <button type="button" aria-pressed={view === 'tasks'} className={view === 'tasks' ? 'on' : ''} onClick={() => pickView('tasks')}>All subtasks</button>
               </span>
-            )}
             <CircleFilter
               options={circles.slugs.map(c => ({ slug: c, label: circles.meta(c).label, color: circles.meta(c).color, count: circleCount(c) }))}
               value={selectedCircles} onChange={pickCircles} mine={myCircles}
@@ -890,19 +549,14 @@ export default function OpsClient({
                 {[...new Set([...usedTags, ...(tagFilter ? [tagFilter] : [])])].map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             )}
-            {!DESIGN_REVIEW && (
-              <button type="button" aria-pressed={focus} className={`v4-chip${focus ? ' v4-chip--on' : ''}`} onClick={() => setFocus(f => !f)} title="Only To do, In progress, Review and Done">
-                Focus{focus && <> <InlineIcon name="x" label="Show every column" /></>}
-              </button>
-            )}
             {atRiskCount > 0 && (
               <button type="button" aria-pressed={overdueOnly} className={`v4-chip ops4-latechip${overdueOnly ? ' v4-chip--on' : ''}`} onClick={() => setOverdueOnly(v => !v)}>
-                {DESIGN_REVIEW && <Icon name="alert" size={14} />}{atRiskCount} late{overdueOnly && <> <InlineIcon name="x" label="Clear" /></>}
+                <Icon name="alert" size={14} />{atRiskCount} late{overdueOnly && <> <InlineIcon name="x" label="Clear" /></>}
               </button>
             )}
             <span className="ops4-spacer" />
             {/* Everything · I lead · I'm in · I watch: from joining member (decision #73) */}
-            {userId && (!DESIGN_REVIEW || canPropose) && (
+            {userId && canPropose && (
               <span className="v4-seg" role="group" aria-label="My role">
                 {(['all', 'lead', 'member', 'subscriber'] as const).map(r => (
                   <button key={r} type="button" aria-pressed={myRole === r} className={myRole === r ? 'on' : ''} onClick={() => setMyRole(r)}>
@@ -913,77 +567,11 @@ export default function OpsClient({
             )}
           </div>
           </>
-) : (<>
-          {/* Filters */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
-            {/* What the board shows: projects (and tasks with no project yet), or every task */}
-            <div role="tablist" aria-label="Board view" style={{ display: 'inline-flex', alignSelf: 'flex-start', background: 'var(--bg-2)', border: '1px solid var(--rule)', borderRadius: 9, padding: 2, gap: 2 }}>
-              {([['projects', 'Tasks'], ['tasks', 'All subtasks']] as const).map(([v, label]) => (
-                <button key={v} role="tab" aria-selected={view === v} onClick={() => pickView(v)} style={{
-                  fontSize: 12, fontWeight: 600, padding: '5px 12px', borderRadius: 7, border: 'none', cursor: 'pointer',
-                  background: view === v ? 'var(--surface)' : 'transparent', color: view === v ? 'var(--ink)' : 'var(--ink-3)',
-                  boxShadow: view === v ? '0 1px 2px rgba(0,0,0,.08)' : 'none',
-                }}>{label}</button>
-              ))}
-            </div>
-            {/* Circle filter */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '0.07em', fontFamily: 'var(--mono)', marginRight: 2 }}>Circle</span>
-              {[null, ...circles.slugs].map(circle => {
-                const meta = circle ? circles.meta(circle) : null
-                const isActive = selectedCircle === circle
-                return (
-                  <button
-                    key={circle ?? 'all'}
-                    onClick={() => pickCircles(circle ? [circle] : [])}
-                    style={{
-                      fontSize: 11, fontWeight: isActive ? 700 : 400,
-                      color: isActive ? (meta?.color ?? 'var(--m7)') : 'var(--ink-3)',
-                      background: isActive ? (meta ? `${meta.color}18` : 'color-mix(in srgb, var(--m7) 12%, var(--surface))') : 'var(--bg-2)',
-                      border: `1px solid ${isActive ? (meta?.color ?? 'var(--m7)') : 'var(--rule)'}`,
-                      borderRadius: 20, padding: '3px 10px', cursor: 'pointer', outline: 'none',
-                      transition: 'all 120ms',
-                    }}
-                  >
-                    {meta ? `${meta.emoji} ${meta.label}` : 'All'}
-                  </button>
-                )
-              })}
-            </div>
 
-            {/* My role filter — only when logged in */}
-            {userId && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--ink-4)', textTransform: 'uppercase', letterSpacing: '0.07em', fontFamily: 'var(--mono)', marginRight: 2 }}>My role</span>
-                {(['all', 'lead', 'member', 'subscriber'] as const).map(role => {
-                  const isActive = myRole === role
-                  const labels: Record<typeof role, string> = { all: 'All', lead: 'Lead', member: 'Member', subscriber: 'Watching' }
-                  return (
-                    <button
-                      key={role}
-                      onClick={() => setMyRole(role)}
-                      style={{
-                        fontSize: 11, fontWeight: isActive ? 700 : 400,
-                        color: isActive ? 'var(--m7)' : 'var(--ink-3)',
-                        background: isActive ? 'color-mix(in srgb, var(--m7) 12%, var(--surface))' : 'var(--bg-2)',
-                        border: `1px solid ${isActive ? 'var(--m7)' : 'var(--rule)'}`,
-                        borderRadius: 20, padding: '3px 10px', cursor: 'pointer', outline: 'none',
-                        transition: 'all 120ms',
-                      }}
-                    >
-                      {labels[role]}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-</>)}
-
-        {(!DESIGN_REVIEW || decisions.some(r => r.can_decide || r.can_edit) || pmActions.some(a => canDecide(a.circle))) && (
+        {(decisions.some(r => r.can_decide || r.can_edit) || pmActions.some(a => canDecide(a.circle))) && (
           <ToDecidePanel rows={decisions} actions={pmActions} options={{ people, projectOptions, teams }} canDecide={canDecide} circle={selectedCircles} />
         )}
-        <div className={DESIGN === 'v4' ? `ops4-board${focus ? ' ops4-board--focus' : ''}` : undefined} style={DESIGN === 'v4' ? undefined : { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+        <div className={`ops4-board${focus ? ' ops4-board--focus' : ''}`}>
           {columns.map(col => {
             const cards = grouped[col.key] ?? []
             const taskCards = groupedTasks[col.key] ?? []
@@ -1015,7 +603,7 @@ export default function OpsClient({
                 }}
               >
                 <div className="ops4-colhead" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>{col.label}{DESIGN === 'v4' && !DESIGN_REVIEW && col.key === 'paused' && <small className="ops4-colnote"> · not for a task of its own</small>}{DESIGN_REVIEW && col.key === 'paused' && <span className="ops5-hint" title="For tasks with subtasks. A task of its own can't be paused." aria-label="For tasks with subtasks. A task of its own can't be paused."><Icon name="info" size={14} /></span>}</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>{col.label}{col.key === 'paused' && <span className="ops5-hint" title="For tasks with subtasks. A task of its own can't be paused." aria-label="For tasks with subtasks. A task of its own can't be paused."><Icon name="info" size={14} /></span>}</span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontFamily: 'var(--mono)', fontSize: 10, color: 'var(--ink-3)' }}>{cards.length + taskCards.length}</span>
                     <div style={{ width: 6, height: 6, borderRadius: '50%', background: col.color }} />
@@ -1023,7 +611,7 @@ export default function OpsClient({
                 </div>
 
                 {cards.length + taskCards.length === 0 ? (
-                  <div className="ops4-empty" style={DESIGN === 'v4' ? undefined : { fontSize: 11, color: 'var(--ink-4)', padding: '12px 4px', textAlign: 'center' }}>{DESIGN === 'v4' ? (col.key === 'pending' ? 'No task ideas' : col.key === 'paused' ? 'Nothing paused' : 'Nothing here') : 'Empty'}</div>
+                  <div className="ops4-empty">{(col.key === 'pending' ? 'No task ideas' : col.key === 'paused' ? 'Nothing paused' : 'Nothing here')}</div>
                 ) : (
                   cards.map(p => {
                     const stats = subtasksByProject.get(p.id) ?? { total: 0, done: 0 }
@@ -1031,41 +619,23 @@ export default function OpsClient({
                     const leadId = p.lead_user_id ?? p.created_by ?? ''
                     const leadProf = userProfiles[leadId]
                     const leadName = leadProf?.first_name ?? leadProf?.username ?? null
-                    if (DESIGN === 'v4') {
-                      // The lead first, then whoever has a subtask on it
-                      const seen = new Set<string>()
-                      const people: Person[] = []
-                      const add = (id: string | null | undefined, name: string | null | undefined) => {
-                        const k = id ?? name ?? ''
-                        if (!name || seen.has(k)) return
-                        seen.add(k); people.push({ id, name })
-                      }
-                      if (leadName) add(leadId, leadName)
-                      for (const d of boardTasks) if (d.project_id === p.id) add(d.assignee_id, d.user_profiles?.first_name ?? d.assignee_username ?? (!d.assignee_id ? d.assignee_name : null))
-                      return (
-                        <V4ProjectCard
-                          key={p.id} project={p} subtaskCount={stats.total} doneCount={stats.done}
-                          canMove={canMoveProject(p, userId, userRole, leadCircles, circles)}
-                          people={people} watchers={subs}
-                          teamName={teams.find(t => t.id === p.team_id)?.name ?? null}
-                          onOpen={() => setOpenProject(p)}
-                          onDragStart={(id) => setDraggingId(id)}
-                          onBlockedDrag={userId ? () => setNotice(projectEditBlock(p, userId, userRole, leadCircles, circles)) : undefined}
-                          onDragEnd={() => { setDraggingId(null); setDropTarget(null) }}
-                          isDragging={draggingId === p.id}
-                        />
-                      )
+                    // The lead first, then whoever has a subtask on it
+                    const seen = new Set<string>()
+                    const people: Person[] = []
+                    const add = (id: string | null | undefined, name: string | null | undefined) => {
+                      const k = id ?? name ?? ''
+                      if (!name || seen.has(k)) return
+                      seen.add(k); people.push({ id, name })
                     }
+                    if (leadName) add(leadId, leadName)
+                    for (const d of boardTasks) if (d.project_id === p.id) add(d.assignee_id, d.user_profiles?.first_name ?? d.assignee_username ?? (!d.assignee_id ? d.assignee_name : null))
                     return (
-                      <ProjectKanbanCard
-                        key={p.id}
-                        project={p}
-                        subtaskCount={stats.total}
-                        doneCount={stats.done}
+                      <V4ProjectCard
+                        key={p.id} project={p} subtaskCount={stats.total} doneCount={stats.done}
                         canMove={canMoveProject(p, userId, userRole, leadCircles, circles)}
-                        subscribers={subs}
-                        leadName={leadName}
+                        people={people} watchers={subs}
                         teamName={teams.find(t => t.id === p.team_id)?.name ?? null}
+                        onOpen={() => setOpenProject(p)}
                         onDragStart={(id) => setDraggingId(id)}
                         onBlockedDrag={userId ? () => setNotice(projectEditBlock(p, userId, userRole, leadCircles, circles)) : undefined}
                         onDragEnd={() => { setDraggingId(null); setDropTarget(null) }}
@@ -1074,7 +644,7 @@ export default function OpsClient({
                     )
                   }).concat(taskCards.map(t => {
                     const p = taskRef(t)
-                    const Card = DESIGN === 'v4' ? V4TaskCard : TaskKanbanCard
+                    const Card = V4TaskCard
                     return (
                       <Card
                         key={t.id}
@@ -1096,11 +666,9 @@ export default function OpsClient({
             )
           })}
         </div>
-        {DESIGN === 'v4' && (
-          <p className="ops4-hint">
+        <p className="ops4-hint">
             {userId ? 'Drag a card to move it. Only a task’s lead or its circle’s lead can move it. A task of its own can’t be paused.' : 'Open a card to see more.'}
           </p>
-        )}
         </>
       )}
 
@@ -1134,7 +702,7 @@ export default function OpsClient({
       )}
 
       <PermissionNoticeModal notice={notice} directory={circleDirectory} onClose={() => setNotice(null)} />
-      {newTask && (DESIGN === 'v4' ? (
+      {newTask && (
         <TaskModal
           task={{
             id: '', title: '', status: 'backlog', project_id: null, assignee_id: null, due_date: null, progress: 0,
@@ -1151,13 +719,7 @@ export default function OpsClient({
           onSaved={t => { setBoardTasks(prev => [...prev, t]); setNewTask(false); router.refresh() }}
           onDeleted={() => setNewTask(false)}
         />
-      ) : (
-        <NewTaskModal
-          defaultCircle={selectedCircle ?? leadCircles[0] ?? null}
-          onClose={() => setNewTask(false)}
-          onAdded={() => { setNewTask(false); router.refresh() }}
-        />
-      ))}
+      )}
       {openProjectLive && (
         <ProjectModal
           key={openProjectLive.id}

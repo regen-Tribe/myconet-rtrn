@@ -1,7 +1,6 @@
-import { redirect } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/server'
 import Link from 'next/link'
-import { COMMUNITY_NAME, DESIGN_REVIEW } from '@/core/lib/instance'
+import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { PageHeader } from '@/core/components/v4'
 import MapV4, { type MapBookable } from './MapV4'
 import { canEditPlace, isKind, PLACE_SELECT, type Place } from './lib/places'
@@ -16,7 +15,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   // The map is for signed-in people; a visitor reads why instead of landing on Sign in (decision #76)
-  if (!user && DESIGN_REVIEW) {
+  if (!user) {
     return (
       <div className="v4-page">
         <PageHeader eyebrow="Community" title="Map" />
@@ -24,7 +23,6 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
       </div>
     )
   }
-  if (!user) redirect(`/auth/login?next=${encodeURIComponent('/map')}`)
 
   const [profileRes, placesRes, itemsRes, mapRes] = await Promise.all([
     supabase.from('user_profiles').select('role, lead_circles').eq('id', user.id).maybeSingle(),

@@ -8,7 +8,6 @@ import { Count, EmptyState, Icon } from '@/core/components/v4'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { parseCircleParam, setCircleParam } from '@/core/components/v4/CircleFilter'
 import MembersViews from './MembersViews'
-import type { MemberCard } from './MembersGridV4'
 import './members-v4.css'
 
 type CircleOpt = { slug: string; name: string; color: string }
@@ -30,6 +29,17 @@ function tally(lists: string[][]): { value: string; label: string; n: number }[]
  * button with a black count), then the people. Filter holds circles, offers and requests, and skills (a bottom
  * sheet on phones). Cards show a name, one line (their first offer, or what they do) and their circles' seals.
  */
+export type MemberCard = {
+  id: string; username: string | null; name: string; avatar: string | null; headline: string | null
+  circles: { slug: string; name: string; color: string }[]; offers: string[]; requests: string[]; you: boolean
+  /** Your match % with them (signed in, with your bio filled in); null otherwise */
+  score: number | null
+  /** Design review's Filter: the categories of their offers, and their skills (signed in only; [] otherwise) */
+  offerKinds: string[]; skills: string[]
+  /** Member tiers: on site now (core/lib/tiers.ts) */
+  onSite?: boolean
+}
+
 export default function MembersEveryone({ people, circles, signedIn }: { people: MemberCard[]; circles: CircleOpt[]; signedIn: boolean }) {
   const params = useSearchParams()
   const [picked, setPicked] = useState<string[]>(() => parseCircleParam(params.get('circle'), () => true))

@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { User } from '@supabase/supabase-js'
 import { useProfileCompletion } from '@/core/contexts/ProfileCompletion'
 import { VERSION } from '@/core/lib/version'
-import { COMMUNITY_NAME, DESIGN, DESIGN_REVIEW } from '@/core/lib/instance'
+import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { useBranding } from '@/core/components/BrandingProvider'
 import TopBarSearch from '@/core/components/shell/TopBarSearch'
 import BellPanel from '@/core/components/shell/BellPanel'
@@ -58,7 +58,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
   const pathname = usePathname()
   const menuTitle = menuGroups(COMMUNITY_NAME).flatMap(g => g.items).find(i => isMenuActive(i.href, pathname))?.name
   // A page outside the menu (Start joining, Edit your profile…) is named by its own page heading, read below
-  const pageTitle = DESIGN === 'v4' ? menuTitle ?? (DESIGN_REVIEW ? '' : COMMUNITY_NAME) : ''
+  const pageTitle = menuTitle ?? ('')
   const titleRef = useRef<HTMLSpanElement>(null)
   const { logo_url } = useBranding()
   const [user, setUser] = useState<User | null>(null)
@@ -68,7 +68,6 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
   const [avatarUrl, setAvatarUrl] = useState<string | null>(me?.avatar ?? null)
   const [username, setUsername] = useState<string | null>(me?.username ?? null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [isDark, setIsDark] = useState(false)
   // Report a bug: the picture of the screen taken when it was clicked (undefined = the dialog is closed)
   const [report, setReport] = useState<{ screenshot: string | null } | undefined>(undefined)
   const [capturing, setCapturing] = useState(false)
@@ -76,12 +75,6 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
   const headerRef = useRef<HTMLElement>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const { pct: profilePct, setPct: setProfilePct } = useProfileCompletion()
-
-  useEffect(() => {
-    const stored = localStorage.getItem('theme')
-    const dark = stored === 'dark' || (!stored && document.documentElement.getAttribute('data-theme') === 'dark')
-    setIsDark(dark)
-  }, [])
 
   useEffect(() => {
     const supabase = createClient()
@@ -143,7 +136,7 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
   // A page heading that only repeats that name is hidden (kept for screen readers); an inner page's own title
   // (a task, a person, a meeting) stays. Pages render their heading late, so keep looking while the page is open.
   useEffect(() => {
-    if (!DESIGN_REVIEW || typeof MutationObserver === 'undefined') return
+    if (typeof MutationObserver === 'undefined') return
     const main = document.querySelector('main')
     if (!main) return
     const norm = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
@@ -174,13 +167,6 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
     const inner = section && pathname !== section.href || (typeof window !== 'undefined' && window.location.search.length > 1)
     // A section page with filters comes back with them (core/lib/section-return)
     router.push(inner && section ? sectionUrl(section.href) : '/dashboard')
-  }
-
-  function toggleTheme() {
-    const next = isDark ? 'light' : 'dark'
-    document.documentElement.setAttribute('data-theme', next)
-    localStorage.setItem('theme', next)
-    setIsDark(!isDark)
   }
 
   async function signOut() {
@@ -214,11 +200,11 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
   const initials = displayName.split(' ').map(s => s[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?'
 
   // Design review: the profile bar isn't on every page; finishing your profile is the menu's next step when it matters
-  const showBar = !DESIGN_REVIEW && user && profilePct !== null && profilePct < 100
+  const showBar = false
 
   // The v4 look: the menu has every page, so this is only about you. Badges stay here until
   // profiles show them; v4 is light mode only (DESIGN-SYSTEM.md › v4).
-  const menuItems = DESIGN === 'v4' ? [
+  const menuItems = [
     username ? { label: 'View my profile', href: `/u/${username}`, icon: '' } : null,
     { label: 'Edit profile', href: '/profile/edit', icon: '' },
     { label: 'Change password', href: '/account/password', icon: '' },
@@ -226,23 +212,6 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
     { label: 'Report a bug', action: reportBug, icon: '' },
     'divider',
     { label: 'Sign out', action: signOut, icon: '', danger: true },
-  ].filter(Boolean) as (string | { label: string; href?: string; action?: () => void; icon: IconName | ''; danger?: boolean })[] : [
-    username ? { label: 'View my profile', href: `/u/${username}`, icon: 'user' } : null,
-    { label: 'Edit profile', href: '/profile/edit', icon: 'pencil' },
-    { label: 'Change password', href: '/account/password', icon: 'lock' },
-    { label: 'Dashboard', href: '/dashboard', icon: 'grid' },
-    { label: 'Members', href: '/members', icon: 'users' },
-    { label: 'Circles', href: '/circles', icon: 'circles' },
-    { label: 'Achievements', href: '/achievements', icon: 'star' },
-    { label: 'Governance', href: '/governance', icon: 'scale' },
-    { label: 'Calendar', href: '/calendar', icon: 'calendar' },
-    { label: 'Accommodation', href: '/accommodation', icon: 'bed' },
-    { label: 'Resources', href: '/resources', icon: 'key' },
-    'divider',
-    { label: 'Report a bug', action: reportBug, icon: 'flag' },
-    { label: isDark ? 'Light mode' : 'Dark mode', action: toggleTheme, icon: isDark ? 'sun' : 'moon' },
-    'divider',
-    { label: 'Sign out', action: signOut, icon: 'logout', danger: true },
   ].filter(Boolean) as (string | { label: string; href?: string; action?: () => void; icon: IconName | ''; danger?: boolean })[]
 
   return (
@@ -299,20 +268,18 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
       </button>
 
       {/* The v4 look on phones (as in the prototype): the menu button and the page you're on */}
-      {DESIGN === 'v4' && (
-        <>
+      <>
           <button type="button" className="topbar-v4-menu" onClick={onMobileNavToggle} aria-label="Open the menu" aria-expanded={mobileNavOpen}>
             <Icon name="menu" size={18} />
           </button>
           {/* My dashboard is home: nothing to go back to */}
-          {DESIGN_REVIEW && pathname !== '/dashboard' && (
+          {pathname !== '/dashboard' && (
             <button type="button" className="topbar-v4-back" onClick={goBack} aria-label="Back to the last page">
               <Icon name="left" size={20} />
             </button>
           )}
           <span className="topbar-v4-title" ref={titleRef}>{pageTitle}</span>
         </>
-      )}
 
       {/* Brand — logo/name and the version badge are sibling links (links can't nest) */}
       <div className="topbar-brand" style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
@@ -334,27 +301,9 @@ export default function AppTopBar({ onMobileNavToggle, mobileNavOpen, onDesktopN
             <span className="topbar-brand-sub" style={{ color: 'var(--ink-4)', fontWeight: 400, fontSize: 15 }}>·</span>
             <span className="topbar-brand-myconet" style={{ fontSize: 15, fontWeight: 500, color: 'var(--ink-3)' }}>Portal</span>
           </Link>
-          {DESIGN === 'v4' ? (
-            // v4: the version as small plain text, no pill (Sonia, 20 Nov)
-            <Link href="/changelog" className="topbar-version" style={{ textDecoration: 'none', fontSize: 11, color: 'var(--ink-4)', fontWeight: 400 }}>
+          <Link href="/changelog" className="topbar-version" style={{ textDecoration: 'none', fontSize: 11, color: 'var(--ink-4)', fontWeight: 400 }}>
               {VERSION}
             </Link>
-          ) : (
-          <Link href="/changelog" style={{ textDecoration: 'none' }}
-            onMouseEnter={e => (e.currentTarget.querySelector('span')!.style.background = 'color-mix(in srgb, var(--accent-color) 18%, var(--bg-2))')}
-            onMouseLeave={e => (e.currentTarget.querySelector('span')!.style.background = 'var(--bg-2)')}>
-            <span style={{
-              display: 'inline-flex', alignItems: 'center', gap: 4,
-              fontFamily: 'var(--mono)', fontSize: 10.5, fontWeight: 700,
-              color: 'var(--ink-3)', letterSpacing: '0.04em',
-              background: 'var(--bg-2)', border: '1px solid var(--rule)',
-              borderRadius: 5, padding: '1px 6px',
-              transition: 'background 120ms',
-            }}>
-              {VERSION}
-            </span>
-          </Link>
-          )}
         </div>
       </div>
 

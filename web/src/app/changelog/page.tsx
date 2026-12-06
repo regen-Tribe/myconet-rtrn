@@ -4,6 +4,90 @@ import Link from 'next/link'
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
   {
+    version: 'v4.170.0',
+    date: '2026-12-06',
+    title: 'Your stay shows five steps, and its to-do is your next step; Stays: apply to the apprentice program from the booking form',
+    items: ['Your stay is one line again. When the stay needs something from you, the button says it ("Pay the rest", "Finish booking by…").', 'A stay that needs something from you is your next step, with five steps showing where it is: Request · Confirmed · Booked · Paid · Here.', 'The stay\'s private page shows the same five steps and is named after the step you\'re on.', 'Someone booking a stay can read about the apprentice program and apply in three short questions, then go back to their booking with every answer kept.'],
+  },
+  {
+    version: 'v4.169.0',
+    date: '2026-12-06',
+    title: 'Your stay shows five steps, and its to-do is your next step',
+    items: ['Your stay is one line again. When the stay needs something from you, the button says it ("Pay the rest", "Finish booking by…").', 'A stay that needs something from you is your next step, with five steps showing where it is: Request · Confirmed · Booked · Paid · Here.', 'The stay\'s private page shows the same five steps and is named after the step you\'re on.'],
+  },
+  {
+    version: 'v4.168.8',
+    date: '2026-12-06',
+    title: 'Roles & guides: only guides show as guides; a circle\'s other notes fold into one row',
+    items: ['On a circle\'s Roles & guides tab, only the notes in its guides folder show as guides. The circle\'s other notes (plans, research, references) are in one folded row, Other notes, that opens when you click it.'],
+  },
+  {
+    version: 'v4.168.7',
+    date: '2026-12-06',
+    title: 'Old look cleanup, part 8: the shared shell, and the old look\'s switches',
+    items: ['Behind the scenes: the menu, top bar, sign-in pages, Join and the shared parts keep only the current look, and the switch for the old look is gone. Nothing changes on screen.'],
+  },
+  {
+    version: 'v4.168.6',
+    date: '2026-12-06',
+    title: 'Old look cleanup, part 7: Operations',
+    items: ['Behind the scenes: Operations (the board, a task\'s page and the task window) keeps only the current look. Nothing changes on screen.'],
+  },
+  {
+    version: 'v4.168.5',
+    date: '2026-12-06',
+    title: 'Old look cleanup, part 3b: Circles',
+    items: ['Behind the scenes: the Circles pages keep only the current look. Nothing changes on screen.'],
+  },
+  {
+    version: 'v4.168.4',
+    date: '2026-12-06',
+    title: 'Stays: fixes from the end-to-end test',
+    items: ['A last-minute stay\'s hold and deposit date end on the arrival day at the latest.', 'After paying the rest, a guest sees and gets "You\'re coming!", not "Almost booked!".', 'The private page shows the place\'s price, with what work-trade hours take off on the Work-trade line.'],
+  },
+  {
+    version: 'v4.168.3',
+    date: '2026-12-06',
+    title: 'Old look cleanup, part 6: Members and Meetings',
+    items: ['Behind the scenes: Members and Meetings keep only the current look, and the Members page asks the database for less. Nothing changes on screen.'],
+  },
+  {
+    version: 'v4.168.2',
+    date: '2026-12-06',
+    title: 'Old look cleanup, part 5: Dashboard and Calendar',
+    items: ['Behind the scenes: the Dashboard and the Calendar keep only the current look, and the Dashboard loads faster (2 database queries instead of 14). Nothing changes on screen.'],
+  },
+  {
+    version: 'v4.168.1',
+    date: '2026-12-06',
+    title: 'Old look cleanup, part 4: Bookings and Governance',
+    items: ['Behind the scenes: Bookings and Governance keep only the current look. Nothing changes on screen.'],
+  },
+  {
+    version: 'v4.168.0',
+    date: '2026-12-06',
+    title: 'Circles keep their roles, responsibilities and guides, written in the portal or the second brain; Stays: work-trade from a month, couples on work-trade, and the apprentice price',
+    items: ['A circle\'s tab Manuals & guides is now Roles & guides. It shows each role with what it looks after. A lead\'s role is split into roles, like a circle into subcircles, each with who holds it and about how long it takes a day or a week; every role lists its responsibilities, each with its steps. Guides are for everyone who uses the circle\'s spaces or work.', 'Circle leads and subcircle leads add roles (on their own or inside a lead\'s) and responsibilities and edit them in the portal, each on its own; a responsibility\'s steps can come from a .md, .txt or .pdf file. Each save goes into the second brain with their name, so every change can be seen and undone.', 'Stays: a community can give the dorm bed for full work-trade hours only from a set length of stay; a shorter stay keeps the discount for every few hours.', 'Stays: an apprentice price a month, used only once the team sets a stay\'s type to Apprentice. The booking\'s hours step can link the apprentice program.', 'Stays: the type of a stay is never worked out as Apprentice any more; only the team sets it.', 'Stays: the team\'s price breakdown shows what work-trade hours really take off, in one line, and a food-only total no longer says it includes VAT.'],
+  },
+  {
+    version: 'v4.167.3',
+    date: '2026-12-06',
+    title: 'Old look cleanup, part 3: Blueprint and About',
+    items: ['Behind the scenes: the Blueprint and the About page keep only the current look. Nothing changes on screen.'],
+  },
+  {
+    version: 'v4.167.2',
+    date: '2026-12-06',
+    title: 'Old look cleanup, part 2: Map, Admin and Home',
+    items: ['Behind the scenes: the Map, Admin and Home keep only the current look. The old long Home tour (/home?tour=1) is gone; /home takes you to your Dashboard, or to the Welcome when you\'re signed out.'],
+  },
+  {
+    version: 'v4.167.1',
+    date: '2026-12-06',
+    title: 'Old look cleanup, part 1: Agreements, Join and Achievements',
+    items: ['Behind the scenes: Agreements, Join and Achievements keep only the current look. Nothing changes on screen.'],
+  },
+  {
     version: 'v4.167.0',
     date: '2026-12-05',
     title: 'Up-to-date foundations: Next.js 16.5, the Cloudflare adapter and the PDF reader',

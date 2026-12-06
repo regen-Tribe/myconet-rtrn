@@ -3,7 +3,6 @@ import { StayButtons } from '@/modules/m20-stays/StayButtons'
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import AppTopBar from '@/core/components/shell/AppTopBar'
-import AppSideNav from '@/core/components/shell/AppSideNav'
 import MenuV4 from '@/core/components/shell/MenuV4'
 import TabBarV4 from '@/core/components/shell/TabBarV4'
 import type { MenuState } from '@/core/lib/menu-server'
@@ -13,13 +12,13 @@ import AssistantChat from '@/modules/assistant/AssistantChat'
 import FocusShell from '@/core/components/shell/FocusShell'
 import StaysShell from '@/modules/m20-stays/book/StaysShell'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
-import { DESIGN_REVIEW, JOIN_AT_ONCE } from '@/core/lib/instance'
+import { JOIN_AT_ONCE } from '@/core/lib/instance'
 import { isJoiningOrAbove } from '@/core/lib/roles'
 
-/** `menu` is set only for the v4 look (layout.tsx): the v4 menu and phone tab bar replace AppSideNav. */
+/** `menu` is the v4 menu's state (layout.tsx): the menu, the phone tab bar and the stay buttons. */
 /** `navCollapsed` comes from the `navCollapsed` cookie (layout.tsx), so the slim menu is slim from the first paint. */
-export default function AppShell({ children, role, isLoggedIn = false, menu = null, navCollapsed: initialCollapsed = false }: {
-  children: React.ReactNode; role: string; isLoggedIn?: boolean; menu?: MenuState | null; navCollapsed?: boolean
+export default function AppShell({ children, role, isLoggedIn = false, menu, navCollapsed: initialCollapsed = false }: {
+  children: React.ReactNode; role: string; isLoggedIn?: boolean; menu: MenuState; navCollapsed?: boolean
 }) {
   const pathname = usePathname()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -63,9 +62,9 @@ export default function AppShell({ children, role, isLoggedIn = false, menu = nu
 
   // Start joining is one focused flow (Sonia, 24 Nov: "isolate more while providing links to read more"): no menu,
   // tab bar or assistant around it, only the community's mark and a way out
-  if (DESIGN_REVIEW && pathname === '/join') {
+  if (pathname === '/join') {
     // Joined, or every join step done (the application is sent): "Back to Dashboard" instead of "Continue later"
-    const done = isLoggedIn && (isJoiningOrAbove(role) || (!!menu?.progress?.length && menu.progress.every(p => p.done)))
+    const done = isLoggedIn && (isJoiningOrAbove(role) || (!!menu.progress?.length && menu.progress.every(p => p.done)))
     return <FocusShell isLoggedIn={isLoggedIn} joined={done}>{children}</FocusShell>
   }
 
@@ -79,38 +78,29 @@ export default function AppShell({ children, role, isLoggedIn = false, menu = nu
 
   return (
     <ProfileCompletionProvider>
-      <div className={`app-shell-layout${navCollapsed ? ' nav-collapsed' : ''}${menu ? ' shell-v4' : ''}`}>
+      <div className={`app-shell-layout${navCollapsed ? ' nav-collapsed' : ''} shell-v4`}>
         <AppTopBar
           role={isLoggedIn ? role : undefined}
           signedIn={isLoggedIn}
-          me={menu?.me ?? null}
+          me={menu.me ?? null}
           onMobileNavToggle={() => setMobileNavOpen(o => !o)}
           mobileNavOpen={mobileNavOpen}
           onDesktopNavToggle={toggleDesktopNav}
           navCollapsed={navCollapsed}
         />
-        {menu ? (
-          <MenuV4
-            mobileOpen={mobileNavOpen}
-            onClose={() => setMobileNavOpen(false)}
-            role={role}
-            isLoggedIn={isLoggedIn}
-            state={menu}
-            collapsed={navCollapsed}
-            onToggleCollapse={toggleDesktopNav}
-          />
-        ) : (
-          <AppSideNav
-            mobileOpen={mobileNavOpen}
-            onClose={() => setMobileNavOpen(false)}
-            initialRole={role}
-            isLoggedIn={isLoggedIn}
-          />
-        )}
-        <main className={menu ? 'v4-main' : undefined} style={{ overflowY: 'auto', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
+        <MenuV4
+          mobileOpen={mobileNavOpen}
+          onClose={() => setMobileNavOpen(false)}
+          role={role}
+          isLoggedIn={isLoggedIn}
+          state={menu}
+          collapsed={navCollapsed}
+          onToggleCollapse={toggleDesktopNav}
+        />
+        <main className="v4-main" style={{ overflowY: 'auto', background: 'var(--bg)', display: 'flex', flexDirection: 'column' }}>
           {/* Phones: Join the portal / Stay with us / Your stay under the top bar (computers have it in the menu); not on the
               Dashboard, which has its own, nor in Admin */}
-          {menu?.cta && pathname !== '/dashboard' && !pathname.startsWith('/admin') && !pathname.startsWith('/stay/') && <StayButtons cta={menu.cta} size="sm" className="stb-strip" />}
+          {menu.cta && pathname !== '/dashboard' && !pathname.startsWith('/admin') && !pathname.startsWith('/stay/') && <StayButtons cta={menu.cta} size="sm" className="stb-strip" />}
           <div style={{ flex: 1 }}>{children}</div>
           <AppFooter />
         </main>
@@ -118,7 +108,7 @@ export default function AppShell({ children, role, isLoggedIn = false, menu = nu
 
       <AssistantChat isLoggedIn={isLoggedIn} />
 
-      {menu && <TabBarV4 newcomer={menu.journey !== 2} signedIn={isLoggedIn} menuOpen={mobileNavOpen} onMenu={() => setMobileNavOpen(o => !o)} />}
+      <TabBarV4 newcomer={menu.journey !== 2} signedIn={isLoggedIn} menuOpen={mobileNavOpen} onMenu={() => setMobileNavOpen(o => !o)} />
 
       {mobileNavOpen && (
         <div

@@ -5,6 +5,288 @@ change behaviour); major = something communities must act on, with upgrade notes
 A community's history before v4.0.0 is in its own `instance/log.md`. The same notes
 are shown in the app at `/changelog` (`web/src/app/changelog/page.tsx`).
 
+## v4.170.0 — 2026-12-06 — Your stay shows five steps, and its to-do is your next step; Stays: apply to the apprentice program from the booking form
+
+**Your stay shows five steps, and its to-do is your next step.** Sonia (6 Dec): "buttons and visual represenation of the 'stay wiht us' journey for a user - the button was changed but
+i think we need ot work on this more". She picked option C of three (design/decisions.md #154).
+
+- **Five steps** (`m20-stays/lib/journey.ts › stayPos`, drawn by `m20-stays/StayTrack.tsx`): Request · Confirmed ·
+  Booked · Paid · Here, done in ink, the current step green when it's the guest's to do, yellow while the team has it.
+  Booked with money still due is no longer shown with every step ticked.
+- **Your stay** (`StayButtons`, `lib/my-stay.ts › stayButton`): one line, never a tag inside (#152 replaced). With
+  something to do it is the main button and says it; otherwise "Your stay · 7–14 Dec" with a status dot. The link to
+  `/stay/me` isn't prefetched.
+- **The next step** (`core/lib/menu-server.ts`, `MenuV4`): a stay that needs something from you comes 2nd in #134's
+  order (before the join steps for someone who isn't a member yet), with the five steps as bars; the button under it
+  stays light. `loadMenuState` takes the person's stay (`layout.tsx`, `DashboardV4`).
+- **My dashboard**: Your stay is a card with the named steps and the button (`StayCard`); the stay's step isn't
+  repeated as a second next step.
+- **The private page** (`book/StayStatus.tsx`): the named steps replace the numbered list, the eyebrow says
+  "Step n of 5", and the title is the step.
+
+Second brain: no knowledge created or changed (screens only). No migration, no new secret, no permission change.
+
+**Stays: apply to the apprentice program from the booking form.** Sonia (6 Dec, option D): "make sure they can abort it after reading and continue with their booking / also do not
+make it too loud about apprentice". Off unless a community describes its program in `stays.apprentice` (`summary`,
+`months`, `group`, `scholarships`, `tracks`; `web/scripts/instance.mjs`, `lib/config.ts`). A quiet line on the Place
+step and the hours step open two steps, The apprentice program and Your application (start month, up to 3 tracks,
+scholarship), then details, about and account as usual; Back to my booking returns to the exact step. `/book?apprentice=1`
+opens it directly. The request is a `lead` stay with `answers.apprentice` and no dates or place; own guest and team
+emails; People shows "Apprentice application" and a filter chip. The private page says Application sent (no Change) and
+Your stay "Application sent" until the team adds dates (`book/StayStatus.tsx`, `lib/my-stay.ts`; needs #233 first). The form never makes anyone an apprentice: the
+team sets Type to Apprentice. Files: `book/BookFlow.tsx`, `book/SummaryCard.tsx` (icon), `book.css`,
+`api/stays/request`, `lib/input.ts`, `lib/messages.ts`, `lib/types.ts`, `lib/work-trade.ts`, `lib/create.ts`, admin
+People. No migration.
+
+## v4.169.0 — 2026-12-06 — Your stay shows five steps, and its to-do is your next step
+
+Sonia (6 Dec): "buttons and visual represenation of the 'stay wiht us' journey for a user - the button was changed but
+i think we need ot work on this more". She picked option C of three (design/decisions.md #154).
+
+- **Five steps** (`m20-stays/lib/journey.ts › stayPos`, drawn by `m20-stays/StayTrack.tsx`): Request · Confirmed ·
+  Booked · Paid · Here, done in ink, the current step green when it's the guest's to do, yellow while the team has it.
+  Booked with money still due is no longer shown with every step ticked.
+- **Your stay** (`StayButtons`, `lib/my-stay.ts › stayButton`): one line, never a tag inside (#152 replaced). With
+  something to do it is the main button and says it; otherwise "Your stay · 7–14 Dec" with a status dot. The link to
+  `/stay/me` isn't prefetched.
+- **The next step** (`core/lib/menu-server.ts`, `MenuV4`): a stay that needs something from you comes 2nd in #134's
+  order (before the join steps for someone who isn't a member yet), with the five steps as bars; the button under it
+  stays light. `loadMenuState` takes the person's stay (`layout.tsx`, `DashboardV4`).
+- **My dashboard**: Your stay is a card with the named steps and the button (`StayCard`); the stay's step isn't
+  repeated as a second next step.
+- **The private page** (`book/StayStatus.tsx`): the named steps replace the numbered list, the eyebrow says
+  "Step n of 5", and the title is the step.
+
+Second brain: no knowledge created or changed (screens only). No migration, no new secret, no permission change.
+
+## v4.168.8 — 2026-12-06 — Roles & guides: only guides show as guides; a circle's other notes fold into one row
+
+Sonia, looking at the Vision / Strategy circle: "is this considered finished? i dont get it". The tab listed every note
+in the circle's folder as a guide, so a circle with no roles or guides yet showed its vision, plans and replication
+research as guides. Now a guide is a note in the circle's `guides/` folder (a topic is a folder inside it; an older
+`sops/` folder counts too), and the portal saves a new guide there (`newGuidePath`). Every other note in the folder is
+`other` (`CircleGuide.other`, `loadCircleExtras`) and shows in one folded row, "Other notes in the circle's folder · N"
+(`v4-fold`), opening to the same list grouped by topic folder. The intro names both folders. Files:
+`web/src/modules/m17-org/lib/circle-extras.ts`, `lib/guides.ts`, `CirclesV4.tsx`, the module README, `LEXICON.md`.
+No migration. A community whose guides sit at the top of a circle's folder moves them into `guides/` to keep them
+under Guides (the notes still open from Other notes until then).
+
+## v4.168.7 — 2026-12-06 — Old look cleanup, part 8: the shared shell, and the old look's switches
+
+Sonia (6 Dec): v4 + design review is the only look (Protopia's cleanup plan, item 8, the last of the old-look
+releases). Both communities run `"design": "v4"` with `"designReview": true`, so nothing changes on screen.
+
+- **One menu**: the old sidebar `AppSideNav.tsx` (and its lists `CLUBHOUSE` / `MEMBER_MODULES` in `core/lib/nav.ts`)
+  is deleted; `AppShell` always shows the v4 menu and phone tab bar. The address redirects in `next.config.ts` are the
+  v4 ones for everyone (`/blueprint` → `/about`, `/stays`, `/bookings`, `/resources` and `/accommodation` → `/amenities`).
+- **The shell and shared parts** (`core/components/shell/*`, `core/components/v4/*`, `SpaceTabs.tsx`) and **`core/lib`**
+  (`nav.ts`, `menu-server.ts`, `join-path.ts`, `circles.ts`, `module-label.ts`): every `DESIGN`, `DESIGN_REVIEW` and
+  `rv()` choice takes the review's side.
+- **Pages in `app/`**: `layout.tsx` (always `data-design="v4" data-review`), sign in, sign up, reset password, the
+  auth callback, Join, About, Edit profile, Calendar and `/design`.
+- **`DESIGN` and `DESIGN_REVIEW` are gone** from `core/lib/instance.ts`. `scripts/instance.mjs` no longer reads
+  `"design"` and `"designReview"` from `instance/config.jsonc` (a community may leave them in; they do nothing), and
+  the switches that needed them (`joinAtOnce`, `memberTiers`, `nextStepMine`, `hostingQuestions`,
+  `sectionVisibility`) no longer check for them.
+- **Join**: the old multi-view page `m05-join/JoinClient.tsx` (about 640 lines: guest journey, role roadmap, buddy
+  step) is deleted; it hadn't been shown since the design review. `/join` no longer loads buddies, contributions or
+  own projects it never showed. The module README describes the flow as it is.
+- **Docs**: `DESIGN-SYSTEM.md` (the design review is the only look), `design/decisions.md` (a new entry replaces #9
+  and #18), `instance.example/config.jsonc` (no `"design"` / `"designReview"`), `core/README.md`.
+
+The CSS still scopes its rules under `html[data-design="v4"]` and `html[data-review]`; the layout always sets both, so
+they apply everywhere. Made with the cleanup codemod and read through. No migration.
+
+## v4.168.6 — 2026-12-06 — Old look cleanup, part 7: Operations
+
+Sonia (6 Dec): v4 + design review is the only look, one module per release (Protopia's cleanup plan, item 7, the
+biggest: 100 switches). Both communities run `"design": "v4"` with `"designReview": true`, so nothing changes on screen.
+
+- **M07 Operations** (`OpsClient.tsx`, `ProjectDetailClient.tsx`, `TaskModal.tsx`, `CalendarPicker.tsx`,
+  `DraftSwipe.tsx`, `Priority.tsx`): every `DESIGN`, `DESIGN_REVIEW`/`RV` and `rv()` choice now takes the review's side;
+  the old board, columns, cards, filters and the old styles passed to `rv()` are gone. The task window's fields use the
+  `v4-input pj5-field` class directly.
+
+Made with the cleanup codemod (which now also folds `rv()`) and read through. No migration. About 910 lines removed.
+Splitting `OpsClient.tsx` and `BlueprintClient.tsx` comes after the shared shell (cleanup plan).
+
+## v4.168.5 — 2026-12-06 — Old look cleanup, part 3b: Circles
+
+Sonia (6 Dec): v4 + design review is the only look, one module per release (Protopia's cleanup plan, item 3, its
+m17-org half, after Protopia's Roles & guides reached core in v4.168.0). Both communities run `"design": "v4"` with
+`"designReview": true`, so nothing changes on screen.
+
+- **M17 Circles** (`OrgChartClient.tsx`, `CirclesV4.tsx`, `UnitEditModal.tsx`, `app/circles/page.tsx`): the old org
+  chart page, the pre-review heads and notes are gone; the review's wording for visitors ("Guides open once you've
+  joined…", "Meeting notes open when you join…") is always on.
+
+Made with the cleanup codemod and read through. No migration. About 290 lines removed.
+
+## v4.168.4 — 2026-12-06 — Stays: fixes from the end-to-end test
+
+Sonia, 6 Dec ("Yes, fix them"), after the end-to-end test of the stay journey (Protopia, 4–6 Dec):
+
+- **Private links piled up**: `GET /stay/me` made a new private link each time a page with the Your stay button loaded
+  it ahead of a click (Protopia: 332 links in 8 days, 297 never opened). It now answers a prefetch with nothing
+  (`app/stay/me/route.ts`).
+- **Hold past arrival**: Approve held the room `holdDays` from now, so a stay arriving in 2 days was "held until"
+  (and "deposit by") the day after arrival. The hold now ends on the arrival day at the latest; arriving today, at
+  23:59 that day in the community's time zone (`api/stays/admin/[id]/confirm`, `endOfDay` / `daysBetween` in
+  `lib/show.ts`).
+- **"We'll remind you 3 days before"** showed when arrival was closer than that. Closer, Finish booking says
+  "before you arrive on 7 Dec" (`book/FinishFlow.tsx`).
+- **Paying the rest**: the last screen says "You're coming!" and the guest's email is the new `toGuest.restPaid`
+  ("You're coming! Thank you for paying the rest") instead of "Almost booked". "I paid" for the rest now also works on
+  a stay that is Ready to arrive (its page showed "Pay the rest", the route refused it).
+- **Test stays**: "I paid" on a test account's stay no longer emails the team (`isTestStay`, `admin/test-accounts.ts`;
+  the daily job already left them out).
+- **Your place**: on an agreed stay with work-trade, the card shows the place's price ($390 for 7 nights) and the
+  Work-trade line what the hours take off ($70 off); the Total line still says what they pay
+  (`book/StayStatus.tsx`).
+
+No migration, no new setting.
+
+## v4.168.3 — 2026-12-06 — Old look cleanup, part 6: Members and Meetings
+
+Sonia (6 Dec): v4 + design review is the only look, one module per release (Protopia's cleanup plan, item 6). Both
+communities run `"design": "v4"` with `"designReview": true`, so nothing changes on screen.
+
+- **M01 Members** (`MembersV4.tsx`, `MemberList.tsx`, `PersonCardV4.tsx`, `DiscoverClient.tsx`, `OffersPage.tsx`,
+  `SeeksPage.tsx`, `app/members/*`, `app/u/[username]/*`): the old and pre-review heads, tabs and cards are gone.
+  `MembersGridV4.tsx` (replaced by `MembersEveryone`, which now holds the `MemberCard` type) is removed. The Members
+  page no longer reads your offers and requests or works out a profile checklist and top matches that only the old
+  page showed; the layout no longer asks who's signed in.
+- **M18 Meetings** (`MeetingsList.tsx`, `MeetingDetail.tsx`, `lib/access.tsx`): the old list, detail parts and tag are
+  gone. Access is unchanged: a visitor or explorer gets the locked page, as with the design review on (the old
+  redirects to Sign in and the Dashboard are gone).
+
+Made with the cleanup codemod (DESIGN = 'v4', DESIGN_REVIEW = true, fold, prune what ESLint reports unused) and read
+through by hand. No migration. About 1,700 lines removed.
+
+## v4.168.2 — 2026-12-06 — Old look cleanup, part 5: Dashboard and Calendar
+
+Sonia (6 Dec): v4 + design review is the only look, one module per release (Protopia's cleanup plan, item 5). Both
+communities run `"design": "v4"` with `"designReview": true`, so nothing changes on screen.
+
+- **M00 Dashboard** (`DashboardPage.tsx`, `DashboardV4.tsx`): the old dashboard and its 12 queries are gone; the page
+  loads only the Blueprint (the community's name) and the events still to come, and `DashboardV4` loads the rest as
+  before. The review's choices are always on (the "Dashboard" heading, seals, About).
+- **M14 Calendar** (`EventsClient.tsx`, `CalendarViews.tsx`, `EventDetailModal.tsx`): the old and the pre-review v4
+  heads, filters, rows and event window parts are gone; the review's toolbar, cards and Filter are always on.
+
+Done with a codemod that sets `DESIGN = 'v4'` and `DESIGN_REVIEW = true` and folds the branches that can't run
+(kept for the next modules). No migration. About 860 lines removed.
+
+## v4.168.1 — 2026-12-06 — Old look cleanup, part 4: Bookings and Governance
+
+Sonia (6 Dec): v4 + design review is the only look, one module per release (Protopia's cleanup plan, item 4). Both
+communities run `"design": "v4"` with `"designReview": true`, so nothing changes on screen.
+
+- **M15 Bookings** (`BookingsClient.tsx`, `BookingsV4.tsx`, `ItemModal.tsx`, `ItemFormModal.tsx`): the old page, the
+  old item window and the old item form are gone, with their styles and `BookingRow`. What the design review chose is
+  now always on: the Places page for everyone but admins, readable tag names, "Book … from Places".
+- **M09 Governance** (`GovernanceClient.tsx`): the old two-pane page, the old proposal list, the old check tiles and
+  pills, `StatusPill`, `VoteButton`, `timeLeft` and the old "Members vote" note are gone. The review's Voting ·
+  Decided tabs, the check names in LEXICON.md's words and Decline (not Reject) are always on.
+
+No migration. About 1,500 lines removed.
+
+## v4.168.0 — 2026-12-06 — Circles keep their roles, responsibilities and guides, written in the portal or the second brain; Stays: work-trade from a month, couples on work-trade, and the apprentice price
+
+**Circles keep their roles, responsibilities and guides, written in the portal or the second brain.** Sonia (1 Dec): "a better way to upload and edit manuals for circle and subcircle leads - currently there is no way to
+do so", entered "through protopia-brain" or the portal, "organized by roles and responsibilities", starting from the
+kitchen lead (Emi's handover meeting). The shape was agreed at the coherence check-in of 28 Nov and confirmed by Sonia
+on 4 Dec: the role's description, then its responsibilities, "kind of micro roles just like kitchen is circle and
+there are also subcircles", each "with a clear description, time estimate daily and weekly" and an "sop step by step";
+then, the same day, "more like the responsibilities are roles": the lead holds roles, each with its holder, time and
+own responsibilities. Then she settled the words (LEXICON.md, "Roles and guides"): role, responsibility, steps (the
+SOP, inside the responsibility), guide and task; "manual" and "SOP" leave the screens, the tab is Roles & guides, and a
+role's `team:` is `subcircle:` (older notes still read, as do `sops/` notes, now guides).
+Manuals & guides (v4.63.0) only read the circle's folder of the second brain.
+
+Now a circle's folder holds `roles/<role>/README.md` (a role: `held_by`, `time_daily`, `time_weekly`),
+`roles/<lead>/<role>/README.md` (a role inside a lead's, `part_of: <lead>`) and `roles/…/<x>.md` (each
+responsibility: `time_daily`, `time_weekly`, `when`, then Steps and Done when), as described in
+`web/src/modules/m17-org/README.md`. The tab shows each role as a card with its roles (holder, time, how many
+responsibilities) and its responsibilities (time); a role's page shows its description, holder and time (or, for a
+lead's, how many roles and responsibilities), then its roles and responsibilities and the rest; a responsibility's page
+shows its role, holder, time and steps. Admins, the circle's leads and its subcircles' leads get + Role (on its own or
+inside a lead's) / + Responsibility / + Guide and Edit (`/circles/guide/edit`, separate fields for description,
+time and steps), saved through `POST /api/circles/guides` into the second brain (refuses an edit when the note changed
+meanwhile; keeps unknown front matter; links a new role from its lead's README and a new responsibility from its
+role's, written like the links already there; roles go one level deep; logs `guide_add` / `guide_edit` in
+`agent_actions`). Leads-only
+notes stay hidden from others on the tab too. Notes render with `GuideText` (checklists, numbered steps, tables,
+links between notes, React only). Files: `web/src/modules/m17-org/{lib/guides.ts,lib/guide-access.ts,
+lib/circle-extras.ts,GuideText.tsx,GuideEditor.tsx,ResponsibilityList.tsx,CirclesV4.tsx,circles-v4.css,README.md}`,
+`web/src/app/circles/guide/{page.tsx,edit/page.tsx}`, `web/src/app/api/circles/guides/route.ts`, `LEXICON.md`. No migration, no new
+secret (uses `SECOND_BRAIN_GITHUB_TOKEN`).
+
+**Stays: work-trade from a month, couples on work-trade, and the apprentice price.** Sonia's pricing decisions of 4 Dec 2026 (Protopia; design decision #150). All in `m20-stays`, behind settings that
+are off by default, so other communities see no change.
+
+- `stays.food.fromNights` (0 = any length, as before): the dorm bed for `fromHours` hours a week only on a stay of
+  that many nights or more. A shorter stay pays the place less the every-`everyHours` discount, its hours counted up to
+  `fromHours`. `lib/work-trade.ts` (`longEnough`, `hoursOff`, `stayPrice`, `workTradeOf().short`, `workTradeLength`),
+  the wizard's hours line and help (`book/BookFlow.tsx`), the stay page, People and the side panel.
+- `stayPrice(…, { workers })`: two adults who both do the full hours count twice (two dorm beds off, food for two,
+  never below their food). Callers pass 1 today: a stay stores one hours figure.
+- `stays.apprentice` (`perMonth`, `url`): with `stayPrice(…, { guestType: 'apprentice' })` the total is `perMonth` a
+  month (food included, no VAT, no long-stay discount; extra nights pro rata, capped at a month). The team's type
+  (`stay_staff.guest_type`) now reaches every price: `loadStay`, `privateView` (`PrivateView.guestType`), the emails
+  (`lib/email-facts.ts`), the stay agreement (`stayValues`) and People. `lib/money.ts` shows one line for it.
+- `lib/guest-type.ts › guestTypeOf` no longer works out Apprentice (it was 20+ hours for 60+ nights): only the team
+  sets it.
+- `scripts/instance.mjs` passes the new settings. No migration.
+- `lib/money.ts › stayMoney`: work-trade is one line, the price less what's left to pay (`workTrade.credit`), with
+  what's left in words (food; for another place the difference from a dorm bed too). It was two lines, the whole
+  dorm bed off and the food added back, which read as if the hours were worth the bed's full price. A total that is
+  only food (a dorm bed on work-trade) carries no VAT note, as in the wizard and the private page.
+
+## v4.167.3 — 2026-12-06 — Old look cleanup, part 3: Blueprint and About
+
+Sonia (6 Dec): v4 + design review is the only look, one module per release (Protopia's cleanup plan, item 3). Both
+communities run `"design": "v4"` with `"designReview": true`, so nothing changes on screen.
+
+- **M04 Circles step** (`CirclesStep.tsx`): the old emoji picker and emoji in place of a circle's seal are gone; the
+  seal picker shows whenever the `icon` column exists. The `emoji` column is still saved, untouched.
+- **About** (`AboutV4.tsx`): the instance description, the values signing for explorers, Create account for visitors
+  and the review's icons are now always on.
+
+No migration. Splitting `BlueprintClient.tsx` (2,249 lines) is left for its own release, so this one stays easy to check.
+
+## v4.167.2 — 2026-12-06 — Old look cleanup, part 2: Map, Admin and Home
+
+Sonia (6 Dec): v4 + design review is the only look, one module per release (Protopia's cleanup plan, item 2). Both
+communities run `"design": "v4"` with `"designReview": true`, so nothing reachable changes, except `/home?tour=1`.
+
+- **Home:** with the design review on, `/` showed the Welcome and `/home` redirected, so the old Home
+  (`HomeClient`, the long tour), the old landing page (`app/LandingClient.tsx`) and the calm v4 Home (`HomeV4`)
+  could only be reached by typing `/home?tour=1`. All three are removed, with what only they used
+  (`AskSection`, `CommunityGlance`, `ModuleOverview`, `ModulePreviews`, `home-v4.css`, `lib/at-a-glance.ts`,
+  `lib/module-guide.ts`, `lib/preview-data.ts`). `/home` now only redirects; `app/page.tsx` keeps the Welcome,
+  `JOIN_AT_ONCE` and the Dashboard redirect. The module README says what's left.
+- **M19 Map** (`MapV4.tsx`, `MapPage.tsx`): the old heading, `SpaceTabs` row and chip filter are gone; a visitor
+  always gets the "Sign in to see the map" page (decision #76).
+- **Admin** (`UsersAdminClient.tsx`, `AdminTabs.tsx`): the old Users screen is gone (Permissions is the only one);
+  the first admin tab is Roles and circles or Permissions, never the old Users.
+
+No migration. `DESIGN` and `DESIGN_REVIEW` themselves stay in `core/lib/instance.ts` until the shared shell's release.
+
+## v4.167.1 — 2026-12-06 — Old look cleanup, part 1: Agreements, Join and Achievements
+
+Sonia (6 Dec): v4 + design review is the only look; the old one goes one module per release
+(`instance/handoff/open/2026-12-06-for-oscar-and-next-sessions-cleanup-plan.md`, item 1). Both communities already
+run `"design": "v4"`, so nothing changes on screen.
+
+- **M06 Agreements** (`AgreementsClient.tsx`): the old page head, tab row and "My agreements" cards are gone; the
+  `DESIGN` and `modLabel` imports with them.
+- **M05 Join** (`JoinClient.tsx`): the old page head, the old "Application submitted" screen and the old application
+  form are gone, and so is the `Stepper` only they used.
+- **M08 Achievements** (`ContributionsPage.tsx`): the old page head is gone.
+
+No migration. Dates and inline styles in these files are left for later items of the plan (one date helper, item 9).
+
 ## v4.167.0 — 2026-12-05 — Up-to-date foundations: Next.js 16.5, the Cloudflare adapter and the PDF reader
 
 From the 3 Dec code review (step 2). `npm audit` (production) went from 7 issues (1 critical, 5 high) to **0**:

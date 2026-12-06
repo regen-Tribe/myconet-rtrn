@@ -75,11 +75,11 @@ The prototype these come from: `design/redesign-prototype/app.html` (open it in 
 
 ---
 
-## The design review layer (`"designReview": true`, from 2026-11-22)
+## The design review layer (from 2026-11-22; every community since 6 Dec 2026)
 
-On top of v4. Protopia tries it first; other communities turn it on once it's ready. Code: `DESIGN_REVIEW` in
-`core/lib/instance.ts`, `data-review` on `<html>`, styles in `web/src/app/v4-review.css` (everything scoped under
-`html[data-review]`). Every screen is checked against these:
+On top of v4, and since the old look cleanup the only look: there is no switch any more (`DESIGN` and `DESIGN_REVIEW`
+are gone, the layout always sets `data-design="v4"` and `data-review` on `<html>`). Styles in
+`web/src/app/v4-review.css` (still scoped under `html[data-review]`). Every screen is checked against these:
 
 1. **One title per screen, in the top bar** (decision #41): ‹ Back and the page name, on every page and screen
    size. A page heading that repeats it is hidden; an inner page's own title (a task, a person) stays.

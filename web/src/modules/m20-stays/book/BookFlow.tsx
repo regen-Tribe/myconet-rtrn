@@ -12,14 +12,14 @@ import { Icon, type IconName } from '@/core/components/v4'
 import { Seal } from '@/core/components/v4/CircleSeal'
 import { StayCalendar } from '@/modules/m15-bookings/StayCalendar'
 import { fmtMoney } from '@/modules/m15-bookings/lib/pricing'
-import { foodPerDay, hoursOff, hoursOffLine, stayPrice, workTradeHours, workTradeLine } from '../lib/work-trade'
+import { apprenticePerMonth, apprenticeProgram, apprenticeUrl, foodPerDay, hoursOff, hoursOffLine, longEnough, stayPrice, workTradeHours, workTradeLength, workTradeLine } from '../lib/work-trade'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { dates as showDates } from '../lib/show'
 import type { BookData } from './book-server'
 import { cardOf, chosenLabel, freeFor, fullNights, groupKinds, kindInfos, oneIn, type KindInfo } from './kinds'
 import { INCL_VAT, NotFree, PLUS_VAT, PlaceCards, PlacePop } from './places'
 import { PhoneField, showPhone } from './PhoneField'
-import { SummaryCard } from './SummaryCard'
+import { SummaryCard, type SummaryRow } from './SummaryCard'
 import { PhotoPick } from './PhotoPick'
 import '../book.css'
 
@@ -42,8 +42,15 @@ export interface BookValues {
   about: string; whatBrings: string; heardFrom: string; showProfile: boolean
   /** Your account: create it with the request (the default), or continue as a guest. The password is never kept here */
   account?: 'join' | 'guest'
+  /** Reading about, or applying to, the apprentice program (Sonia, 6 Dec): its own short flow beside the booking. "Back
+   *  to my booking" returns to `cameFrom`, the booking's step they left, with every answer kept */
+  track?: 'apprentice'
+  cameFrom?: number
+  apprentice?: Application
 }
-type StepKey = 'dates' | 'room' | 'who' | 'time' | 'help' | 'contact' | 'about' | 'share' | 'check'
+/** The apprentice application's answers (sent as answers.apprentice): a month ("2027-03") or "flexible", up to 3 tracks */
+export interface Application { start: string; tracks: string[]; scholarship: boolean; scholarshipNote: string }
+type StepKey = 'dates' | 'room' | 'who' | 'time' | 'help' | 'contact' | 'about' | 'share' | 'check' | 'program' | 'apply'
 
 const blankPerson = (isChild = false): Person => ({ firstName: '', lastName: '', email: '', isChild, age: '' })
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -55,9 +62,21 @@ export const experienceText = (x: BookValues['exchange'], note = '') => (x === '
 const cleanPhone = (v: string) => v.replace(/[\s().-]/g, '').replace(/^00/, '+')
 /** Hours a week (Sonia, 28 Nov: "should be 25 hours instead of 30+"); a request that already says another number keeps it */
 const HOURS = [5, 10, 15, 20, 25]
+const blankApplication = (): Application => ({ start: '', tracks: [], scholarship: false, scholarshipNote: '' })
+/** The next six months from today ("2027-01" …), for "When could you start?" */
+function nextMonths(today: string): { key: string; label: string }[] {
+  const [y, m] = today.split('-').map(Number)
+  return Array.from({ length: 6 }, (_, k) => {
+    const d = new Date(Date.UTC(y, m - 1 + k + 1, 1))
+    const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
+    const label = d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }) + (d.getUTCFullYear() !== y ? ` ${d.getUTCFullYear()}` : '')
+    return { key, label }
+  })
+}
 
-export function emptyValues(data: BookData): BookValues {
+export function emptyValues(data: BookData, apprentice = false): BookValues {
   return {
+    ...(apprentice && apprenticeProgram() ? { track: 'apprentice' as const, cameFrom: 0 } : {}),
     checkIn: data.prefill.checkIn ?? '', checkOut: data.prefill.checkOut ?? '', itemId: data.prefill.room ?? '', nothingFree: false, wish: '',
     booker: { ...blankPerson(), firstName: data.known?.firstName ?? '', lastName: data.known?.lastName ?? '', email: data.known?.email ?? '' },
     others: [], phone: data.known?.phone ?? '',
@@ -66,10 +85,12 @@ export function emptyValues(data: BookData): BookValues {
   }
 }
 
-export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }: {
+export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, apprentice: startApprentice = false }: {
   data: BookData
   siteKey: string
   mode?: 'new' | 'edit'
+  /** Opened at the apprentice program (/book?apprentice=1, the website's link): its screen first, the booking a tap away */
+  apprentice?: boolean
   initial?: BookValues
   /** The private link's token, to save changes (mode "edit") */
   token?: string
@@ -77,7 +98,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
 }) {
   const router = useRouter()
   const signedIn = !!data.known
-  const [v, setV] = useState<BookValues>(() => initial ?? emptyValues(data))
+  const [v, setV] = useState<BookValues>(() => initial ?? emptyValues(data, startApprentice))
   const set = <K extends keyof BookValues>(k: K, val: BookValues[K]) => setV(o => ({ ...o, [k]: val }))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -90,7 +111,18 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
   // What's known is skipped: signed in, the details screen asks only for a missing WhatsApp, or one saved without its
   // country code (an older contact: skipping the screen left no box, and Send request said the number was missing)
   const knownPhone = PHONE.test(cleanPhone(data.known?.phone ?? ''))
+  // The apprentice program's own flow: about it, three questions, then the same details, about you and account screens
+  const program = mode === 'new' ? apprenticeProgram() : null
+  const applying = !!program && v.track === 'apprentice'
   const steps: StepKey[] = useMemo(() => {
+    if (applying) {
+      const a: StepKey[] = ['program', 'apply']
+      if (!signedIn || !knownPhone) a.push('contact')
+      if (!signedIn || (data.known?.about ?? '').trim().length < 3 || (data.known?.whatBrings ?? '').trim().length < 3) a.push('about')
+      if (!signedIn) a.push('share')
+      a.push('check')
+      return a
+    }
     // The place first, then the dates (Sonia, 28 Nov)
     const s: StepKey[] = ['room', 'dates', 'who', 'time']
     if (v.contribute) s.push('help')
@@ -100,14 +132,14 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
     if (!signedIn) s.push('share')
     s.push('check')
     return s
-  }, [signedIn, data.known, knownPhone, mode, v.contribute])
+  }, [signedIn, data.known, knownPhone, mode, v.contribute, applying])
   const [i, setI] = useState(mode === 'edit' ? steps.length - 1 : 0)
   const step = steps[Math.min(i, steps.length - 1)]
   // The bar and "Step 4 of 9" count the same screens, and the count never changes with an answer (the re-test, 29 Nov:
   // "Not this time" turned "of 9" into "of 8", and a phone's bar had 8 segments under "of 9"): Where to help keeps its
   // place after Time, marked skipped after "Not this time"
   const shownSteps = useMemo(() => {
-    if (steps.includes('help')) return steps
+    if (steps.includes('help') || !steps.includes('time')) return steps
     const t = steps.indexOf('time') + 1
     return [...steps.slice(0, t), 'help' as StepKey, ...steps.slice(t)]
   }, [steps])
@@ -119,7 +151,8 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
   const [restored, setRestored] = useState(mode !== 'new')
   const top = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  useEffect(() => { top.current?.scrollTo({ top: 0 }); content.current?.scrollTo({ top: 0 }) }, [i])
+  // Opening the apprentice program from the first step keeps i at 0: the track changing scrolls up too
+  useEffect(() => { top.current?.scrollTo({ top: 0 }); content.current?.scrollTo({ top: 0 }) }, [i, v.track])
 
   // A reload keeps the answers (the planning session's live test, 28 Nov): kept in this tab only, until sent
   const saveKey = useRef('')
@@ -132,11 +165,11 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
         const p = data.prefill
         const linked = p.room ? data.rooms.find(x => x.id === p.room) : null
         setV(o => ({ ...o, ...saved.v, ...(linked ? { itemId: linked.id, kind: cardOf(groupKinds(data.rooms), linked.id)?.name } : {}), ...(p.checkIn ? { checkIn: p.checkIn, checkOut: p.checkOut ?? '' } : {}) }))
-        if (typeof saved.i === 'number' && saved.i > 0) setI(saved.i)
+        if (typeof saved.i === 'number' && saved.i > 0 && !startApprentice) setI(saved.i)
       }
     } catch { /* private browsing: nothing kept */ }
     setRestored(true)
-  }, [mode, data.prefill, data.rooms])
+  }, [mode, data.prefill, data.rooms, startApprentice])
   useEffect(() => {
     if (mode !== 'new' || !saveKey.current) return
     try { sessionStorage.setItem(saveKey.current, JSON.stringify({ v, i })) } catch { /* full or private */ }
@@ -183,6 +216,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
         if (!p.isChild && !EMAIL.test(p.email.trim())) return `${p.firstName}'s email doesn't look complete: check it.`
       }
     }
+    if (k === 'apply' && !v.apprentice?.start) return 'When could you start? Pick a month, or Flexible.'
     if (k === 'time' && v.contribute === null) return 'Choose yes or no.'
     if (k === 'time' && v.contribute && !v.hoursPerWeek) return 'How many hours a week?'
     if (k === 'contact') {
@@ -217,7 +251,18 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
     if (backToCheck && step !== 'check' && !(step === 'time' && v.contribute && !v.skills.length)) { setBackToCheck(false); return setI(steps.length - 1) }
     if (step !== 'check') return setI(i + 1)
     setBusy(true)
-    const body = {
+    const app = v.apprentice ?? blankApplication()
+    const body = applying ? {
+      apprentice: true,
+      people: [{ ...v.booker, isChild: false, age: null }], phone: cleanPhone(v.phone),
+      answers: {
+        about: v.about, what_brings_you: v.whatBrings, heard_from: v.heardFrom, no_whatsapp: !!v.noWhatsapp,
+        apprentice: { start: app.start, tracks: app.tracks, scholarship: app.scholarship, scholarship_note: app.scholarship ? app.scholarshipNote : '' },
+        ...(signedIn ? {} : { show_profile: v.account === 'guest' ? false : v.showProfile, account: v.account === 'guest' ? 'guest' : 'join' }),
+      },
+      via: data.via.note, turnstile, ...(v.photo ? { photo: v.photo } : {}),
+      ...(!signedIn && v.account !== 'guest' ? { password } : {}),
+    } : {
       checkIn: v.checkIn, checkOut: v.checkOut, itemId: v.nothingFree ? null : placeId || null, nothingFree: v.nothingFree, wish: v.wish,
       people: [{ ...v.booker, isChild: false, age: null }, ...v.others.map(p => ({ ...p, age: p.isChild ? Number(p.age) : null, email: p.isChild ? '' : p.email }))],
       phone: cleanPhone(v.phone), contribute: !!v.contribute, hoursPerWeek: v.contribute ? v.hoursPerWeek : null, skills: v.contribute ? v.skills : [],
@@ -233,7 +278,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
     const res = await fetch(mode === 'edit' ? `/api/stays/link/${token}/update` : '/api/stays/request', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
     })
-    const out = await res.json().catch(() => ({})) as { error?: string; link?: string | null; email?: string; waiting?: boolean; ref?: string; emailed?: boolean }
+    const out = await res.json().catch(() => ({})) as { error?: string; link?: string | null; email?: string; waiting?: boolean; ref?: string; emailed?: boolean; application?: boolean }
     setBusy(false)
     if (!res.ok) {
       setError(out.error ?? 'Something went wrong. Please try again.')
@@ -244,7 +289,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
     try { sessionStorage.removeItem(saveKey.current) } catch { /* nothing kept */ }
     saveKey.current = ''
     setPassword('')
-    setSent({ email: out.email ?? v.booker.email, link: out.link ?? null, waiting: !!out.waiting, noWhatsapp: !!v.noWhatsapp, ref: out.ref ?? null, guest: v.account === 'guest', emailed: out.emailed !== false })
+    setSent({ email: out.email ?? v.booker.email, link: out.link ?? null, waiting: !!out.waiting, noWhatsapp: !!v.noWhatsapp, ref: out.ref ?? null, guest: v.account === 'guest', emailed: out.emailed !== false, application: !!out.application })
   }
 
   if (sent) return <Sent sent={sent} />
@@ -258,7 +303,9 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
     contact: signedIn ? (v.noWhatsapp ? 'Your phone' : 'Your WhatsApp') : 'Your details',
     about: 'Tell us about yourself',
     share: mode === 'edit' ? 'Who sees you' : 'Your account',
-    check: mode === 'edit' ? 'Check your changes' : 'Check and send',
+    check: mode === 'edit' ? 'Check your changes' : applying ? 'Check and send your application' : 'Check and send',
+    program: 'The apprentice program',
+    apply: 'Your application',
   }
   /** The short names on the desktop's progress bar (the coordinator's audit, 28 Nov: not only segments) */
   const stepName: Record<StepKey, string> = {
@@ -266,19 +313,41 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
     room: 'Place', dates: 'Dates', who: 'Who', time: 'Time', help: 'Help',
     contact: signedIn ? (v.noWhatsapp ? 'Phone' : 'WhatsApp') : 'Details', about: 'About', share: mode === 'edit' ? 'Sharing' : 'Account',
     check: mode === 'edit' ? 'Check' : 'Send',
+    program: 'Program', apply: 'Apply',
   }
   const help: Record<StepKey, string> = {
     dates: chosen && !v.nothingFree ? `The calendar shows when ${chosenKind ? oneIn(chosenKind) : chosen} is available. Tap the day you arrive, then the day you leave.` : 'Tap the day you arrive, then the day you leave.',
     room: `Tap a place to choose it, or More about it for photos, prices and where it is.${PLUS_VAT ? ` Prices are ${PLUS_VAT}.` : ''}`,
     who: 'Someone with different dates books on their own.',
-    time: [(isDorm ? workTradeLine(fmtMoney) : workTradeHours() ? `From ${workTradeHours()} hours a week your hours pay for a dorm bed: ${chosenKind ? oneIn(chosenKind) : 'another place'} costs the difference, plus ${fmtMoney(foodPerDay())} a day for food.` : null) ?? 'Discounts, or full work-trade for a dorm bed, depend on the hours.', hoursOffLine(fmtMoney) && `Under ${workTradeHours() ?? 20} hours: ${hoursOffLine(fmtMoney)}.`].filter(Boolean).join(' '),
+    // Sonia, 4 Dec: the dorm bed for the hours only from a month's stay; a shorter one keeps the every-5-hours discount
+    time: [(isDorm ? workTradeLine(fmtMoney) : workTradeHours() ? `From ${workTradeHours()} hours a week${workTradeLength()}, your hours pay for a dorm bed: ${chosenKind ? oneIn(chosenKind) : 'another place'} costs the difference, plus ${fmtMoney(foodPerDay())} a day for food.` : null) ?? 'Discounts, or full work-trade for a dorm bed, depend on the hours.', hoursOffLine(fmtMoney) && `Under ${workTradeHours() ?? 20} hours${workTradeLength() ? ', or a shorter stay' : ''}: ${hoursOffLine(fmtMoney)}.`].filter(Boolean).join(' '),
     help: 'Pick any that fit. We\'ll talk it through.',
     contact: v.noWhatsapp ? "We'll call or text you within 48 hours." : "We'll write to you on WhatsApp within 48 hours.",
     about: 'A few lines are plenty.',
     share: mode === 'edit' ? 'Choose whether other members see your profile. Your email, WhatsApp and stay details are only for the team.' : `Create your ${COMMUNITY_NAME} Portal account with this request, or continue as a guest.`,
-    check: "A request, not a commitment: you'll read and accept the agreements before paying.",
+    check: applying ? 'An application, not a booking: nothing to pay until the team says yes.' : "A request, not a commitment: you'll read and accept the agreements before paying.",
+    program: program?.summary ?? '',
+    apply: 'Three short questions. The team reads every application and gets back to you within a few days.',
   }
   const go = (k: StepKey) => { setError(''); if (step === 'check' && mode === 'new') setBackToCheck(true); setI(steps.indexOf(k)) }
+  // The apprentice program, from the booking: its screen, and back to the very step they left, every answer kept
+  // Their arrival day, when they picked one, is the first guess for "When could you start?"
+  const openProgram = () => {
+    setError(''); setBackToCheck(false)
+    setV(o => {
+      const month = o.checkIn?.slice(0, 7) ?? ''
+      const guess = !o.apprentice?.start && nextMonths(data.today).some(m => m.key === month) ? { apprentice: { ...(o.apprentice ?? blankApplication()), start: month } } : {}
+      return { ...o, ...guess, track: 'apprentice', cameFrom: i }
+    })
+    setI(0)
+  }
+  const backToBooking = () => { setError(''); setBackToCheck(false); setI(v.cameFrom ?? 0); setV(o => ({ ...o, track: undefined })) }
+  const app = v.apprentice ?? blankApplication()
+  const setApp = (a: Partial<Application>) => setV(o => ({ ...o, apprentice: { ...(o.apprentice ?? blankApplication()), ...a } }))
+  // Opened from the website's link, there's no booking to go back to yet
+  const leaveLabel = startApprentice && !v.cameFrom ? 'Book a stay instead' : 'Back to my booking'
+  const months = nextMonths(data.today)
+  const startLabel = (k: string) => (k === 'flexible' ? 'Flexible' : months.find(m => m.key === k)?.label ?? k)
   // With 20+ hours a week the hours pay for a dorm bed and food is $20 a day (lib/work-trade.ts)
   const price = chosenKind && placeId ? stayPrice(chosenKind, data.rooms, adults, v.checkIn, v.checkOut, v.contribute ? v.hoursPerWeek : 0) : null
   const estimate = price ? { total: price.total } : null
@@ -295,6 +364,14 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
   const shown = !error ? '' : step === 'check' ? error : problem(step)
   const nights = v.checkIn && v.checkOut ? Math.round((Date.parse(`${v.checkOut}T00:00Z`) - Date.parse(`${v.checkIn}T00:00Z`)) / 86400000) : 0
   const fullName = [v.booker.firstName, v.booker.lastName].filter(Boolean).join(' ')
+  /** Check and send's rows about them, the same for a stay request and an apprentice application */
+  const youRows: SummaryRow[] = [
+    ...(steps.includes('contact') ? [{ icon: 'phone' as const, label: v.noWhatsapp ? 'You · phone (no WhatsApp)' : 'You', value: [fullName, showPhone(cleanPhone(v.phone)), signedIn ? null : v.booker.email].filter(Boolean).join(' · '), onEdit: () => go('contact'), full: true }] : []),
+    ...(steps.includes('about') ? [{ icon: 'chat' as const, label: 'About you', value: [v.about, v.whatBrings].filter(Boolean).join(' · ') || 'Nothing yet', onEdit: () => go('about'), full: true }] : []),
+    ...(steps.includes('share') ? [mode === 'new'
+      ? { icon: (v.account === 'guest' ? 'user' : 'key') as IconName, label: 'Your account', value: v.account === 'guest' ? 'Continue as a guest: your name and photo, on site only' : `Create account: ${v.booker.email} · ${v.showProfile ? 'profile shared with members' : 'profile private'}`, onEdit: () => go('share'), full: true }
+      : { icon: (v.showProfile ? 'users' : 'lock') as IconName, label: 'Who sees you', value: v.showProfile ? 'Shared with members' : 'Private: your name, on site only', onEdit: () => go('share'), full: true }] : []),
+  ]
   /** The photo from Tell us about yourself, or their profile photo when signed in */
   const myPhoto = v.photo || data.known?.avatar || ''
 
@@ -316,6 +393,8 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
           <div className="sb-head">
             <span className={`sb-badge sb-badge--${LOOK[step].tint}`}><Icon name={LOOK[step].icon} size={20} /></span>
             <span className="sb-step">{mode === 'edit' && step === 'check' ? 'Your request' : `Step ${at + 1} of ${total}`}</span>
+            {/* Leave the application at any point: back to the booking, as it was (Sonia, 6 Dec) */}
+            {applying && step !== 'program' && <button type="button" className="sb-link sb-leave" onClick={backToBooking}>{leaveLabel}</button>}
           </div>
           <h1 className="sb-title">{title[step]}</h1>
           <p className="sb-help">{help[step]}</p>
@@ -327,6 +406,8 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
               <PlaceCards kinds={kinds} chosen={v.nothingFree ? '' : chosen} onChoose={choose} onMore={setMore} />
               <button type="button" className={`sb-chip pl-none${v.nothingFree ? ' on' : ''}`} aria-pressed={v.nothingFree} onClick={() => setV(o => ({ ...o, nothingFree: !o.nothingFree }))}>None of these work for me</button>
               {v.nothingFree && <input className="v4-input" value={v.wish} onChange={e => set('wish', e.target.value)} maxLength={500} placeholder="What would you like? Kind of room, budget, flexible dates" aria-label="What would you like?" />}
+              {/* The apprentice program, quietly (Sonia, 6 Dec: "do not make it too loud"): one line, read and come back */}
+              {program && <p className="sb-note sb-apprentice">Here for the apprentice program? <button type="button" className="sb-link" onClick={openProgram}>Read about it</button></p>}
               {more && <PlacePop k={more} siteMapUrl={data.siteMapUrl} today={data.today} onClose={() => setMore(null)} onChoose={() => { choose(more); setMore(null); setError(''); setI(steps.indexOf('dates')) }} />}
             </>
           )}
@@ -387,13 +468,54 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
                 ))}</div>
                 {(() => {
                   const from = workTradeHours()
-                  if (from && v.hoursPerWeek && v.hoursPerWeek >= from) return <p className="sb-note sb-note--icon"><Icon name="check" size={14} /> <span>{tradeLine}</span></p>
-                  // Under the dorm-bed hours: every `everyHours` a week take `offPerMonth` off a month (lib/work-trade.ts › hoursOff)
-                  const off = hoursOff(v.hoursPerWeek, 30)
-                  return off ? <p className="sb-note sb-note--icon"><Icon name="check" size={14} /> <span>Work-trade: {fmtMoney(off.perMonth)} off a month for {off.hours} hours a week{from ? `. From ${from} hours your hours pay for a dorm bed` : ''}.</span></p> : null
+                  // The dates come first, so the length is known: the dorm bed only from a month (lib/work-trade.ts)
+                  const long = !nights || longEnough(nights)
+                  if (from && v.hoursPerWeek && v.hoursPerWeek >= from && long) return <p className="sb-note sb-note--icon"><Icon name="check" size={14} /> <span>{tradeLine}</span></p>
+                  // Under the dorm-bed hours, or a shorter stay: every `everyHours` a week take `offPerMonth` off a month (› hoursOff)
+                  const off = hoursOff(v.hoursPerWeek, nights || 30)
+                  return off ? <p className="sb-note sb-note--icon"><Icon name="check" size={14} /> <span>Work-trade: {fmtMoney(off.perMonth)} off a month for {off.hours} hours a week{from ? `. From ${from} hours a week${workTradeLength()}, your hours pay for a dorm bed` : ''}.</span></p> : null
                 })()}
                 <p className="sb-label">Besides helping here, will you work on your own job or projects?</p>
                 <Seg value={v.dailyWork} options={[['no', 'No'], ['part_time', 'Part-time'], ['full_time', 'Full-time']]} onPick={k => set('dailyWork', k)} label="Besides helping here, will you work on your own job or projects?" />
+              </>}
+              {/* Apprentices are chosen by the team, never by this form (Sonia, 4 Dec): only a pointer to the program */}
+              {program ? <p className="sb-note">Want to become an apprentice? <button type="button" className="sb-link" onClick={openProgram}>Read about it</button></p>
+                : apprenticeUrl() && <p className="sb-note">Want to become an apprentice? <a href={apprenticeUrl()!} target="_blank" rel="noopener">Read more</a></p>}
+            </div>
+          )}
+
+          {step === 'program' && program && (
+            <div className="sb-prog">
+              <ul className="sb-facts">
+                {apprenticePerMonth() > 0 && <li><b>{fmtMoney(apprenticePerMonth())} a month</b><small>Food, a bed and mentorship</small></li>}
+                {program.months > 0 && <li><b>{program.months} months</b><small>The minimum commitment</small></li>}
+                {program.group && <li><b>{program.group}</b><small>At a time{program.scholarships ? ', scholarships available' : ''}</small></li>}
+              </ul>
+              {program.tracks.length > 0 && <>
+                <p className="sb-label">{program.tracks.length} tracks to learn and lead</p>
+                <ul className="sb-tracks">{program.tracks.map(t => <li key={t}>{t}</li>)}</ul>
+              </>}
+              <p className="sb-note">The team chooses apprentices after a first talk; nothing to pay until then.{program.url && <> <a href={program.url} target="_blank" rel="noopener">Read the full page</a></>}</p>
+            </div>
+          )}
+
+          {step === 'apply' && program && (
+            <div className="sb-time">
+              <p className="sb-label">When could you start?</p>
+              <div className="sb-row">{[...months.map(m => m.key), 'flexible'].map(k => (
+                <button key={k} type="button" className={`sb-chip${app.start === k ? ' on' : ''}`} aria-pressed={app.start === k} onClick={() => setApp({ start: k })}>{startLabel(k)}</button>
+              ))}</div>
+              {program.tracks.length > 0 && <>
+                <p className="sb-label">Which tracks call you most? Up to three, optional</p>
+                <div className="sb-row">{program.tracks.map(t => {
+                  const on = app.tracks.includes(t)
+                  return <button key={t} type="button" className={`sb-chip${on ? ' on' : ''}`} aria-pressed={on} disabled={!on && app.tracks.length >= 3}
+                    onClick={() => setApp({ tracks: on ? app.tracks.filter(x => x !== t) : [...app.tracks, t] })}>{t}</button>
+                })}</div>
+              </>}
+              {program.scholarships && <>
+                <label className="sb-tick" htmlFor="sb-scholar"><input id="sb-scholar" type="checkbox" checked={app.scholarship} onChange={e => setApp({ scholarship: e.target.checked })} /> I&apos;d like to ask for a scholarship</label>
+                {app.scholarship && <input className="v4-input" value={app.scholarshipNote} onChange={e => setApp({ scholarshipNote: e.target.value })} maxLength={300} placeholder="A line on why helps the team (optional)" aria-label="Why a scholarship" />}
               </>}
             </div>
           )}
@@ -530,7 +652,20 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
             </div>
           )}
 
-          {step === 'check' && (
+          {step === 'check' && applying && (
+            <SummaryCard photo={null} icon="sprout" eyebrow="Your application" title="The apprentice program"
+              sub={apprenticePerMonth() > 0 ? `${fmtMoney(apprenticePerMonth())} a month, food included, once the team says yes` : null}
+              rows={[
+                { icon: 'calendar', label: 'Could start', value: app.start ? startLabel(app.start) : '', onEdit: () => go('apply') },
+                ...(program?.tracks.length ? [{ icon: 'sprout' as const, label: 'Tracks', value: app.tracks.join(', ') || 'Not chosen yet', onEdit: () => go('apply') }] : []),
+                ...(program?.scholarships ? [{ icon: 'gift' as const, label: 'Scholarship', value: app.scholarship ? `Asking for one${app.scholarshipNote.trim() ? `: ${app.scholarshipNote.trim()}` : ''}` : 'Not asking', onEdit: () => go('apply'), full: true }] : []),
+                ...youRows,
+              ]}>
+              {siteKey && <Turnstile siteKey={siteKey} onToken={setTurnstile} />}
+            </SummaryCard>
+          )}
+
+          {step === 'check' && !applying && (
             <SummaryCard photo={!v.nothingFree ? chosenKind?.photo ?? null : null} eyebrow={v.nothingFree ? 'What you would like' : 'Your place'}
               title={v.nothingFree ? v.wish : place ? chosenLabel(place, data.rooms) : ''}
               sub={estimate ? `About ${fmtMoney(Math.round(estimate.total))} for ${nights} ${nights === 1 ? 'night' : 'nights'}${vatSay}${tradeNote ? ` (${tradeNote})` : ''} · an estimate` : null}
@@ -539,11 +674,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
                 { icon: 'calendar', label: 'Dates', value: `${showDates(v.checkIn, v.checkOut)}${nights ? ` · ${nights} ${nights === 1 ? 'night' : 'nights'}` : ''}`, onEdit: () => go('dates') },
                 { icon: 'users', label: 'Coming', value: ['You', ...v.others.map(p => (p.isChild ? `${p.firstName} (${p.age})` : p.firstName))].join(', '), onEdit: () => go('who') },
                 { icon: 'hand', label: 'Work-trade', value: v.contribute ? [`${v.hoursPerWeek} hours a week`, v.skills.join(', ')].filter(Boolean).join(': ') : 'Not this time', onEdit: () => go('time'), full: true },
-                ...(steps.includes('contact') ? [{ icon: 'phone' as const, label: v.noWhatsapp ? 'You · phone (no WhatsApp)' : 'You', value: [fullName, showPhone(cleanPhone(v.phone)), signedIn ? null : v.booker.email].filter(Boolean).join(' · '), onEdit: () => go('contact'), full: true }] : []),
-                ...(steps.includes('about') ? [{ icon: 'chat' as const, label: 'About you', value: [v.about, v.whatBrings].filter(Boolean).join(' · ') || 'Nothing yet', onEdit: () => go('about'), full: true }] : []),
-                ...(steps.includes('share') ? [mode === 'new'
-                  ? { icon: (v.account === 'guest' ? 'user' : 'key') as IconName, label: 'Your account', value: v.account === 'guest' ? 'Continue as a guest: your name and photo, on site only' : `Create account: ${v.booker.email} · ${v.showProfile ? 'profile shared with members' : 'profile private'}`, onEdit: () => go('share'), full: true }
-                  : { icon: (v.showProfile ? 'users' : 'lock') as IconName, label: 'Who sees you', value: v.showProfile ? 'Shared with members' : 'Private: your name, on site only', onEdit: () => go('share'), full: true }] : []),
+                ...youRows,
               ]}>
               {siteKey && mode === 'new' && <Turnstile siteKey={siteKey} onToken={setTurnstile} />}
             </SummaryCard>
@@ -554,13 +685,14 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone }
       {/* On Tell us about yourself the boxes say what's missing, so the same line under them is for screen readers only */}
       {shown && <p className={`sb-error${step === 'about' && mode === 'new' ? ' sb-error--sr' : ''}`} role="alert">{shown}</p>}
       <div className="sb-bar">
-        {i > 0 && mode === 'new' ? <button type="button" className="sb-back" onClick={() => { setError(''); setI(i - 1) }}><Icon name="left" size={16} /> Back</button>
+        {applying && step === 'program' ? <button type="button" className="sb-back" onClick={backToBooking}><Icon name="left" size={16} /> {leaveLabel}</button>
+          : i > 0 && mode === 'new' ? <button type="button" className="sb-back" onClick={() => { setError(''); setI(i - 1) }}><Icon name="left" size={16} /> Back</button>
           : mode === 'edit' && step !== 'check' ? <button type="button" className="sb-back" onClick={() => { setError(''); setI(steps.length - 1) }}><Icon name="left" size={16} /> Back</button>
           : mode === 'edit' ? <button type="button" className="sb-back" onClick={() => onDone?.()}>Cancel</button>
           // The first step: on a desktop "None of these work for me" sits here, beside Continue (decision #119)
           : <span>{step === 'room' && <button type="button" className={`sb-chip pl-none${v.nothingFree ? ' on' : ''}`} aria-pressed={v.nothingFree} onClick={() => setV(o => ({ ...o, nothingFree: !o.nothingFree }))}>None of these work for me</button>}</span>}
         <button type="button" className="sb-go" disabled={busy} onClick={next}>
-          {busy ? 'Sending…' : step === 'check' ? (mode === 'edit' ? 'Save changes' : 'Send request') : mode === 'edit' ? 'Done' : backToCheck ? 'Back to the summary' : 'Continue'}
+          {busy ? 'Sending…' : step === 'check' ? (mode === 'edit' ? 'Save changes' : applying ? 'Send application' : 'Send request') : mode === 'edit' ? 'Done' : backToCheck ? 'Back to the summary' : step === 'program' ? 'Apply' : 'Continue'}
           {!busy && step !== 'check' && mode === 'new' && !backToCheck && <Icon name="right" size={16} />}
         </button>
       </div>
@@ -574,6 +706,7 @@ const LOOK: Record<StepKey, { icon: IconName; tint: Tint }> = {
   room: { icon: 'bed', tint: 'blue' }, dates: { icon: 'calendar', tint: 'violet' }, who: { icon: 'users', tint: 'yellow' },
   time: { icon: 'hand', tint: 'green' }, help: { icon: 'sprout', tint: 'green' }, contact: { icon: 'phone', tint: 'blue' },
   about: { icon: 'chat', tint: 'violet' }, share: { icon: 'key', tint: 'blue' }, check: { icon: 'check', tint: 'green' },
+  program: { icon: 'sprout', tint: 'yellow' }, apply: { icon: 'pencil', tint: 'violet' },
 }
 
 function Tile({ on, icon, tint, title, line, onClick }: { on: boolean; icon: IconName; tint: Tint; title: string; line: string; onClick: () => void }) {
@@ -594,7 +727,7 @@ function Seg<K extends string>({ value, options, onPick, label }: { value: K | '
   )
 }
 
-interface SentInfo { email: string; link: string | null; waiting: boolean; noWhatsapp?: boolean; ref: string | null; guest?: boolean; emailed: boolean }
+interface SentInfo { email: string; link: string | null; waiting: boolean; noWhatsapp?: boolean; ref: string | null; guest?: boolean; emailed: boolean; application?: boolean }
 
 /**
  * The request is in (the QA pass, 29 Nov): its reference, where the link went, "Didn't get the email? Send it again"
@@ -617,10 +750,10 @@ function Sent({ sent }: { sent: SentInfo }) {
     <div className="sb">
       <div className="sb-body sb-done">
         <span className="sb-done__mark"><Icon name="check" size={28} /></span>
-        <h1 className="sb-title">{sent.waiting ? "You're on our waiting list" : 'We got your request'}</h1>
+        <h1 className="sb-title">{sent.application ? 'We got your application' : sent.waiting ? "You're on our waiting list" : 'We got your request'}</h1>
         {sent.ref && <p className="sb-done__ref">Reference <b>{sent.ref}</b></p>}
         {sent.link
-          ? <p className="sb-help">It&apos;s on your private page, where you can change it until we answer.</p>
+          ? <p className="sb-help">{sent.application ? 'It\'s on your private page.' : 'It\'s on your private page, where you can change it until we answer.'}</p>
           : <>
             {!sent.emailed
               ? <p className="sb-help">We couldn&apos;t email your private link to <b>{sent.email}</b> just now. Your request is in: tap Send it again, or write to us on WhatsApp{sent.guest ? '' : ' (your account starts when you open the link)'}.</p>
@@ -635,11 +768,13 @@ function Sent({ sent }: { sent: SentInfo }) {
               : again === 'error' ? <>That didn&apos;t work. <button type="button" onClick={sendAgain}>Try again</button></>
               : <>{gotOne ? "Didn't get the email?" : 'Try again?'} <button type="button" disabled={again === 'busy'} onClick={sendAgain}>{again === 'busy' ? 'Sending…' : 'Send it again'}</button></>}</p>
           </>}
-        <p className="sb-note">{sent.noWhatsapp ? "We'll call or text you within 48 hours." : "We'll reach out on WhatsApp within 48 hours."}</p>
+        <p className="sb-note">{sent.application
+          ? `${sent.noWhatsapp ? "We'll call or text you" : "We'll write to you on WhatsApp"} within a few days for a first talk. If it's a yes, we choose your start date and your place together.`
+          : sent.noWhatsapp ? "We'll call or text you within 48 hours." : "We'll reach out on WhatsApp within 48 hours."}</p>
       </div>
       <div className="sb-bar">
         <span />
-        {sent.link ? <a className="sb-go" href={sent.link}>See your request</a> : <Link className="sb-go" href="/">Explore {COMMUNITY_NAME} <Icon name="right" size={16} /></Link>}
+        {sent.link ? <a className="sb-go" href={sent.link}>{sent.application ? 'See your application' : 'See your request'}</a> : <Link className="sb-go" href="/">Explore {COMMUNITY_NAME} <Icon name="right" size={16} /></Link>}
       </div>
     </div>
   )

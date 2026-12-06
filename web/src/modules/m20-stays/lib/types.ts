@@ -70,6 +70,10 @@ export interface StayAnswers {
   want_account?: boolean
   /** Finish booking: when each step was confirmed */
   finish?: { answers_at?: string; room_at?: string; hours_at?: string }
+  /** An application to the apprentice program (the booking's own short flow, Sonia 6 Dec): a Lead with no dates or place
+   *  until the team says yes. `start`: "2027-03" or "flexible"; `tracks`: from stays.apprentice.tracks. It never makes
+   *  anyone an apprentice: only the team's Type does (lib/work-trade.ts) */
+  apprentice?: { start: string; tracks: string[]; scholarship: boolean; scholarship_note?: string }
 }
 
 export interface StayPersonRow {

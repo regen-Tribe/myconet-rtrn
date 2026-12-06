@@ -13,11 +13,16 @@ import { stayLink } from '@/modules/m20-stays/lib/tokens'
 import { keepStayPhoto, readPhoto, setAvatar } from '@/modules/m20-stays/lib/photo'
 import { goodPassword, startAccount } from '@/modules/m20-stays/lib/account'
 import { logStay } from '@/modules/m20-stays/lib/server'
+import { apprenticeProgram } from '@/modules/m20-stays/lib/work-trade'
 
 /**
  * A stay request: from the public booking link (no account: Turnstile and limits per email and per address; nothing
  * joins a profile until the private link is opened) or Plan a stay (signed in: the booker is the person). Sends
  * "We got your request" with the private link, and tells admins and the hospitality lead.
+ *
+ * With `apprentice: true` it's an application to the apprentice program (Sonia, 6 Dec: its own short flow in the
+ * booking): a Lead with no dates, place or hours, the answers in `answers.apprentice`, and its own emails. It never
+ * makes anyone an apprentice: the team does, with Type: Apprentice.
  */
 export async function POST(req: NextRequest) {
   if (!STAYS_ON) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -39,8 +44,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'We could not check that you are not a robot. Please try again.' }, { status: 400 })
   }
 
-  const parsed = parseStayInput(body, { needEmail: true, needPhone: true, needAbout: true, today: todayKey() })
+  const program = body.apprentice === true ? apprenticeProgram() : null
+  if (body.apprentice === true && !program) return NextResponse.json({ error: 'Applications to the apprentice program are not open here.' }, { status: 400 })
+  // An application asks for no place, dates or hours: whatever else came with it is dropped
+  if (program) Object.assign(body, { checkIn: null, checkOut: null, itemId: null, nothingFree: false, wish: '', contribute: false, hoursPerWeek: null, skills: [], people: Array.isArray(body.people) ? body.people.slice(0, 1) : [] })
+  const parsed = parseStayInput(body, { needEmail: true, needPhone: true, needAbout: true, today: todayKey(), ...(program ? { lead: true, apprentice: program.tracks } : {}) })
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+  if (program && !parsed.value.answers.apprentice) return NextResponse.json({ error: 'Tell us when you could start.' }, { status: 400 })
   // The photo (optional), checked before anything is saved
   const photo = readPhoto(body.photo)
   if (photo && !photo.ok) return NextResponse.json({ error: photo.error }, { status: 400 })
@@ -108,12 +118,17 @@ export async function POST(req: NextRequest) {
   const waiting = input.nothingFree && !input.itemId
   const account = user ? 'mine' as const : input.answers.account
   // Waited for (one email), so the screen says whether the link went out; the team's goes after the response
-  const sent = await sendStayMessage(service, stay.id, [input.people[0].email!], waiting ? toGuest.waitingList(s, link, account) : toGuest.requestSent(s, link, account), 'guest', { wait: true })
+  const application = input.answers.apprentice
+  const sent = await sendStayMessage(service, stay.id, [input.people[0].email!],
+    application ? toGuest.applicationSent(application, link, account) : waiting ? toGuest.waitingList(s, link, account) : toGuest.requestSent(s, link, account), 'guest', { wait: true })
   const name = [input.people[0].firstName, input.people.length > 1 ? `+ ${input.people.length - 1}` : ''].filter(Boolean).join(' ')
-  await sendStayMessage(service, stay.id, 'team',
-    toTeam.newRequest(name, [input.people[0].firstName, input.people[0].lastName].filter(Boolean).join(' '), s, roomName, input.hoursPerWeek,
+  const fullName = [input.people[0].firstName, input.people[0].lastName].filter(Boolean).join(' ')
+  const found = sourceLabel(source.channel, source.note, null, input.answers.heard_from)
+  await sendStayMessage(service, stay.id, 'team', application
+    ? toTeam.newApplication(input.people[0].firstName, fullName, application, found, `${appUrl()}/admin/stays/${stay.id}`)
+    : toTeam.newRequest(name, [input.people[0].firstName, input.people[0].lastName].filter(Boolean).join(' '), s, roomName, input.hoursPerWeek,
       sourceLabel(source.channel, source.note, null, input.answers.heard_from), `${appUrl()}/admin/stays/${stay.id}`), 'team')
 
   // Signed in, the request is theirs already: they go straight to it. Otherwise only the email holds the link
-  return NextResponse.json({ ok: true, email: input.people[0].email, waiting, ref: stay.ref, emailed: sent === 'sent', link: user ? `/stay/${stay.token}` : null })
+  return NextResponse.json({ ok: true, email: input.people[0].email, waiting, application: !!application, ref: stay.ref, emailed: sent === 'sent', link: user ? `/stay/${stay.token}` : null })
 }

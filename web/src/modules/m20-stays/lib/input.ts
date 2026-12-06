@@ -34,7 +34,7 @@ export function cleanPhone(v: unknown): string | null {
   return /^\+[1-9]\d{6,14}$/.test(s) ? s : null
 }
 
-export function parseStayInput(raw: unknown, opts: { needEmail?: boolean; needPhone?: boolean; needAbout?: boolean; today?: string; lead?: boolean } = {}): { ok: true; value: StayInput } | { ok: false; error: string } {
+export function parseStayInput(raw: unknown, opts: { needEmail?: boolean; needPhone?: boolean; needAbout?: boolean; today?: string; lead?: boolean; apprentice?: string[] } = {}): { ok: true; value: StayInput } | { ok: false; error: string } {
   const b = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const checkIn = DATE.test(str(b.checkIn, 10)) ? str(b.checkIn, 10) : null
   const checkOut = DATE.test(str(b.checkOut, 10)) ? str(b.checkOut, 10) : null
@@ -84,6 +84,16 @@ export function parseStayInput(raw: unknown, opts: { needEmail?: boolean; needPh
   if (typeof a.show_profile === 'boolean') answers.show_profile = a.show_profile
   if (typeof a.no_whatsapp === 'boolean') answers.no_whatsapp = a.no_whatsapp
   if (a.account === 'join' || a.account === 'guest') answers.account = a.account
+  // An application to the apprentice program (opts.apprentice: the program's tracks): a start month, tracks, scholarship
+  if (opts.apprentice && a.apprentice && typeof a.apprentice === 'object') {
+    const ap = a.apprentice as Record<string, unknown>
+    const start = str(ap.start, 10)
+    const tracks = Array.isArray(ap.tracks) ? [...new Set(ap.tracks.map(t => str(t, 60)).filter(t => opts.apprentice!.includes(t)))].slice(0, 3) : []
+    answers.apprentice = {
+      start: /^\d{4}-\d{2}$/.test(start) ? start : 'flexible', tracks, scholarship: ap.scholarship === true,
+      ...(ap.scholarship === true && str(ap.scholarship_note, 300) ? { scholarship_note: str(ap.scholarship_note, 300) } : {}),
+    }
+  }
 
   // A new request answers both questions about them (Sonia, 28 Nov); changes to an older request don't need them
   if (opts.needAbout && (answers.about ?? '').length < 3) return { ok: false, error: 'Tell us what you\'re up to in this world: a line or two is plenty.' }

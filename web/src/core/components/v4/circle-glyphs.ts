@@ -1,4 +1,4 @@
-import { DESIGN_REVIEW } from '@/core/lib/instance'
+
 import { LAND_LABEL } from './circle-land'
 
 // Circle glyphs for the circle seals (DESIGN-SYSTEM.md › v4 › Circles). They are stamps, not line icons:
@@ -55,7 +55,7 @@ export const CIRCLE_GLYPH_LABEL: Record<CircleGlyph, string> = {
 
 /** The name shown for a glyph: with the design review on, what its "Of this land" seal draws (circle-land.ts). */
 export function glyphLabel(g: CircleGlyph): string {
-  return DESIGN_REVIEW ? LAND_LABEL[g] : CIRCLE_GLYPH_LABEL[g]
+  return LAND_LABEL[g]
 }
 
 export function isCircleGlyph(v: unknown): v is CircleGlyph {

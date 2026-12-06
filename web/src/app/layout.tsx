@@ -2,9 +2,9 @@ import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { Geist, Geist_Mono, Inter, Inter_Tight } from 'next/font/google'
 import './globals.css'
-// The v4 look on phones; after globals.css so it can adjust it (rules only apply with data-design="v4")
+// The v4 look on phones; after globals.css so it can adjust it (rules apply under data-design="v4", always set below)
 import './v4-mobile.css'
-// The design review's look (rules only apply with data-review on <html>: "designReview": true)
+// The design review's look (rules apply under data-review on <html>, always set below)
 import './v4-review.css'
 import AppShell from '@/core/components/shell/AppShell'
 import { createClient } from '@/core/lib/supabase/server'
@@ -12,7 +12,7 @@ import { loadCircleRows } from '@/core/lib/circles-server'
 import { CirclesProvider } from '@/core/components/CirclesProvider'
 import { loadBranding } from '@/core/lib/branding-server'
 import { BrandingProvider } from '@/core/components/BrandingProvider'
-import { COMMUNITY_NAME, DESIGN, DESIGN_REVIEW, JOIN_AT_ONCE } from '@/core/lib/instance'
+import { COMMUNITY_NAME, JOIN_AT_ONCE } from '@/core/lib/instance'
 import { loadMenuState } from '@/core/lib/menu-server'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { loadMyStay, stayCta } from '@/modules/m20-stays/lib/my-stay'
@@ -69,18 +69,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     } : null
     // Member tiers on: explorers, joining members and members are shown where they are (Explorer · Guest · On site ·
     // Extended community, LEXICON.md › Members); leads and admins keep their role
-    if (me && DESIGN === 'v4' && ['explorer', 'joining', 'member'].includes(role)) {
+    if (me && ['explorer', 'joining', 'member'].includes(role)) {
       const t = await loadMyTier(supabase, user.id)
       if (t) me.tier = TIER_LABEL[t.tier]
     }
   }
   // The v4 menu's next step and counts, and who you are for its foot (only for the v4 look)
   // Join the portal / Stay with us / Your stay as buttons (Sonia, 28 Nov), by who's looking and their own stay
-  const cta = DESIGN === 'v4' && STAYS_ON ? stayCta(!!user, isJoiningOrAbove(role), user ? await loadMyStay(supabase, user.id) : null) : null
-  const menu = DESIGN === 'v4' ? { ...await loadMenuState(supabase, user?.id ?? null, role), me, cta } : null
+  // Their stay also feeds the next step, when it needs something from them (Sonia, 6 Dec: decision #154)
+  const myStay = STAYS_ON && user ? await loadMyStay(supabase, user.id) : null
+  const cta = STAYS_ON ? stayCta(!!user, isJoiningOrAbove(role), myStay) : null
+  const menu = { ...await loadMenuState(supabase, user?.id ?? null, role, myStay), me, cta }
 
   return (
-    <html lang="en" className={`${geist.variable} ${geistMono.variable}${DESIGN ? ` ${inter.variable} ${interTight.variable}` : ''}`} data-design={DESIGN || undefined} data-review={DESIGN_REVIEW ? '' : undefined} suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${inter.variable} ${interTight.variable}`} data-design="v4" data-review="" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{
           __html: `(function(){var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;})()`

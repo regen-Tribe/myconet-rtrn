@@ -54,7 +54,7 @@ export async function createStay(service: SupabaseClient, input: StayInput, opts
   if (input.phone) await service.from('stay_contacts').insert({ person_id: booker.id, phone: input.phone })
   await logStay(service, stay.id, 'created', {
     by: opts.createdBy,
-    body: opts.enteredVia === 'hand' ? 'Added by hand' : opts.enteredVia === 'portal' ? 'Stay with us, in the portal' : 'From the booking link',
+    body: opts.enteredVia === 'hand' ? 'Added by hand' : `${input.answers.apprentice ? 'Applied to the apprentice program' : opts.enteredVia === 'portal' ? 'Stay with us' : 'From the booking link'}${opts.enteredVia === 'portal' ? ', in the portal' : input.answers.apprentice ? ', from the booking link' : ''}`,
     data: { people: input.people.length, nothing_free: input.nothingFree },
   })
   return { id: stay.id, ref: stay.ref, token }

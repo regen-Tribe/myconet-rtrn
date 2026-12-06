@@ -5,6 +5,7 @@
  * team may read with their own session, plus the sign-in list (service role, one call) to tell who has an account.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { startMonth } from '../lib/show'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { balanceDue, chargesTotal } from '../lib/deal'
 import { wisePayMe } from '../lib/config'
@@ -41,6 +42,9 @@ export interface ContactRow {
     missing: string[]
     checkIn: string | null; checkOut: string | null; room: string | null
     nothingFree: boolean; isBooker: boolean; people: number
+    /** An application to the apprentice program (answers.apprentice), in a line: "From March 2027 · Permaculture · asks
+     *  for a scholarship"; null for a stay request */
+    application: string | null
     total: number | null; deposit: number | null; currency: string
     /** Admins confirm a stay that has a room and dates */
     canConfirm: boolean
@@ -90,9 +94,11 @@ export interface ContactRow {
     food: number | null
     /** No total set yet: To be paid is what work-trade leaves (#128): "food" for a dorm bed, "difference + food" for a nicer
      *  place; null = the total is set, or no work-trade */
-    owedNote: 'food' | 'difference + food' | 'difference' | 'hours off' | null
+    owedNote: 'food' | 'difference + food' | 'difference' | 'hours off' | 'apprentice' | null
     /** Under the work-trade hours: what their hours take off (lib/work-trade.ts › hoursOff), with no total yet */
     hoursOff: { hours: number; perMonth: number } | null
+    /** The team made the stay an apprentice's: their price a month (food included), with no total yet or not */
+    apprentice: number | null
     /** A food charge is on the stay: it replaces work-trade's automatic food */
     foodCharged: boolean
     /** Fully paid, here or gone, but no amount was ever recorded (the stays imported from the room bookings) */
@@ -224,6 +230,7 @@ export async function loadContacts(supabase: SupabaseClient, data: StaysData, ev
       stay: {
         id: s.id, ref: s.ref, stage: s.stage, status: statusOf(s.stage, s.closed_as, s.booked_before), missing, checkIn: s.check_in, checkOut: s.check_out, room: s.item_id ? roomName.get(s.item_id) ?? null : null,
         nothingFree: s.nothing_free, isBooker: person.is_booker, people: countOn.get(s.id) ?? 1,
+        application: s.answers?.apprentice ? [`From ${startMonth(s.answers.apprentice.start)}`, s.answers.apprentice.tracks.join(', '), s.answers.apprentice.scholarship ? 'asks for a scholarship' : ''].filter(Boolean).join(' · ') : null,
         total: s.total_amount, deposit: s.deposit_amount, currency: s.currency,
         canConfirm: !!s.item_id && !!s.check_in && !!s.check_out && ['new', 'talking', 'call_booked', 'waiting_list'].includes(s.stage),
         holdUntil: s.hold_until, due, clash: clashes.get(s.id),
@@ -239,7 +246,7 @@ export async function loadContacts(supabase: SupabaseClient, data: StaysData, ev
       needs,
       presence: pid ? presenceOf.get(pid) ?? null : null,
       sheet: sheetOf(s, pays, chargesOf.get(s.id) ?? [], staff, s.item_id ? roomName.get(s.item_id) ?? null : null, s.item_id ? roomTags.get(s.item_id) ?? [] : [],
-        stayPrice(s.item_id ? priced.get(s.item_id) ?? null : null, allPriced, Math.max(1, (countOn.get(s.id) ?? 1)), s.check_in, s.check_out, s.hours_per_week)),
+        stayPrice(s.item_id ? priced.get(s.item_id) ?? null : null, allPriced, Math.max(1, (countOn.get(s.id) ?? 1)), s.check_in, s.check_out, s.hours_per_week, { guestType: staff?.guest_type })),
     })
   }
 
@@ -272,7 +279,10 @@ function sheetOf(s: StayRow, pays: StayPaymentRow[], charges: StaysData['charges
   const nights = nightsBetween(s.check_in, s.check_out)
   const gt = guestTypeOf(nights, s.hours_per_week, staff?.guest_type)
   const paid = pays.filter(p => p.checked_at).reduce((n, p) => n + Number(p.amount ?? 0), 0)
-  const wt = workTradeOf(s.hours_per_week, nights)
+  // An apprentice the team approved pays the apprentice price, food included: no dorm bed rule, no food on top
+  const ap = price?.apprentice ?? null
+  const wt0 = workTradeOf(s.hours_per_week, nights)
+  const wt = ap ? { ...wt0, covered: false, food: null } : wt0
   const total = s.total_amount === null ? null : Number(s.total_amount)
   // Without a total yet, work-trade still leaves something to pay (#128): a dorm bed its food, a nicer place the
   // difference plus food (stayPrice); that's what's to be paid until the team sets the deal
@@ -292,7 +302,7 @@ function sheetOf(s: StayRow, pays: StayPaymentRow[], charges: StaysData['charges
   const owed = total ?? (byNote ? null : wtTotal)
   // No total yet, so what's owed is the price list's estimate: whole dollars and the VAT said, like the stay page's "About"
   const estimate = !s.booked_before && total === null && !byNote && wtTotal !== null
-  const vat = estimate && price?.base.vat ? inclVat(price.base.vat.percent) : ''
+  const vat = estimate && price?.base.vat && !ap ? inclVat(price.base.vat.percent) : ''
   const toBePaid = s.booked_before || (owed === null && !charges.length) ? null : Math.max(0, (owed ?? 0) + chargesTotal(charges) - paid)
   const methods = [...new Set(pays.filter(p => p.checked_at || p.wise_seen).map(p => (p.source === 'wise-email' || p.wise_seen || s.pay_link ? 'Wise' : 'Other')))]
   return {
@@ -306,11 +316,12 @@ function sheetOf(s: StayRow, pays: StayPaymentRow[], charges: StaysData['charges
     gender: tags.includes('female') ? 'F' : tags.includes('male') ? 'M' : null,
     hours: s.hours_per_week, noWorkTrade: !s.hours_per_week && s.entered_via !== 'hand', role: staff?.role ?? null,
     covered: wt.covered, food: wt.food, owedNote: total === null && !byNote && autoTotal !== null
-      ? (off ? 'hours off'
+      ? (ap ? 'apprentice' : off ? 'hours off'
         : price?.workTrade ? (price.workTrade.dorm ? (foodCharged ? null : 'food') : (foodCharged ? 'difference' : 'difference + food'))
         : !price && wt.covered && !foodCharged ? 'food' : null)
       : null,
     hoursOff: off ? { hours: off.hours, perMonth: off.perMonth } : null,
+    apprentice: ap ? ap.perMonth : null,
     foodCharged,
     noAmount: !s.booked_before && total === null && !wt.covered && ['fully_paid', 'arriving', 'on_site', 'left'].includes(s.stage) && !paid,
     payMethod: methods.length ? methods.join(', ') : s.pay_link || (wisePayMe() && s.total_amount !== null) ? 'Wise' : null,

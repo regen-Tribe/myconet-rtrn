@@ -30,7 +30,7 @@ import '../panel.css'
 
 import { PRESENCE, PresenceBadge } from './PresenceBadge'
 import { EVENT_LABEL, eventBody } from '../lib/event-words'
-import { foodPerDay, workTradeOf } from '../lib/work-trade'
+import { apprenticePerMonth, foodPerDay, isApprentice, workTradeLength, workTradeOf } from '../lib/work-trade'
 import { COL_LABEL, cell, type Col } from './SheetTable'
 import { NO_WORK_TRADE, rowStatus } from './status-ui'
 
@@ -170,13 +170,13 @@ function Facts({ r, loading, actions }: { r: ContactRow; loading: boolean; actio
       <Sec icon="bed" title="Accommodation">
         {row('Code', s.ref)}
         {row('Dates', s.checkIn ? <>{dates(s.checkIn, s.checkOut)}{x?.nights ? ` · ${x.nights} nights` : ''}</> : 'No dates yet')}
-        {row('Room', <>{s.room ?? (s.nothingFree ? 'Nothing available (Waitlist)' : 'No room yet')}{x?.roomType && s.room !== x.roomType ? quiet(` · ${x.roomType}`) : null}{s.people > 1 ? ` · ${s.people} people` : ''}</>)}
+        {row('Room', <>{s.room ?? (s.application ? `Apprentice application: ${s.application}` : s.nothingFree ? 'Nothing available (Waitlist)' : 'No room yet')}{x?.roomType && s.room !== x.roomType ? quiet(` · ${x.roomType}`) : null}{s.people > 1 ? ` · ${s.people} people` : ''}</>)}
         {x?.gender && row('Gender', x.gender)}
       </Sec>
       <Sec icon="handshake" title="Work-trade">
         {row(COL_LABEL.type, x ? <>{x.guestTypeLabel}{x.guestTypeSet ? '' : quiet(' · worked out from nights and hours')}</> : null)}
         {row(COL_LABEL.hours, x?.hours ? `${x.hours}` : x?.noWorkTrade ? quiet(NO_WORK_TRADE) : unknown)}
-        {row('Bed and food', x?.elsewhere ? moneyElsewhere() : s.total !== null ? 'As agreed with the team' : x?.covered ? `Their hours pay for a dorm bed · food ${usd(foodPerDay())} a day${x.owedNote === 'difference + food' ? ' · this place costs the difference' : ''}` : x?.hoursOff ? `Pays for the place, ${usd(x.hoursOff.perMonth)} off a month for ${x.hoursOff.hours} hours a week` : x?.hours ? 'Pays for the place' : null)}
+        {row('Bed and food', x?.elsewhere ? moneyElsewhere() : s.total !== null ? 'As agreed with the team' : x?.apprentice ? `An apprentice: ${usd(x.apprentice)} a month, food included` : x?.covered ? `Their hours pay for a dorm bed · food ${usd(foodPerDay())} a day${x.owedNote === 'difference + food' ? ' · this place costs the difference' : ''}` : x?.hoursOff ? `Pays for the place, ${usd(x.hoursOff.perMonth)} off a month for ${x.hoursOff.hours} hours a week` : x?.hours ? 'Pays for the place' : null)}
       </Sec>
       <Sec icon="briefcase" title="Deal and payment">
         {x?.elsewhere ? row('Money', moneyElsewhere()) : <>
@@ -286,8 +286,9 @@ function StaySections({ d, r, me, actions }: { d: StayDetail; r: ContactRow; me?
           {/* The rule in words, as the stay page says it; a deal the team made beats the rule (STAY-3535's "full work
               exchange for a private room" showed the dorm-bed rule and $600 of food) */}
           <dt>Bed and food</dt><dd>{m.kind === 'deal' || m.kind === 'note' ? 'As agreed with the team' : m.kind === 'elsewhere' ? m.label
+            : isApprentice(d.staff?.guest_type) ? `An apprentice: ${money(apprenticePerMonth(), stay.currency)} a month, food included`
             : wt.covered ? <>Their hours pay for a dorm bed{wt.perDay ? `; food is ${money(wt.perDay, stay.currency)} a day` : ''}{room && !(d.rooms.find(x => x.id === stay.item_id)?.tags ?? []).includes('dorm-bed') ? quiet(' · this place costs the difference') : null}{r.sheet?.foodCharged ? quiet(' · food is in the extra charges instead') : null}</>
-            : `They pay for the place (${wt.fromHours}+ hours a week cover a dorm bed)`}</dd>
+            : `They pay for the place (${wt.fromHours}+ hours a week${workTradeLength()} cover a dorm bed)`}</dd>
           <dt>Would help with</dt><dd>{stay.skills.length ? stay.skills.join(', ') : quiet('Not said')}</dd>
           {a.daily_work && <><dt>Own job or projects</dt><dd>{DAILY[String(a.daily_work)] ?? String(a.daily_work)}</dd></>}
         </> : <><dt>Hours a week</dt><dd>{stay.entered_via === 'hand' ? <span className="pp-unknown">not recorded</span> : quiet(NO_WORK_TRADE)}</dd></>}

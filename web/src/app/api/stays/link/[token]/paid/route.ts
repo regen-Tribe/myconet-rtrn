@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
+import { isTestStay } from '@/modules/m20-stays/admin/test-accounts'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { appUrl, sendStayMessage } from '@/modules/m20-stays/lib/mail'
 import { toGuest, toTeam } from '@/modules/m20-stays/lib/messages'
@@ -21,12 +22,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const opened = await openByToken(service, token)
   if (!opened || !opened.person.is_booker) return NextResponse.json({ error: 'Only the person who booked can do this.' }, { status: 403 })
   const { stay, person } = opened
-  if (!['confirmed', 'deposit_paid'].includes(stay.stage) || stay.total_amount === null) return NextResponse.json({ error: 'There is nothing to pay on this stay right now.' }, { status: 409 })
-  if (stay.stage === 'confirmed' && !stay.agreed_at) return NextResponse.json({ error: 'Please agree to the agreements first.' }, { status: 409 })
-
   const form = await req.formData().catch(() => null)
   const kind = String(form?.get('kind') ?? '')
   if (!['deposit', 'full', 'balance'].includes(kind)) return NextResponse.json({ error: 'Which payment was it?' }, { status: 400 })
+  // The rest can still be paid once the stay is Ready to arrive (two days before; its page says "Pay the rest")
+  const open = kind === 'balance' ? ['deposit_paid', 'arriving'] : ['confirmed', 'deposit_paid']
+  if (!open.includes(stay.stage) || stay.total_amount === null) return NextResponse.json({ error: 'There is nothing to pay on this stay right now.' }, { status: 409 })
+  if (stay.stage === 'confirmed' && !stay.agreed_at) return NextResponse.json({ error: 'Please agree to the agreements first.' }, { status: 409 })
   const { data: pays } = await service.from('stay_payments').select('amount, checked_at, claimed_at, kind').eq('stay_id', stay.id)
   const checked = (pays ?? []).filter(p => p.checked_at).reduce((s, p) => s + Number(p.amount ?? 0), 0)
   const amount = kind === 'deposit' ? Number(stay.deposit_amount ?? 0) : Math.max(0, Number(stay.total_amount) - checked)
@@ -47,8 +49,11 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const { error } = await service.from('stay_payments').insert({ stay_id: stay.id, kind, source: 'guest', amount, currency: stay.currency, claimed_at: new Date().toISOString(), screenshot_path: path })
   if (error) return NextResponse.json({ error: 'Could not save it. Please try again.' }, { status: 500 })
   await logStay(service, stay.id, 'paid', { body: `Says they paid ${money(amount, stay.currency)} (${kind === 'full' ? 'the whole stay' : kind})${path ? ', with a screenshot' : ''}` })
-  await sendStayMessage(service, stay.id, 'team', toTeam.paid(person.first_name, money(amount, stay.currency), `${appUrl()}/admin/stays/${stay.id}`), 'team')
-  // The guest's own note of it (the "Almost booked!" screen, in their inbox)
-  await tellBooker(service, stay.id, link => toGuest.almostBooked(stay, amount, link))
+  // A test account's stay: no team email, as the daily job does (the log line above still shows it)
+  if (!(await isTestStay(service, stay.id))) {
+    await sendStayMessage(service, stay.id, 'team', toTeam.paid(person.first_name, money(amount, stay.currency), `${appUrl()}/admin/stays/${stay.id}`), 'team')
+  }
+  // The guest's own note of it: "Almost booked!" until the deposit is checked; the rest of a booked stay, "You're coming!"
+  await tellBooker(service, stay.id, link => (kind === 'balance' ? toGuest.restPaid(stay, amount, link) : toGuest.almostBooked(stay, amount, link)))
   return NextResponse.json({ ok: true })
 }

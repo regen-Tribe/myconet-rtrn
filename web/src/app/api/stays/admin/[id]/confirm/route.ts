@@ -5,6 +5,7 @@ import { ensurePlaceholder, logStay } from '@/modules/m20-stays/lib/server'
 import type { StayPersonRow, StayRow } from '@/modules/m20-stays/lib/types'
 import { tellBooker } from '@/modules/m20-stays/lib/notify'
 import { toGuest } from '@/modules/m20-stays/lib/messages'
+import { daysBetween, endOfDay, todayKey } from '@/modules/m20-stays/lib/show'
 
 /**
  * An admin says yes (Admin › Stays › a stay): the deal, the room booked for the booker, held for Finish booking.
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const service = createServiceClient()
-  const { data: stay } = await gate.mine.from('stays').select('id, booker_id').eq('id', id).maybeSingle()
+  const { data: stay } = await gate.mine.from('stays').select('id, booker_id, check_in').eq('id', id).maybeSingle()
   if (!stay) return NextResponse.json({ error: 'No such stay.' }, { status: 404 })
   if (!stay.booker_id) {
     const { data: booker } = await service.from('stay_people').select('*').eq('stay_id', id).eq('is_booker', true).maybeSingle()
@@ -39,15 +40,28 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     }
   }
 
+  // A last-minute stay: the hold, and so "deposit by", ends on the arrival day at the latest, never after it (Sonia,
+  // 6 Dec: arriving 6 Dec, "held until 7 Dec")
+  const today = todayKey()
+  const asked = Math.round(Number(body.holdDays) || 3)
+  const toArrival = stay.check_in && stay.check_in >= today ? daysBetween(today, stay.check_in) : null
+  const holdDays = toArrival === null ? asked : Math.max(1, Math.min(asked, toArrival))
   const { data, error } = await gate.mine.rpc('stay_confirm', {
-    p_stay: id, p_total: Number(body.total), p_deposit: Number(body.deposit), p_hold_days: Math.round(Number(body.holdDays) || 3), p_note: body.note ?? null,
+    p_stay: id, p_total: Number(body.total), p_deposit: Number(body.deposit), p_hold_days: holdDays, p_note: body.note ?? null,
     p_pay_link: link(body.payLink) || null, p_balance_link: link(body.balanceLink) || null,
   })
   if (error) {
     const taken = error.code === '23P01'
     return NextResponse.json({ error: taken ? 'That room is already booked on some of those nights.' : error.message }, { status: taken ? 409 : 400 })
   }
+  // Arriving today: a day from now would still run past it, so the hold ends at the end of the arrival day
+  let row = data as StayRow
+  const last = toArrival !== null ? endOfDay(stay.check_in!) : null
+  if (last && row.hold_until && new Date(row.hold_until) > last) {
+    await service.from('stays').update({ hold_until: last.toISOString() }).eq('id', id)
+    row = { ...row, hold_until: last.toISOString() }
+  }
   // "Your stay is confirmed: finish booking by …"
-  await tellBooker(service, id, link => toGuest.confirmed(data as StayRow, link))
-  return NextResponse.json({ ok: true, stay: data })
+  await tellBooker(service, id, link => toGuest.confirmed(row, link))
+  return NextResponse.json({ ok: true, stay: row })
 }

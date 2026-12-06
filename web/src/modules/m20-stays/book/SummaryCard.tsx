@@ -15,8 +15,10 @@ export interface SummaryRow {
   full?: boolean
 }
 
-export function SummaryCard({ photo, eyebrow, title, sub, onEditPlace, rows, children }: {
+export function SummaryCard({ photo, icon = 'bed', eyebrow, title, sub, onEditPlace, rows, children }: {
   photo: string | null
+  /** Shown when there's no photo: a bed for a stay, a sprout for an apprentice application */
+  icon?: IconName
   eyebrow: string
   title: string
   sub?: string | null
@@ -27,7 +29,7 @@ export function SummaryCard({ photo, eyebrow, title, sub, onEditPlace, rows, chi
   return (
     <div className="sb-sum">
       <div className="sb-sum__place">
-        {photo ? <Thumb src={photo} sizes="(min-width: 1024px) 160px, 88px" /> : <span className="sb-sum__ph"><Icon name="bed" size={28} /></span>}
+        {photo ? <Thumb src={photo} sizes="(min-width: 1024px) 160px, 88px" /> : <span className="sb-sum__ph"><Icon name={icon} size={28} /></span>}
         <span className="sb-sum__txt">
           <small>{eyebrow}</small>
           <b>{title}</b>

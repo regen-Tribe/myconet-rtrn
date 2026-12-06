@@ -1,0 +1,19 @@
+/* The stay's five steps (StayTrack): bars like the booking wizard's, done in ink, the current step green when it's the
+   guest's to do and yellow while the team has it */
+.stk { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.stk > span { display: grid; gap: 5px; min-width: 0; }
+.stk i { display: block; height: 4px; border-radius: 4px; background: var(--bg-3, #e8ecf5); }
+.stk .done i { background: var(--ink, #111317); }
+.stk .now--me i { background: #2f6b48; }
+.stk .now--us i { background: #e0b400; }
+.stk em { font-style: normal; font-size: 12px; font-weight: 500; line-height: 1.25; color: var(--ink-4, #9aa0ad); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stk .done em { color: var(--ink-3, #6b7180); }
+.stk .now em { color: var(--ink, #111317); font-weight: 600; }
+/* On the green next step: bars in the card's own ink */
+.mv4-next .stk { margin: 6px 0 3px; }
+.mv4-next .stk i { background: color-mix(in srgb, currentColor 22%, transparent); }
+.mv4-next .stk .done i { background: currentColor; opacity: .55; }
+.mv4-next .stk .now i { background: currentColor; }
+/* The stay's private page: the named steps above its title (they replace the labelled list, #122) */
+.rs-track { margin: 0 0 18px; }
+@media (min-width: 1024px) { .sb--flow .rs-track { grid-column: 1 / -1; grid-row: 1; margin: 0 0 24px; } .rs-track em { font-size: 13px; } }

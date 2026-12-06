@@ -4,13 +4,10 @@ import { Icon } from '@/core/components/v4'
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
 import { DraftBadge } from '@/core/components/DraftBadge'
-import { DESIGN_REVIEW } from '@/core/lib/instance'
 
 // Colours of the pill: with the design review, the v4 tokens (yellow = waiting, green = yes, red = no; #34, #40);
 // without it, the hex values as before
-const TONE = DESIGN_REVIEW
-  ? { draft: ['var(--yellow-ink, #7a5b00)', 'var(--yellow, #fff0b3)'], yes: ['var(--green-ink, #2e7a4a)', 'var(--green, #d3f1dc)'], no: ['var(--red-ink, #ae3a35)', 'var(--red, #ffd9d6)'] }
-  : { draft: ['#b45309', '#fef3c7'], yes: ['#15803d', '#dcfce7'], no: ['#b91c1c', '#fee2e2'] }
+const TONE = { draft: ['var(--yellow-ink, #7a5b00)', 'var(--yellow, #fff0b3)'], yes: ['var(--green-ink, #2e7a4a)', 'var(--green, #d3f1dc)'], no: ['var(--red-ink, #ae3a35)', 'var(--red, #ffd9d6)'] }
 
 // How far the pill must slide to count (px), and how long "Declined · Undo" waits before the task is deleted
 const THRESHOLD = 36

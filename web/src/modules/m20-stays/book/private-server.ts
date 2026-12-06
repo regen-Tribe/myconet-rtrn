@@ -29,6 +29,8 @@ export interface PrivateView {
   charges: Pick<StayChargeRow, 'kind' | 'amount' | 'note'>[]
   /** The values to start "Change your request" from */
   values: BookValues
+  /** The team's type for the stay (stay_staff.guest_type), for the price: only the team makes someone an apprentice */
+  guestType: string | null
 }
 
 export async function openPrivate(service: SupabaseClient, token: string): Promise<PrivateView | null> {
@@ -80,6 +82,7 @@ export async function privateView(service: SupabaseClient, stayId: string, perso
     service.from('stay_payments').select('*').eq('stay_id', stayId).order('created_at'),
     service.from('stay_charges').select('kind, amount, note').eq('stay_id', stayId).order('created_at'),
   ])
+  const { data: staff } = await service.from('stay_staff').select('guest_type').eq('stay_id', stayId).maybeSingle()
   const s = stay as StayRow
   const others = (people ?? []).filter(p => !p.is_booker)
   const values: BookValues = {
@@ -103,6 +106,7 @@ export async function privateView(service: SupabaseClient, stayId: string, perso
     phone: (me as StayPersonRow).is_booker ? contact?.phone ?? null : null,
     payments: (payments ?? []) as StayPaymentRow[], values,
     charges: ((charges ?? []) as PrivateView['charges']).map(c => ({ ...c, amount: Number(c.amount) })),
+    guestType: (staff?.guest_type as string | null | undefined) ?? null,
   }
 }
 
@@ -110,14 +114,14 @@ export async function privateView(service: SupabaseClient, stayId: string, perso
 export async function finishExtras(service: SupabaseClient, v: PrivateView, rooms: (PricedRoom & { id: string })[] = []): Promise<FinishExtras> {
   // The place's price for these dates and what work-trade takes off (lib/work-trade.ts), as the wizard and the page show it
   const room = rooms.find(r => r.id === v.stay.item_id) ?? null
-  const est = stayPrice(room, rooms, v.people.filter(p => !p.is_child).length || 1, v.stay.check_in, v.stay.check_out, v.stay.hours_per_week)
+  const est = stayPrice(room, rooms, v.people.filter(p => !p.is_child).length || 1, v.stay.check_in, v.stay.check_out, v.stay.hours_per_week, { guestType: v.guestType })
   const [{ data: values }, firstRead] = await Promise.all([
     service.from('community_values').select('title, description').order('sort_order'),
     loadAgreements(),
   ])
   // The stay agreement filled in for this stay (the Community Agreements' version goes into it; the notes are cached)
   const agreements = firstRead.stay
-    ? await loadAgreements(stayValues(v.stay, v.people, v.roomName, firstRead.community?.version ?? '', est))
+    ? await loadAgreements(stayValues(v.stay, v.people, v.roomName, firstRead.community?.version ?? '', est, v.guestType))
     : firstRead
   let hasAccount = false
   if (v.me.profile_id) {
