@@ -74,8 +74,10 @@ export async function loadStayFacts(service: SupabaseClient, stayId: string): Pr
     const adults = people.filter(p => !p.is_child).length || 1
     const quote = stay.total_amount === null || stay.total_amount === undefined ? null : Number(stay.total_amount)
     // With 20+ hours a week: the dorm bed for the hours, food a day (lib/work-trade.ts), as the guest's page says
+    // The team's type: an apprentice they approved pays the apprentice price (lib/work-trade.ts)
+    const { data: staff } = quote === null && item ? await service.from('stay_staff').select('guest_type').eq('stay_id', stayId).maybeSingle() : { data: null }
     const est = quote === null && item
-      ? stayPrice({ tags: (item.tags as string[] | null) ?? [], prices: toStayPrices(item.stay_prices) }, allRooms, adults, checkIn, checkOut, (stay.hours_per_week as number | null) ?? 0)
+      ? stayPrice({ tags: (item.tags as string[] | null) ?? [], prices: toStayPrices(item.stay_prices) }, allRooms, adults, checkIn, checkOut, (stay.hours_per_week as number | null) ?? 0, { guestType: (staff?.guest_type as string | null | undefined) ?? null })
       : null
     const answers = (stay.answers ?? {}) as StayAnswers & { no_whatsapp?: boolean }
 

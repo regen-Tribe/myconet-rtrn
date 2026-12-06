@@ -2,8 +2,6 @@ import type { NextConfig } from 'next'
 import { loadInstance } from './scripts/instance.mjs'
 
 const instance = loadInstance()
-// The v4 look: from instance/config.jsonc, as the build's NEXT_PUBLIC_DESIGN (core/lib/instance.ts)
-const V4 = (process.env.NEXT_PUBLIC_DESIGN ?? instance.design ?? '') === 'v4'
 // The Stays module (modules/m20-stays/lib/config.ts): Admin is then Bookings and People
 const STAYS = instance.stays?.requests === true
 
@@ -39,25 +37,17 @@ const nextConfig: NextConfig = {
       ['/contributions', '/achievements'],
       ['/events', '/calendar'],
       ['/org', '/circles'],
-      // The v4 menu (Sonia, 19 Nov) renames four pages; only communities with the v4 look move
-      ...(V4
-        ? [
-            ['/blueprint', '/about'],
-            ['/accommodation', '/amenities'],
-            ['/resources', '/amenities'],
-            ['/stays', '/amenities'],
-            ['/bookings', '/amenities'],
-            // Admin organised around what the team does (Sonia, 28 Nov): Bookings is Places, Permissions (and Users) is People
-            // Admin is People and Bookings (Sonia, 28 Nov): Users and Permissions are People › Roles (which opens People
-            // itself when Stays is off)
-            ...(STAYS
-              ? [['/admin/users', '/admin/people/roles'], ['/admin/permissions', '/admin/people/roles']]
-              : [['/admin/users', '/admin/permissions']]),
-          ] as [string, string][]
-        : [
-            ['/stays', '/accommodation'],
-            ['/bookings', '/resources'],
-          ] as [string, string][]),
+      // The v4 menu (Sonia, 19 Nov) renames four pages
+      ['/blueprint', '/about'],
+      ['/accommodation', '/amenities'],
+      ['/resources', '/amenities'],
+      ['/stays', '/amenities'],
+      ['/bookings', '/amenities'],
+      // Admin is People and Bookings (Sonia, 28 Nov): Users and Permissions are People › Roles (which opens People
+      // itself when Stays is off)
+      ...(STAYS
+        ? [['/admin/users', '/admin/people/roles'], ['/admin/permissions', '/admin/people/roles']]
+        : [['/admin/users', '/admin/permissions']]) as [string, string][],
     ]
     return moved.flatMap(([from, to]) => [
       { source: from, destination: to, permanent: true },

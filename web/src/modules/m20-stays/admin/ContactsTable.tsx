@@ -54,6 +54,8 @@ export function ContactsTable({ rows: all, access, today, everyone, meetLink, ho
   const [stage, setStage] = useState<Status | 'none' | ''>('')
   // Off until asked for, in both views (switching to Cards used to turn it on silently while All stayed highlighted)
   const [needsOnly, setNeedsOnly] = useState(false)
+  // Applications to the apprentice program (the booking's own short flow): one chip, shown when there are any
+  const [appsOnly, setAppsOnly] = useState(false)
   const [sort, setSort] = useState<Sort>('action')
   const [type, setType] = useState<GuestType | ''>('')
   const [month, setMonth] = useState('')
@@ -88,6 +90,7 @@ export function ContactsTable({ rows: all, access, today, everyone, meetLink, ho
     const words = q.trim().toLowerCase()
     const list = rows.filter(r =>
       (!needsOnly || r.needs.length > 0)
+      && (!appsOnly || !!r.stay?.application)
       && (!stage || (stage === 'none' ? !rowStatus(r) : rowStatus(r) === stage))
       && (!type || r.sheet?.guestType === type)
       && (!month || r.stay?.checkIn?.slice(0, 7) === month)
@@ -104,11 +107,12 @@ export function ContactsTable({ rows: all, access, today, everyone, meetLink, ho
       name: (a, b) => a.name.localeCompare(b.name),
     }
     return [...list].sort(by[sort])
-  }, [rows, q, stage, needsOnly, sort, type, month, access, today])
+  }, [rows, q, stage, needsOnly, appsOnly, sort, type, month, access, today])
+  const applications = rows.filter(r => r.stay?.application).length
 
   const ctx: Ctx = { access, today, meetLink, holdDays }
   const open = all.find(r => r.key === openKey) ?? review.find(r => r.key === openKey) ?? null
-  const filtered = !!(stage || type || month || q)
+  const filtered = !!(stage || type || month || q || appsOnly)
 
   if (!all.length && !joins.length) return <EmptyState icon="users" title="Nobody has asked for a stay yet" text="Share the booking link (/book), or add a stay by hand for a request that came by WhatsApp." action={{ href: '/admin/stays/new', label: '+ Add a stay' }} />
 
@@ -120,6 +124,7 @@ export function ContactsTable({ rows: all, access, today, everyone, meetLink, ho
       <div className="ct-tools">
         <label className="ct-search"><Icon name="search" size={16} /><input className="v4-input" value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, email, reference" aria-label="Search contacts" /></label>
         <button type="button" className={`ct-chip${needsOnly ? ' on' : ''}`} aria-pressed={needsOnly} onClick={() => setNeedsOnly(v => !v)}>Needs action <span>{needing}</span></button>
+        {(applications > 0 || appsOnly) && <button type="button" className={`ct-chip${appsOnly ? ' on' : ''}`} aria-pressed={appsOnly} onClick={() => setAppsOnly(v => !v)}>Apprentice applications <span>{applications}</span></button>}
         <Link className={`ct-chip${everyone ? ' on' : ''}`} href={query({ everyone: !everyone, tests: showTests })} aria-pressed={everyone}>Everyone</Link>
         {(tests > 0 || showTests) && <Link className={`ct-chip${showTests ? ' on' : ''}`} href={query({ everyone, tests: !showTests })} aria-pressed={showTests} title="Test accounts are left out of every list and count unless shown here">Test accounts <span>{tests}</span></Link>}
         <span className="ct-seg" role="group" aria-label="Show as">
@@ -173,12 +178,12 @@ export function ContactsTable({ rows: all, access, today, everyone, meetLink, ho
         <label>Sort by <select className="v4-select" value={sort} onChange={e => setSort(e.target.value as Sort)}>
           <option value="action">what needs action</option><option value="next">next step date</option><option value="touch">last touch</option><option value="name">name</option>
         </select></label>
-        {filtered && <button type="button" className="ct-clear" onClick={() => { setQ(''); setStage(''); setType(''); setMonth('') }}>Clear</button>}
+        {filtered && <button type="button" className="ct-clear" onClick={() => { setQ(''); setStage(''); setType(''); setMonth(''); setAppsOnly(false) }}>Clear</button>}
       </div>
 
       {!hydrated ? <div className="ct-wait" aria-hidden="true" /> : shown.length === 0 ? (
         needsOnly ? <EmptyState icon="check" title="Nothing needs action" text="New requests, payments to check, late next steps and unopened links show here." />
-          : <p className="ct-empty">Nobody matches. <button type="button" onClick={() => { setQ(''); setStage(''); setType(''); setMonth('') }}>Clear the filters</button></p>
+          : <p className="ct-empty">Nobody matches. <button type="button" onClick={() => { setQ(''); setStage(''); setType(''); setMonth(''); setAppsOnly(false) }}>Clear the filters</button></p>
       ) : sheet ? <SheetTable rows={shown} canSet={access.admin || access.host} access={access} today={today} onOpen={r => setOpenKey(r.key)} groupBy={groupBy} /> : (
         <div className="ct-table" role="table" aria-label="Contacts">
           <div className="ct-head" role="row">
@@ -219,7 +224,7 @@ function ReviewStrip({ review, joins, ctx, onOpen }: { review: ContactRow[]; joi
             <article key={r.key} className="rv-card" onClick={e => { if (!(e.target as HTMLElement).closest('a, button')) onOpen(r) }}>
               <span className="rv-who">{r.avatar ? <img src={r.avatar} alt="" /> : <i aria-hidden="true">{(r.name[0] ?? '?').toUpperCase()}</i>}<b>{r.name}</b></span>
               <StatusPill status={s.status} />
-              <small>{s.checkIn ? dates(s.checkIn, s.checkOut) : 'No dates yet'}{s.room ? ` · ${s.room}` : ''}</small>
+              <small>{s.checkIn ? dates(s.checkIn, s.checkOut) : 'No dates yet'}{s.room ? ` · ${s.room}` : s.application ? ' · Apprentice application' : ''}</small>
               {!!s.clash?.length && <ClashLine clash={s.clash} />}
               {wa ? <a className="rv-go" href={wa} target="_blank" rel="noopener">{a.label}</a>
                 : a.key === 'email' && r.email ? <a className="rv-go" href={`mailto:${r.email}`}>{a.label}</a>
@@ -347,7 +352,7 @@ export function Row({ r, ctx, actionsOnly = false, onOpen, onDone }: { r: Contac
       <span role="cell" className="ct-c ct-stage" data-label="Status">
         <StatusPill status={s?.status ?? null} missing={s?.missing} />{r.stays > 1 && <small>{r.stays} stays</small>}
       </span>
-      <span role="cell" className="ct-c" data-label="Stay">{s ? <>{dates(s.checkIn, s.checkOut)}<small>{s.room ?? (s.nothingFree ? 'Nothing available' : 'No room yet')}{s.people > 1 ? ` · ${s.people} people` : ''}{s.stage === 'confirmed' && s.holdUntil ? ` · held until ${day(s.holdUntil)}` : ''}</small><small className="ct-ref">{s.ref}</small></> : ''}</span>
+      <span role="cell" className="ct-c" data-label="Stay">{s ? <>{dates(s.checkIn, s.checkOut)}<small>{s.room ?? (s.application ? 'Apprentice application' : s.nothingFree ? 'Nothing available' : 'No room yet')}{s.people > 1 ? ` · ${s.people} people` : ''}{s.stage === 'confirmed' && s.holdUntil ? ` · held until ${day(s.holdUntil)}` : ''}</small><small className="ct-ref">{s.ref}</small></> : ''}</span>
       <span role="cell" className="ct-c" data-label="Next step">{r.nextStep ? <>{r.nextStep}{r.nextStepOn && <small className={late ? 'ct-late' : undefined}>{late ? 'Late · ' : ''}{day(r.nextStepOn)}</small>}</> : ''}</span>
       <span role="cell" className="ct-c" data-label="Money">{r.money && <Result tone={r.money.tone} icon={r.money.tone === 'neutral' ? null : undefined}>{r.money.label}</Result>}</span>
       <span role="cell" className="ct-c ct-wide-only" data-label="Came from">{r.cameFrom ?? ''}</span>

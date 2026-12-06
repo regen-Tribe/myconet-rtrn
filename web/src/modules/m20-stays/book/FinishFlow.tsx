@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/core/components/v4'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
-import { dates, day, money } from '../lib/show'
+import { COMMUNITY_TZ, dates, day, daysBetween, money, todayKey } from '../lib/show'
 import type { StaySettings } from '../lib/config'
 import { wisePayLink } from '../lib/wise-link'
 import type { PrivateView } from './private-server'
@@ -75,6 +75,8 @@ export function FinishFlow({ v, token, x, balance = false, closing = false, onCl
   // The signature under "I agree": their full name (filled from the booking) and the drawing
   const [sig, setSig] = useState<Signature>({ name: s.signed_name ?? [v.me.first_name, v.me.last_name].filter(Boolean).join(' '), image: null })
   const deposit = Number(s.deposit_amount ?? 0), total = Number(s.total_amount ?? 0)
+  // The daily job reminds about the rest 3 days before arrival; closer than that, only the date (Sonia, 6 Dec)
+  const remindLater = !!s.check_in && daysBetween(todayKey(COMMUNITY_TZ), s.check_in) > 3
   const [kind, setKind] = useState<'deposit' | 'full' | 'balance'>(balance ? 'balance' : 'deposit')
   const amount = kind === 'deposit' ? deposit : kind === 'full' ? total : x.due
   // What to write in Wise's reference: their full name (Sonia, 29 Nov: easy to remember), after the stay's code when
@@ -137,7 +139,7 @@ export function FinishFlow({ v, token, x, balance = false, closing = false, onCl
 
   const title: Record<Step, string> = {
     answers: 'Check your answers', stay: 'Your stay', live: 'How we live here', terms: 'Your stay agreement',
-    pay: balance ? 'Pay the rest of your stay' : 'Payment', paid: 'I paid', almost: 'Almost booked!',
+    pay: balance ? 'Pay the rest of your stay' : 'Payment', paid: 'I paid', almost: balance ? "You're coming!" : 'Almost booked!',
   }
   const help: Record<Step, string> = {
     answers: 'Is this still right? Change anything that has moved on.',
@@ -147,7 +149,8 @@ export function FinishFlow({ v, token, x, balance = false, closing = false, onCl
     terms: 'The terms of your stay. Then sign once for both.',
     pay: 'In the payment\'s reference, write your full name, so we can find it.',
     paid: 'Add a screenshot if you like: it helps us find it.',
-    almost: "You'll receive your confirmation soon. We're excited to have you.",
+    // The rest of a booked stay: they're coming already, never "Almost booked" again (Sonia, 6 Dec)
+    almost: balance ? "Thank you for paying the rest. We check every payment by hand, and we'll write to you if anything is off." : "You'll receive your confirmation soon. We're excited to have you.",
   }
   const main: Record<Step, string> = {
     answers: 'Continue', stay: change === 'stay' ? 'Send to the team' : 'Yes, that\'s right',
@@ -250,7 +253,7 @@ export function FinishFlow({ v, token, x, balance = false, closing = false, onCl
             )}
             {/* Sonia, 29 Nov: "3 days before you arrive we sent email with a reminder if it wasnt paid - then we remind them
                 one day after, then when they arrive we make sure in person" (the daily job, api/stays/daily) */}
-            {kind === 'deposit' && !balance && <p className="sb-note">Pay the rest, {money(total - deposit, s.currency)}, before you arrive. We&apos;ll remind you 3 days before.</p>}
+            {kind === 'deposit' && !balance && <p className="sb-note">Pay the rest, {money(total - deposit, s.currency)}, before you arrive{remindLater ? <>. We&apos;ll remind you 3 days before.</> : s.check_in ? <> on {day(s.check_in)}.</> : '.'}</p>}
             <div className="sb-check">
               {/* VAT said as the booking wizard says it; the copied amount stays a plain figure */}
               <CopyLine label={x.vat ? `Amount, ${x.vat}` : 'Amount'} value={money(amount, s.currency)} copied={copied} onCopy={copy} />

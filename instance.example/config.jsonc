@@ -31,25 +31,21 @@
   // "points": show points on screen (they are always recorded in points_log; LEXICON.md)
   "modules": [],
 
-  // The look. "v4" = the pastel redesign (DESIGN-SYSTEM.md › v4); leave empty for the current look.
-  "design": "",
-  // With "design": "v4": the design review's look (one title per screen, six text sizes, pill families). Off by default.
-  "designReview": false,
-  // With the design review: the community hosts people on site. Edit profile then asks what brings you, daily work,
+  // The community hosts people on site. Edit profile then asks what brings you, daily work,
   // experience with work exchange, ideas to start, diet and allergies, and "Keep me posted". Say which circle hosts
   // and which cooks in your own migration (circles.duties: 'hosting', 'kitchen'): they, and admins, are the only
   // ones who read the answers. Off by default.
   "hostingQuestions": false,
   // Each person chooses who sees each section of their profile: an eye on every Edit profile tab, Anyone · Members ·
-  // On site with me · Only me; no wizard. Needs the design review, and community_settings.section_visibility = true
+  // On site with me · Only me; no wizard. Needs community_settings.section_visibility = true
   // on the database (20270111000000_profile_visibility.sql). Off by default.
   "sectionVisibility": false,
   // Member tiers: who is on site (a stay covers today), extended community, guest or explorer, read from stays and
-  // room bookings and corrected by the team. Needs designReview and `community_settings.member_tiers = true` in the
+  // room bookings and corrected by the team. Needs `community_settings.member_tiers = true` in the
   // database (20270108000000_member_tiers.sql). Off by default.
   "tiers": false,
   // Joining is instant: six short screens, no application or steward; people choose to be shown to members
-  // (decision #107). Needs designReview and `community_settings.join_at_once = true` in the database.
+  // (decision #107). Needs `community_settings.join_at_once = true` in the database.
   "joinAtOnce": false,
 
   // What a stay costs on top of each place's own prices (Admin › Bookings › Edit): the currency, tax added on

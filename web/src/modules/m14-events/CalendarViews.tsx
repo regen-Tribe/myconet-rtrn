@@ -2,18 +2,13 @@
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 
 import { useEffect, useRef } from 'react'
-import { useCircles } from '@/core/components/CirclesProvider'
 import type { CalendarEvent, EventRsvp } from './types'
-import { KIND_META } from './lib/permissions'
 import {
   DAY_LABELS, WEEK_LABELS, addDays, dayKey, fmtDayLong, fmtEventWhen, fmtTime, groupByDay, isPast,
   monthGrid, sameDay, startOfDay, weekDays,
 } from './lib/calendar'
-import { DESIGN, DESIGN_REVIEW } from '@/core/lib/instance'
 import { EventCard } from './CalendarReview'
-import { Icon, StatusPill, InlineIcon } from '@/core/components/v4'
-
-const V4 = DESIGN === 'v4'
+import { InlineIcon } from '@/core/components/v4'
 
 // Moved to lib/colors.ts so the design-review cards can share them; re-exported for the existing imports
 export { eventColor, categoryColor } from './lib/colors'
@@ -35,7 +30,7 @@ function EventChip({ event, onOpen, showTime = true }: { event: CalendarEvent; o
       }}
     >
       {event.category && <span aria-hidden className="ev-catdot" style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: categoryColor(event.category), marginRight: 4, verticalAlign: 1 }} />}
-      {DESIGN_REVIEW && event.circle && <CircleSeal slug={event.circle} size={12} className="ev-seal" />}
+      {event.circle && <CircleSeal slug={event.circle} size={12} className="ev-seal" />}
       {showTime && !event.all_day && <span style={{ fontWeight: 500, opacity: 0.8 }}>{fmtTime(event.starts_at)} </span>}
       {event.title}
     </button>
@@ -55,7 +50,7 @@ export function MonthView({ anchor, events, now, onOpen, onPickDay }: {
   const MAX = 3
 
   return (
-    <div className={V4 ? 'v4-calframe' : undefined} style={{ border: '1px solid var(--rule)', borderRadius: 10, overflow: 'hidden', background: 'var(--surface)' }}>
+    <div className="v4-calframe" style={{ border: '1px solid var(--rule)', borderRadius: 10, overflow: 'hidden', background: 'var(--surface)' }}>
       <div className="ev-grid7" style={{ borderBottom: '1px solid var(--rule)', background: 'var(--bg-2)' }}>
         {WEEK_LABELS.map(l => (
           <div key={l} style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-4)', padding: '8px 8px' }}>
@@ -190,9 +185,9 @@ function WeekGrid({ anchor, events, now, onOpen }: {
   const hasBanners = banners.some(b => b.length)
 
   return (
-    <div ref={scroller} className={V4 ? 'v4-calframe' : undefined} style={{
+    <div ref={scroller} className="v4-calframe" style={{
       border: '1px solid var(--rule)', borderRadius: 10, background: 'var(--surface)',
-      overflow: 'auto', maxHeight: V4 ? 'calc(100vh - 300px)' : 'min(72vh, 760px)', minHeight: V4 ? 420 : undefined, position: 'relative',
+      overflow: 'auto', maxHeight: 'calc(100vh - 300px)', minHeight: 420, position: 'relative',
     }}>
       <div style={{ minWidth: GUTTER_PX + 7 * DAY_MIN_PX }}>
         {/* Day names, and all-day events, stay on top while scrolling */}
@@ -265,7 +260,7 @@ function WeekGrid({ anchor, events, now, onOpen }: {
                     >
                       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.2, overflowWrap: 'anywhere' }}>
                         {e.category && <span aria-hidden className="ev-catdot" style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: categoryColor(e.category), marginRight: 3, verticalAlign: 1 }} />}
-                        {DESIGN_REVIEW && e.circle && cols <= 2 && <CircleSeal slug={e.circle} size={12} className="ev-seal" />}
+                        {e.circle && cols <= 2 && <CircleSeal slug={e.circle} size={12} className="ev-seal" />}
                         {e.title}
                       </div>
                       {height >= 30 && <div className="ev-block__time" style={{ fontSize: 10, color, fontWeight: 600, lineHeight: 1.2 }}>{fmtTime(e.starts_at)}{e.ends_at ? ` – ${fmtTime(e.ends_at)}` : ''}</div>}
@@ -348,62 +343,8 @@ function EventRow({ event: e, rsvps, userId, onOpen, dim = false }: {
   /** Already over (Day view) */
   dim?: boolean
 }) {
-  const circles = useCircles()
-  const color = eventColor(e)
-  const going = rsvps.filter(r => r.event_id === e.id && r.status === 'going').length
-  const mine = userId ? rsvps.find(r => r.event_id === e.id && r.user_id === userId) : null
   // The design review: a neutral card (CalendarReview.tsx)
-  if (DESIGN_REVIEW) return <EventCard event={e} rsvps={rsvps} userId={userId} onOpen={onOpen} dim={dim} />
-  // The v4 look: the same facts as a soft row (time, title, where, circle, who's going, your answer)
-  if (V4) {
-    return (
-      <button type="button" className={`v4-evrow${dim ? ' v4-evrow--dim' : ''}`} onClick={() => onOpen(e.id)} style={{ ['--ev' as string]: color }}>
-        <span className="v4-evrow__time">{e.all_day ? 'All day' : fmtTime(e.starts_at)}</span>
-        <span className="v4-evrow__main">
-          <b>{e.title}</b>
-          <small>
-            {e.location && <span><Icon name="pin" size={13} />{e.location}</span>}
-            {e.online_url && <span><Icon name="laptop" size={13} />Online</span>}
-            {circles.has(e.circle) && <span><CircleSeal slug={e.circle} size={14} />{circles.meta(e.circle).label}</span>}
-            {e.project && <span><Icon name="board" size={13} />{e.project.title}</span>}
-            {e.is_public && <span><Icon name="globe" size={13} />Public</span>}
-          </small>
-        </span>
-        <span className="v4-evrow__trail">
-          {going > 0 && <small>{going} {KIND_META[e.kind].goingCount}</small>}
-          {mine && <StatusPill status={mine.status === 'going' ? 'done' : 'review'} label={mine.status === 'going' ? KIND_META[e.kind].youGoing : 'Maybe'} />}
-        </span>
-      </button>
-    )
-  }
-  return (
-    <button
-      onClick={() => onOpen(e.id)}
-      style={{
-        display: 'flex', gap: 14, alignItems: 'flex-start', textAlign: 'left', cursor: 'pointer',
-        background: 'var(--surface)', border: '1px solid var(--rule)', borderLeft: `3px solid ${color}`,
-        borderRadius: 10, padding: '12px 14px', width: '100%', opacity: dim ? 0.6 : 1,
-      }}
-    >
-      <div style={{ width: 64, flexShrink: 0, fontSize: 12, fontWeight: 600, color }}>
-        {e.all_day ? 'All day' : fmtTime(e.starts_at)}
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3, overflowWrap: 'anywhere' }}>{e.title}</div>
-        <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 3, display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
-          {e.location && <span><InlineIcon name="pin" />{e.location}</span>}
-          {e.online_url && <span><InlineIcon name="laptop" />Online</span>}
-          {circles.has(e.circle) && <span style={{ color }}>{circles.meta(e.circle).emoji} {circles.meta(e.circle).label}</span>}
-          {e.project && <span><InlineIcon name="board" />{e.project.title}</span>}
-          {e.is_public && <span><InlineIcon name="globe" />Public</span>}
-        </div>
-      </div>
-      <div style={{ flexShrink: 0, textAlign: 'right', fontSize: 11, color: 'var(--ink-3)' }}>
-        {going > 0 && <div>{going} {KIND_META[e.kind].goingCount}</div>}
-        {mine && <div style={{ fontWeight: 700, color: 'var(--m14)' }}>{mine.status === 'going' ? KIND_META[e.kind].youGoing : 'Maybe'}</div>}
-      </div>
-    </button>
-  )
+  return <EventCard event={e} rsvps={rsvps} userId={userId} onOpen={onOpen} dim={dim} />
 }
 
 // ─── Day ─────────────────────────────────────────────────────────────────────
@@ -474,7 +415,7 @@ export function ListView({ events, rsvps, userId, now, showPast, onOpen }: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       {groups.map(g => (
         <div key={dayKey(g.day)}>
-          <div className={V4 ? 'v4-evday' : undefined} style={V4 ? undefined : { fontSize: 12, fontWeight: 700, color: sameDay(g.day, now) ? 'var(--m14)' : 'var(--ink-3)', marginBottom: 8 }}>
+          <div className="v4-evday" style={undefined}>
             {sameDay(g.day, now) ? 'Today · ' : ''}{fmtDayLong(g.day)}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

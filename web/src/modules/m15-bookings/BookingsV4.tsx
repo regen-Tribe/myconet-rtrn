@@ -3,7 +3,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { DESIGN_REVIEW } from '@/core/lib/instance'
 import {
   Button, Card, Chip, ChipRow, EmptyState, Icon, IconTile, List, ListRow, PageHeader, SectionHead, StatusPill, Tag,
   type IconName, type Status,
@@ -87,7 +86,7 @@ export default function BookingsV4({ vm, modals }: { vm: BookingsV4Model; modals
   const [adminView, setAdminView] = useState<'calendar' | 'requests' | 'inventory' | 'map'>(vm.pending.length ? 'requests' : roomsWithStays ? 'inventory' : 'calendar')
   const counts = vm.categories.map(c => `${vm.activeItems.filter(i => i.category === c).length} ${CATEGORY_META[c].label.toLowerCase()}`).join(' · ')
   // The design review (decision #23): heading "The space", one toolbar row, kinds and tags inside Filter
-  if (DESIGN_REVIEW && !vm.admin) return <SpaceReviewPage vm={vm} modals={modals} />
+  if (!vm.admin) return <SpaceReviewPage vm={vm} modals={modals} />
 
   return (
     <div className={vm.embedded ? undefined : 'v4-page'}>
@@ -130,9 +129,9 @@ export default function BookingsV4({ vm, modals }: { vm: BookingsV4Model; modals
       ) : (
         <>
           {/* My bookings opens with booking, at joining member (decision #76) */}
-          {vm.userId && (!DESIGN_REVIEW || vm.canBookHere || vm.isManager) && <ChipRow>
+          {vm.userId && (vm.canBookHere || vm.isManager) && <ChipRow>
             <Chip on={vm.tab === 'browse'} onClick={() => vm.setTab('browse')}>Browse</Chip>
-            {vm.userId && (!DESIGN_REVIEW || vm.canBookHere) && <Chip on={vm.tab === 'mine'} onClick={() => vm.setTab('mine')} count={vm.myUpcoming.length || undefined}>My bookings</Chip>}
+            {vm.userId && vm.canBookHere && <Chip on={vm.tab === 'mine'} onClick={() => vm.setTab('mine')} count={vm.myUpcoming.length || undefined}>My bookings</Chip>}
             {vm.isManager && <Chip on={vm.tab === 'manage'} onClick={() => vm.setTab('manage')} count={vm.pending.length || undefined}>Manage</Chip>}
           </ChipRow>}
           {vm.tab === 'browse' && <Browse vm={vm} />}
@@ -344,7 +343,7 @@ function Browse({ vm, review = false }: { vm: BookingsV4Model; review?: boolean 
           {(item.tags.length > 0 || item.requires_approval) && (
             <span className="v4-tags">
               {item.requires_approval && <Tag icon="hand">Needs approval</Tag>}
-              {item.tags.slice(0, 3).map(t => <Tag key={t}>{DESIGN_REVIEW ? tagLabel(t) : t}</Tag>)}
+              {item.tags.slice(0, 3).map(t => <Tag key={t}>{tagLabel(t)}</Tag>)}
             </span>
           )}
         </span>
@@ -401,7 +400,7 @@ function Browse({ vm, review = false }: { vm: BookingsV4Model; review?: boolean 
           title={vm.activeItems.length === 0 ? 'The inventory is empty' : 'Nothing matches that filter'}
           text={vm.activeItems.length === 0
             ? vm.isManager ? 'Add the first room, tool or space with “Add item”.' : 'Admins and circle leads add rooms, tools and spaces here.'
-            : DESIGN_REVIEW ? 'Try another kind or tag in Filter, or clear the search.' : 'Try another category or clear the search.'}
+            : 'Try another kind or tag in Filter, or clear the search.'}
         />
       ) : (
         <div className="v4-grid v4-grid--gallery">
@@ -441,7 +440,7 @@ function Mine({ vm }: { vm: BookingsV4Model }) {
     <>
       <SectionHead title="Upcoming" />
       {vm.myUpcoming.length === 0 ? (
-        <EmptyState icon="calendar" title="No upcoming bookings" text={`Book a room, a tool or a space from ${DESIGN_REVIEW ? 'Places' : 'Browse'}.`} />
+        <EmptyState icon="calendar" title="No upcoming bookings" text={`Book a room, a tool or a space from Places.`} />
       ) : (
         <List>
           {vm.myUpcoming.map(b => (
@@ -500,7 +499,7 @@ function Inventory({ vm }: { vm: BookingsV4Model }) {
               <ListRow key={i.id}
                 lead={<IconTile name={ci.icon} tone={i.is_active ? ci.tone : 'grey'} off={!i.is_active} />}
                 title={i.name}
-                meta={[CATEGORY_META[i.category].label, i.is_active ? null : 'Archived', ...(DESIGN_REVIEW ? i.tags.map(tagLabel) : i.tags)].filter(Boolean).join(' · ')}
+                meta={[CATEGORY_META[i.category].label, i.is_active ? null : 'Archived', ...i.tags.map(tagLabel)].filter(Boolean).join(' · ')}
                 trail={<>
                   <Button size="sm" variant="quiet" onClick={() => vm.open(i.id)}>Open</Button>
                   <Button size="sm" variant="secondary" onClick={() => vm.edit(i)}>Edit</Button>

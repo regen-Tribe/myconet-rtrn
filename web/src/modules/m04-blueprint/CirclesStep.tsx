@@ -6,14 +6,13 @@ import { GlyphPicker } from '@/core/components/v4/GlyphPicker'
 import { glyphFor } from '@/core/components/v4/circle-glyphs'
 import { usePatchCircle } from '@/core/components/CirclesProvider'
 import { isMissingIconColumn } from '@/core/lib/circles'
-import { DESIGN } from '@/core/lib/instance'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/core/lib/supabase/client'
 import { CircleLeadName } from '@/core/components/CircleLeadName'
 import {
-  CIRCLE_COLORS, CIRCLE_EMOJIS, CIRCLE_TEMPLATES, emojiFor, foundCircles, roleDescription, slugFor,
+  CIRCLE_COLORS, CIRCLE_TEMPLATES, emojiFor, foundCircles, roleDescription, slugFor,
   type CircleRole, type FoundCircle,
 } from '@/modules/m04-blueprint/lib/circle-setup'
 
@@ -243,17 +242,6 @@ export default function CirclesStep({ values, canEdit, onImport, onClearFound, o
                 <input type="checkbox" checked={edit.steward} onChange={e => setEdit({ ...edit, steward: e.target.checked })} style={{ marginTop: 3 }} />
                 <span><strong>Community stewards:</strong> this circle looks after every circle. It goes at the top of the Circles page. Only one circle can be the stewards.</span>
               </label>
-              {DESIGN !== 'v4' && (
-                <>
-                  <div style={label}>Emoji</div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 10 }}>
-                    {CIRCLE_EMOJIS.map(em => (
-                      <button key={em} type="button" onClick={() => setEdit({ ...edit, emoji: em })} aria-label={`Emoji ${em}`}
-                        style={{ width: 32, height: 32, fontSize: 16, borderRadius: 6, cursor: 'pointer', background: 'var(--surface)', border: `1.5px solid ${edit.emoji === em ? 'var(--ink)' : 'var(--rule)'}` }}>{em}</button>
-                    ))}
-                  </div>
-                </>
-              )}
               <div style={label}>Colour</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
                 {CIRCLE_COLORS.map(c => (
@@ -261,7 +249,7 @@ export default function CirclesStep({ values, canEdit, onImport, onClearFound, o
                     style={{ width: 24, height: 24, borderRadius: '50%', cursor: 'pointer', background: c, border: edit.color === c ? '3px solid var(--ink)' : '2px solid var(--surface)' }} />
                 ))}
               </div>
-              {DESIGN === 'v4' && hasIcon && (
+              {hasIcon && (
                 <>
                   <div style={label}>Seal (the circle&rsquo;s mark, in its colour)</div>
                   <div style={{ marginBottom: 12 }}>
@@ -276,7 +264,7 @@ export default function CirclesStep({ values, canEdit, onImport, onClearFound, o
             </div>
           ) : (
             <div key={r.slug} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 14px', marginBottom: 8, border: '1px solid var(--rule)', borderLeft: `4px solid ${r.color}`, borderRadius: 6, background: 'var(--surface)' }}>
-              {DESIGN === 'v4' ? <Seal color={r.color} glyph={r.icon} name={r.name} size={28} /> : <span style={{ fontSize: 20, lineHeight: 1.2 }}>{r.emoji}</span>}
+              <Seal color={r.color} glyph={r.icon} name={r.name} size={28} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 600 }}>{r.name}{r.is_steward && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: 'var(--ink-3)' }}>· Community stewards</span>}</div>
                 <div style={{ fontSize: 12.5, color: purposes[r.slug] ? 'var(--ink-2)' : 'var(--ink-4)', lineHeight: 1.45, marginTop: 2 }}>{purposes[r.slug] || 'No purpose written yet.'}</div>
@@ -307,7 +295,7 @@ export default function CirclesStep({ values, canEdit, onImport, onClearFound, o
             <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 10 }}>
               Retired: {retired.map((r, i) => (
                 <span key={r.slug}>
-                  {i > 0 && ' · '}{DESIGN === 'v4' ? '' : `${r.emoji} `}{r.name}
+                  {i > 0 && ' · '}{r.name}
                   {canEdit && <button onClick={() => setArchived(r.slug, false)} disabled={busy}
                     style={{ marginLeft: 6, background: 'none', border: 'none', padding: 0, color: 'var(--accent)', cursor: 'pointer', fontSize: 12 }}>restore</button>}
                 </span>

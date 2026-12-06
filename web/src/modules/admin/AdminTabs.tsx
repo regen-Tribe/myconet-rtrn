@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { DESIGN } from '@/core/lib/instance'
 
 /** Tabs across the admin pages */
 export default function AdminTabs({ active, openQuestions }: { active: 'users' | 'questions' | 'reports'; openQuestions?: number }) {
@@ -15,7 +14,7 @@ export default function AdminTabs({ active, openQuestions }: { active: 'users' |
   )
   return (
     <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid var(--rule)', marginBottom: 24 }}>
-      {DESIGN === 'v4' ? (process.env.NEXT_PUBLIC_STAY_REQUESTS ? tab('users', '/admin/people/roles', 'Roles and circles') : tab('users', '/admin/permissions', 'Permissions')) : tab('users', '/admin/users', 'Users')}
+      {process.env.NEXT_PUBLIC_STAY_REQUESTS ? tab('users', '/admin/people/roles', 'Roles and circles') : tab('users', '/admin/permissions', 'Permissions')}
       {tab('questions', '/admin/questions', 'Questions', openQuestions)}
       {tab('reports', '/admin/reports', 'Reports')}
     </div>

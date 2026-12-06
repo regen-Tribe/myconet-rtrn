@@ -81,7 +81,7 @@ export async function loadStay(supabase: SupabaseClient, id: string) {
   if (!stay) return null
   const [people, staff, payments, events, rooms, charges] = await Promise.all([
     supabase.from('stay_people').select('id, stay_id, profile_id, is_booker, first_name, last_name, email, is_child, age, link_sent_at, link_opened_at, sort_order').eq('stay_id', id).order('sort_order'),
-    supabase.from('stay_staff').select('stay_id, next_step, next_step_on').eq('stay_id', id).maybeSingle(),
+    supabase.from('stay_staff').select('stay_id, next_step, next_step_on, guest_type').eq('stay_id', id).maybeSingle(),
     supabase.from('stay_payments').select('*').eq('stay_id', id).order('created_at'),
     supabase.from('stay_events').select('*').eq('stay_id', id).order('at', { ascending: false }).limit(200),
     // The place's photo and prices too, for the stay page's Accommodation section

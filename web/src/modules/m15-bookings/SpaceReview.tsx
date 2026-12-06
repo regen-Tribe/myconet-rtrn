@@ -1,7 +1,6 @@
 'use client'
 /**
- * The space, the 22 Nov 2026 design review (decision #23; instance/design/ux-review-2026-11-22.html). Only used when
- * DESIGN_REVIEW is on (core/lib/instance.ts); styles in ./space-review.css, all under html[data-review].
+ * The space, the 22 Nov 2026 design review (decision #23; instance/design/ux-review-2026-11-22.html). Styles in ./space-review.css, all under html[data-review].
  *
  * Both pages of The space (/amenities and /map) share one toolbar row:
  *   Places · Map · My bookings, search, and one Filter button. There is no Manage tab (decision #43): whoever can

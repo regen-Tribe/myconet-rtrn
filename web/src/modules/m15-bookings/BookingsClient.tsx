@@ -1,22 +1,17 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import { createClient } from '@/core/lib/supabase/client'
 import type { Booking, BookingCategory, BookingItem, BookingsTab, PersonLite, AroundPlace } from './types'
 import { scopeForCategory, type BookingScope } from './lib/inventory'
 import {
-  CATEGORY_META, SCOPE_META, STATUS_META, bookingErrorMessage, canAddItems, canBook, canDecideItem, canManageItem,
-  fmtBookingRange, isHolding, personName,
+  SCOPE_META, bookingErrorMessage, canAddItems, canBook, canDecideItem, canManageItem, isHolding,
 } from './lib/inventory'
 import { BOOKING_SELECT, ITEM_SELECT, toBooking, toItem } from './lib/queries'
 import { ItemModal } from './ItemModal'
 import { ItemFormModal, type ItemPayload } from './ItemFormModal'
-import { modLabel } from '@/core/lib/module-label'
-import { DESIGN, DESIGN_REVIEW } from '@/core/lib/instance'
 import { tagLabel } from './lib/tag-labels'
 import BookingsV4 from './BookingsV4'
-import { Icon, InlineIcon } from '@/core/components/v4'
 
 export default function BookingsClient({
   scope, initialItems, initialBookings, userId, me, role, leadCircles, initialTab, initialCategory, initialItemId, admin = false, embedded = false, siteMapUrl = null, around = [],
@@ -88,7 +83,7 @@ export default function BookingsClient({
   const shown = inCategory
     .filter(i => !tag || i.tags.includes(tag))
     // Under the design review the tags' plain words match too ("women" finds `female`)
-    .filter(i => !q || [i.name, i.description ?? '', i.location ?? '', ...i.tags, ...(DESIGN_REVIEW ? i.tags.map(tagLabel) : [])].some(s => s.toLowerCase().includes(q)))
+    .filter(i => !q || [i.name, i.description ?? '', i.location ?? '', ...i.tags, ...i.tags.map(tagLabel)].some(s => s.toLowerCase().includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
 
   const myBookings = userId ? bookings.filter(b => b.user_id === userId && inScope(b)) : []
@@ -240,281 +235,8 @@ export default function BookingsClient({
   }
 
   // The v4 look: same state and writes, its own view (BookingsV4.tsx)
-  if (DESIGN === 'v4') {
-    const modals = (
-      <>
-        {openItem && now && !form && (
-          <ItemModal
-            key={openItem.id}
-            item={openItem}
-            bookings={bookings.filter(b => b.item_id === openItem.id)}
-            now={now}
-            userId={userId}
-            role={role}
-            canManage={canManageItem(openItem, userId, role, leadCircles)}
-            onClose={() => setOpenId(null)}
-            onBook={(s, e, note, guests) => book(openItem, s, e, note, guests)}
-            onEdit={() => setForm({ existing: openItem })}
-            onToggleActive={() => toggleActive(openItem)}
-          />
-        )}
-        {form && (
-          <ItemFormModal
-            existing={form.existing}
-            defaultCategory={category ?? CATEGORIES[0]}
-            categories={CATEGORIES}
-            role={role}
-            leadCircles={leadCircles}
-            knownTags={knownTags}
-            onClose={() => setForm(null)}
-            onSave={saveItem}
-          />
-        )}
-      </>
-    )
-    return (
-      <BookingsV4
-        modals={modals}
-        vm={{
-          admin, embedded, scope, heading: scopeMeta.heading, categories: CATEGORIES, activeItems, scopeItems, shown, bookings, itemById, tagsHere,
-          myUpcoming, myPast, pending, now, userId, role, leadCircles, isManager, canBookHere: canBook(role),
-          tab, category, tag, query, toast, availability,
-          setTab, setCategory, setTag, setQuery,
-          open: setOpenId, add: () => setForm({ existing: null }), edit: i => setForm({ existing: i }),
-          toggleActive, setStatus: (b, st, msg) => { void setStatus(b, st, msg) },
-          around, mapUrl, setPin: (i, x, y) => { void setPin(i, x, y) }, setMapPicture: f => { void setMapPicture(f) },
-          isAdmin: role === 'admin', canManage: i => canManageItem(i, userId, role, leadCircles),
-        }}
-      />
-    )
-  }
-
-  const tabStyle = (active: boolean): React.CSSProperties => ({
-    fontSize: 13, fontWeight: active ? 600 : 400, color: active ? 'var(--ink)' : 'var(--ink-3)',
-    padding: '8px 14px', background: 'none', border: 'none',
-    borderBottom: active ? '2px solid var(--bk-accent)' : '2px solid transparent',
-    cursor: 'pointer', marginBottom: -1, outline: 'none', whiteSpace: 'nowrap',
-  })
-  const pill = (active: boolean, color = 'var(--bk-accent)'): React.CSSProperties => ({
-    fontSize: 12.5, fontWeight: 600, borderRadius: 20, padding: '5px 12px', cursor: 'pointer', whiteSpace: 'nowrap',
-    border: `1px solid ${active ? color : 'var(--rule)'}`, background: active ? color : 'var(--surface)', color: active ? '#fff' : 'var(--ink-2)',
-  })
-  const smallBtn = (primary: boolean, danger = false): React.CSSProperties => ({
-    fontSize: 12, fontWeight: 600, padding: '6px 12px', borderRadius: 'var(--radius)', cursor: 'pointer',
-    border: primary ? 'none' : '1px solid var(--rule)',
-    background: primary ? 'var(--bk-accent)' : 'var(--surface)', color: primary ? '#fff' : danger ? '#dc2626' : 'var(--ink-2)',
-  })
-
-  function BookingRow({ b, actions }: { b: Booking; actions?: React.ReactNode }) {
-    const item = itemById.get(b.item_id)
-    const status = STATUS_META[b.status]
-    return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 10, padding: '12px 14px' }}>
-        <div style={{ color: 'var(--ink-2)', display: 'grid' }}><Icon name={item ? CATEGORY_META[item.category].icon : 'box'} size={22} /></div>
-        <div style={{ flex: 1, minWidth: 180 }}>
-          <button onClick={() => item && setOpenId(item.id)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 14, fontWeight: 700, color: 'var(--ink)', textAlign: 'left' }}>
-            {item?.name ?? 'Removed item'}
-          </button>
-          <div style={{ fontSize: 12.5, color: 'var(--ink-3)', marginTop: 2 }}>
-            {item && now ? fmtBookingRange(b, item.category) : ''}
-            {b.user_id !== userId && <> · {personName(b.person)}</>}
-          </div>
-          {b.note && <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 2, fontStyle: 'italic' }}>“{b.note}”</div>}
-        </div>
-        <span style={{ fontSize: 11, fontWeight: 700, color: status.color }}>{status.label}</span>
-        {actions}
-      </div>
-    )
-  }
-
-  return (
-    <div className="ev-page" style={{ padding: '26px 32px 60px', ['--bk-accent' as string]: scopeMeta.accent }}>
-      {/* ── Page head ─────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20, gap: 16, flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'color-mix(in srgb, var(--bk-accent) 10%, var(--surface))', color: 'var(--bk-accent)', fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '3px 10px', borderRadius: 20, marginBottom: 10 }}>
-            {admin ? 'Admin' : scopeMeta.num ? modLabel(scopeMeta.num, scopeMeta.label, 'Module') : scopeMeta.label}
-          </div>
-          <h1 style={{ fontFamily: 'var(--display)', fontSize: 28, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.1, margin: '0 0 8px' }}>
-            {admin ? 'Bookings' : scopeMeta.heading}
-          </h1>
-          <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0 }}>
-            {CATEGORIES.map(c => `${activeItems.filter(i => i.category === c).length} ${CATEGORY_META[c].label.toLowerCase()}`).join(' · ')}
-          </p>
-        </div>
-        {isManager && (
-          <button onClick={() => setForm({ existing: null })} style={{ fontSize: 13, fontWeight: 600, color: '#fff', background: 'var(--bk-accent)', border: 'none', borderRadius: 8, padding: '8px 16px', cursor: 'pointer' }}>
-            + Add item
-          </button>
-        )}
-      </div>
-
-      {admin ? null : !userId ? (
-        <div style={{ fontSize: 13, color: 'var(--ink-2)', background: 'var(--bg-2)', border: '1px solid var(--rule)', borderRadius: 10, padding: '10px 14px', marginBottom: 16 }}>
-          Browse what the community shares. <Link href="/auth/login" style={{ color: 'var(--bk-accent)', fontWeight: 600 }}>Sign in</Link> to book.
-        </div>
-      ) : !canBook(role) && (
-        <div style={{ fontSize: 13, color: 'var(--ink-2)', background: 'var(--bg-2)', border: '1px solid var(--rule)', borderRadius: 10, padding: '10px 14px', marginBottom: 16 }}>
-          <InlineIcon name="lock" />Booking opens when you’re a joining member. <Link href="/join" style={{ color: 'var(--bk-accent)', fontWeight: 600 }}>Start joining →</Link>
-        </div>
-      )}
-
-      {/* ── Tabs ──────────────────────────────────────────────────────── */}
-      {!admin && <div style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--rule)', marginBottom: 18, overflowX: 'auto' }}>
-        <button onClick={() => setTab('browse')} style={tabStyle(tab === 'browse')}>Browse</button>
-        {userId && (
-          <button onClick={() => setTab('mine')} style={tabStyle(tab === 'mine')}>
-            My bookings{myUpcoming.length > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--bk-accent)' }}>{myUpcoming.length}</span>}
-          </button>
-        )}
-        {isManager && (
-          <button onClick={() => setTab('manage')} style={tabStyle(tab === 'manage')}>
-            Manage{pending.length > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: '#fff', background: 'var(--rv-count, #d97706)', borderRadius: 20, padding: '1px 7px' }}>{pending.length}</span>}
-          </button>
-        )}
-      </div>}
-
-      {/* ── Browse ────────────────────────────────────────────────────── */}
-      {tab === 'browse' && (
-        <>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {CATEGORIES.length > 1 && <button onClick={() => { setCategory(null); setTag(null) }} style={pill(category === null)}>All</button>}
-              {CATEGORIES.length > 1 && CATEGORIES.map(c => (
-                <button key={c} onClick={() => { setCategory(c); setTag(null) }} style={pill(category === c, CATEGORY_META[c].color)}>
-                  <InlineIcon name={CATEGORY_META[c].icon} />{CATEGORY_META[c].label}
-                </button>
-              ))}
-            </div>
-            <input
-              value={query} onChange={e => setQuery(e.target.value)} placeholder="Search…" aria-label="Search the inventory"
-              style={{ fontSize: 13, color: 'var(--ink)', background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 8, padding: '6px 10px', width: 200, maxWidth: '100%' }}
-            />
-          </div>
-          {tagsHere.length > 0 && (
-            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 16 }}>
-              {tagsHere.map(t => (
-                <button key={t} onClick={() => setTag(tag === t ? null : t)} style={{
-                  fontSize: 11.5, fontWeight: 600, borderRadius: 20, padding: '2px 9px', cursor: 'pointer',
-                  border: `1px solid ${tag === t ? 'var(--bk-accent)' : 'transparent'}`,
-                  background: tag === t ? 'color-mix(in srgb, var(--bk-accent) 12%, var(--surface))' : 'var(--bg-2)',
-                  color: tag === t ? 'var(--bk-accent)' : 'var(--ink-3)',
-                }}>#{t}</button>
-              ))}
-            </div>
-          )}
-
-          {shown.length === 0 ? (
-            <div style={{ background: 'var(--surface)', border: '1px dashed var(--rule)', borderRadius: 10, padding: '32px 20px', textAlign: 'center', fontSize: 13, color: 'var(--ink-3)' }}>
-              {activeItems.length === 0
-                ? isManager ? 'The inventory is empty. Add the first item with “+ Add item”.' : 'Nothing in the inventory yet — admins and circle leads add items here.'
-                : 'Nothing matches that filter.'}
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
-              {shown.map(item => {
-                const meta = CATEGORY_META[item.category]
-                const avail = availability(item)
-                return (
-                  <button key={item.id} onClick={() => setOpenId(item.id)} style={{
-                    textAlign: 'left', cursor: 'pointer', background: 'var(--surface)', border: '1px solid var(--rule)',
-                    borderTop: `3px solid ${meta.color}`, borderRadius: 10, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6,
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: meta.color }}><InlineIcon name={meta.icon} />{meta.label}</span>
-                      {item.requires_approval && <span style={{ fontSize: 10, color: 'var(--ink-4)' }}><InlineIcon name="hand" />approval</span>}
-                    </div>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.3, overflowWrap: 'anywhere' }}>{item.name}</div>
-                    {(item.location || item.capacity) && (
-                      <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-                        {item.location && <><InlineIcon name="pin" />{item.location}</>}{item.location && item.capacity ? ' · ' : ''}{item.capacity && <><InlineIcon name="users" />{item.capacity}</>}
-                      </div>
-                    )}
-                    {item.tags.length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                        {item.tags.slice(0, 4).map(t => <span key={t} style={{ fontSize: 10.5, color: 'var(--ink-3)', background: 'var(--bg-2)', borderRadius: 20, padding: '1px 7px' }}>#{t}</span>)}
-                      </div>
-                    )}
-                    {avail && <div style={{ fontSize: 11.5, fontWeight: 600, color: avail.color, marginTop: 'auto', paddingTop: 4 }}>● {avail.text}</div>}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </>
-      )}
-
-      {/* ── My bookings ───────────────────────────────────────────────── */}
-      {tab === 'mine' && userId && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div>
-            <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 10 }}>Upcoming</div>
-            {myUpcoming.length === 0 ? (
-              <div style={{ fontSize: 13, color: 'var(--ink-3)' }}>No upcoming bookings. <button onClick={() => setTab('browse')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--bk-accent)', fontWeight: 600, cursor: 'pointer', fontSize: 13 }}>Browse the commons →</button></div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {myUpcoming.map(b => (
-                  <BookingRow key={b.id} b={b} actions={
-                    <button onClick={() => setStatus(b, 'cancelled', 'Booking cancelled')} style={smallBtn(false, true)}>Cancel</button>
-                  } />
-                ))}
-              </div>
-            )}
-          </div>
-          {myPast.length > 0 && (
-            <div>
-              <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 10 }}>Past and cancelled</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, opacity: 0.75 }}>
-                {myPast.map(b => <BookingRow key={b.id} b={b} />)}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── Manage ────────────────────────────────────────────────────── */}
-      {tab === 'manage' && isManager && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          <div>
-            <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 10 }}>Requests waiting for you</div>
-            {pending.length === 0 ? (
-              <div style={{ fontSize: 13, color: 'var(--ink-3)' }}>No requests waiting.</div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {pending.map(b => (
-                  <BookingRow key={b.id} b={b} actions={
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button onClick={() => setStatus(b, 'declined', 'Request declined')} style={smallBtn(false, true)}>Decline</button>
-                      <button onClick={() => setStatus(b, 'confirmed', 'Booking approved')} style={smallBtn(true)}>Approve</button>
-                    </div>
-                  } />
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 10 }}>Inventory you can manage</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {scopeItems
-                .filter(i => canManageItem(i, userId, role, leadCircles))
-                .sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.category.localeCompare(b.category) || a.name.localeCompare(b.name, undefined, { numeric: true }))
-                .map(i => (
-                  <div key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 8, padding: '9px 12px', opacity: i.is_active ? 1 : 0.6 }}>
-                    <Icon name={CATEGORY_META[i.category].icon} size={16} />
-                    <button onClick={() => setOpenId(i.id)} style={{ flex: 1, minWidth: 140, textAlign: 'left', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13.5, fontWeight: 600, color: 'var(--ink)' }}>
-                      {i.name}{!i.is_active && <span style={{ fontSize: 11, color: '#dc2626', marginLeft: 6 }}>archived</span>}
-                    </button>
-                    <span style={{ fontSize: 11.5, color: 'var(--ink-3)' }}>{i.tags.map(t => `#${t}`).join(' ')}</span>
-                    <button onClick={() => setForm({ existing: i })} style={smallBtn(false)}>Edit</button>
-                    <button onClick={() => toggleActive(i)} style={smallBtn(false, i.is_active)}>{i.is_active ? 'Archive' : 'Restore'}</button>
-                  </div>
-                ))}
-            </div>
-          </div>
-        </div>
-      )}
-
+  const modals = (
+    <>
       {openItem && now && !form && (
         <ItemModal
           key={openItem.id}
@@ -530,7 +252,6 @@ export default function BookingsClient({
           onToggleActive={() => toggleActive(openItem)}
         />
       )}
-
       {form && (
         <ItemFormModal
           existing={form.existing}
@@ -543,16 +264,22 @@ export default function BookingsClient({
           onSave={saveItem}
         />
       )}
-
-      {toast && (
-        <div role="status" style={{
-          position: 'fixed', bottom: 20, left: '50%', transform: 'translateX(-50%)', zIndex: 10000,
-          background: 'var(--ink)', color: 'var(--surface)', fontSize: 13, fontWeight: 600,
-          padding: '10px 18px', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,0.2)', maxWidth: 'calc(100vw - 32px)',
-        }}>
-          {toast}
-        </div>
-      )}
-    </div>
+    </>
+  )
+  return (
+    <BookingsV4
+      modals={modals}
+      vm={{
+        admin, embedded, scope, heading: scopeMeta.heading, categories: CATEGORIES, activeItems, scopeItems, shown, bookings, itemById, tagsHere,
+        myUpcoming, myPast, pending, now, userId, role, leadCircles, isManager, canBookHere: canBook(role),
+        tab, category, tag, query, toast, availability,
+        setTab, setCategory, setTag, setQuery,
+        open: setOpenId, add: () => setForm({ existing: null }), edit: i => setForm({ existing: i }),
+        toggleActive, setStatus: (b, st, msg) => { void setStatus(b, st, msg) },
+        around, mapUrl, setPin: (i, x, y) => { void setPin(i, x, y) }, setMapPicture: f => { void setMapPicture(f) },
+        isAdmin: role === 'admin', canManage: i => canManageItem(i, userId, role, leadCircles),
+      }}
+    />
   )
 }
+

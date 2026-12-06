@@ -7,7 +7,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Button, Icon, Result, Tag, type IconName } from '@/core/components/v4'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { useCircles } from '@/core/components/CirclesProvider'
-import { hoursOff, workTradeOf } from '../lib/work-trade'
+import { apprenticePerMonth, hoursOff, isApprentice, workTradeLength, workTradeOf } from '../lib/work-trade'
 import { stayEstimate } from './estimate'
 import { inclVat, moneyElsewhere, stayMoney, type StayMoney } from '../lib/money'
 import { clashesWith } from '../lib/clash'
@@ -261,14 +261,17 @@ export function StayPage({ d: loaded, access, meetLink, holdDays }: { d: StayDet
                   // A deal the team made beats the price list's rule: don't restate the rule against it
                   if (m.kind === 'deal' || m.kind === 'note') return <>As agreed with the team</>
                   if (m.kind === 'elsewhere') return <>{m.label}</>
+                  // An apprentice the team approved (Type: Apprentice) pays the apprentice price, food included
+                  if (isApprentice(d.staff?.guest_type)) return <>An apprentice: {money(apprenticePerMonth(), stay.currency)} a month, food included</>
                   return wt.covered
                     ? <>Their hours pay for a dorm bed{wt.perDay ? `; food is ${money(wt.perDay, stay.currency)} a day` : ''}{roomRow && !(roomRow.tags ?? []).includes('dorm-bed') ? '. This place costs the difference from a dorm bed' : ''}</>
                     : (() => {
                       // Under 20 hours: every `everyHours` a week take `offPerMonth` off a month (lib/work-trade.ts › hoursOff)
-                      const off = hoursOff(stay.hours_per_week, 30)
+                      // A stay too short for the dorm bed counts full hours as `fromHours` (wt.short)
+                      const off = hoursOff(stay.hours_per_week, n || 30)
                       return off
-                        ? <>They pay for the place, {money(off.perMonth, stay.currency)} off a month for {off.hours} hours a week ({wt.fromHours}+ hours cover a dorm bed)</>
-                        : <>They pay for the place ({wt.fromHours}+ hours a week cover a dorm bed)</>
+                        ? <>They pay for the place, {money(off.perMonth, stay.currency)} off a month for {off.hours} hours a week ({wt.fromHours}+ hours{workTradeLength()} cover a dorm bed)</>
+                        : <>They pay for the place ({wt.fromHours}+ hours a week{workTradeLength()} cover a dorm bed)</>
                     })()
                 })()}{m.kind !== 'none' && m.kind !== 'elsewhere' && <> · <a href="#sty-deal" onClick={e => { e.preventDefault(); go('sty-deal') }}>the money</a></>}</dd>
                 <dt>Would help with</dt><dd>{stay.skills.length ? <span className="sty-seals">{stay.skills.map(sk => <span key={sk}><CircleSeal slug={circles.list.find(c => c.name === sk)?.slug} size={18} />{sk}</span>)}</span> : <span className="sty-quiet">Not said</span>}</dd>

@@ -11,7 +11,7 @@
  */
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { NO_FACTS, type StayFacts } from './email-facts'
-import { dates, day, dayAt, money, waHello, whatsappLink } from './show'
+import { dates, day, dayAt, money, startMonth, waHello, whatsappLink } from './show'
 
 export interface CardRow { label: string; value: string; url?: string; strong?: boolean }
 export interface StayCard { title?: string; photo?: string | null; status?: { label: string; tone?: 'good' | 'bad' }; rows: CardRow[]; note?: string }
@@ -137,6 +137,7 @@ function teamCard(f: StayFacts, s?: S, o: { place?: string | null; full?: boolea
 const GUEST_REACH_FIRST = 'Questions? Just reply to this email: it reaches the team.'
 const reachOf = (f: StayFacts) => (f.noWhatsapp ? 'Questions? Reply to this email, or call or text us back.' : 'Questions? Reply to this email, or to our WhatsApp messages.')
 const GUEST_WHY = `You got this because you asked to stay at ${COMMUNITY_NAME}.`
+const GUEST_WHY_APPLY = `You got this because you applied to ${COMMUNITY_NAME}'s apprentice program.`
 const TEAM_REACH = `Sent by the ${PORTAL}. Reply to the guest from the stay's page, not to this email.`
 const TEAM_WHY = 'You get this because you are an admin or the hospitality lead.'
 
@@ -154,7 +155,28 @@ function accountLine(account?: Account): string {
 /** Someone could type another person's email: nothing starts unless the link is opened */
 const GUEST_WHY_JOIN = `${GUEST_WHY} If you didn't ask, ignore this email: no account starts without the link.`
 
+/** An apprentice application's start: "March 2027", or "Flexible" */
+/** What someone applied for (StayAnswers.apprentice), as card rows */
+export type Application = { start: string; tracks: string[]; scholarship: boolean; scholarship_note?: string }
+const applicationRows = (a: Application): CardRow[] => [
+  { label: 'Could start', value: startMonth(a.start) },
+  { label: 'Tracks', value: a.tracks.join(', ') },
+  { label: 'Scholarship', value: a.scholarship ? `Asked for one${a.scholarship_note ? `: ${a.scholarship_note}` : ''}` : '' },
+]
+
 export const toGuest = {
+  /** The apprentice program's own application (Sonia, 6 Dec): no place or dates yet, and nothing to pay */
+  applicationSent: (a: Application, link: string, account?: Account): StayEmail => (f = NO_FACTS) => ({
+    subject: withRef('Your apprentice application', f),
+    headline: `Thank you${hi(f)}! We got your application.`,
+    lines: ['We read every application ourselves.', accountLine(account)],
+    card: { title: 'The apprentice program', status: { label: 'Application sent' }, rows: [...applicationRows(a), { label: 'Reference', value: f.ref ?? '' }] },
+    button: { label: 'See your application', url: link },
+    next: f.noWhatsapp
+      ? "We'll call or text you within a few days for a first talk. If it's a yes, we choose your start date and your place together. Nothing to pay until then."
+      : "We'll write to you on WhatsApp within a few days for a first talk. If it's a yes, we choose your start date and your place together. Nothing to pay until then.",
+    reach: GUEST_REACH_FIRST, why: account === 'join' ? GUEST_WHY_JOIN : GUEST_WHY_APPLY,
+  }),
   requestSent: (s: S, link: string, account?: Account): StayEmail => (f = NO_FACTS) => {
     const d = when(f, s)
     return {
@@ -233,6 +255,19 @@ export const toGuest = {
       card: guestCard(f, s, { status: { label: 'Almost booked', tone: 'good' }, extra: [{ label: 'You paid', value: paid, strong: true }] }),
       button: { label: 'Your stay', url: link },
       next: 'As soon as we find your payment, we\'ll send you "You\'re coming!".',
+      reach: reachOf(f), why: GUEST_WHY,
+    }
+  },
+  // The rest paid on a stay that is already booked: still "You're coming!", never "Almost booked" (Sonia, 6 Dec)
+  restPaid: (s: S & { currency: string }, amount: number | null, link: string): StayEmail => (f = NO_FACTS) => {
+    const paid = amount !== null ? whole(amount, f.ref ? f.currency : s.currency) : ''
+    return {
+      subject: withRef("You're coming! Thank you for paying the rest", f),
+      headline: `You're coming${hi(f)}!`,
+      lines: [`Thank you for paying the rest of your stay${paid ? `, ${paid}` : ''}. We check every payment by hand in our account, and we'll write to you if anything is off.`],
+      card: guestCard(f, s, { status: { label: "You're coming!", tone: 'good' }, extra: [{ label: 'You paid', value: paid, strong: true }] }),
+      button: { label: 'Your stay', url: link },
+      next: f.noWhatsapp ? 'Two days before you arrive, we\'ll call or text you about your arrival time.' : 'Two days before you arrive, we\'ll message you on WhatsApp about your arrival time.',
       reach: reachOf(f), why: GUEST_WHY,
     }
   },
@@ -319,6 +354,15 @@ export const toTeam = {
    * ("Female dorm, any bed"), never the bed the system picked; where they heard of us in readable words. Practical:
    * who, when, where, hours, how they found us, and how to reach them (WhatsApp, or call and text without it)
    */
+  /** An application to the apprentice program: a Lead, no dates or place. Saying yes = Type: Apprentice on the stay */
+  newApplication: (name: string, fullName: string, a: Application, source: string, url: string): StayEmail => (f = NO_FACTS) => teamMsg(f, {
+    subject: `Apprentice application: ${[name, startMonth(a.start), a.tracks.slice(0, 2).join(', '), a.scholarship ? 'asks for a scholarship' : null].filter(Boolean).join(', ')}`,
+    headline: `${fullName} applied to the apprentice program`,
+    lines: [],
+    card: { rows: [{ label: 'Who', value: fullName }, ...applicationRows(a), { label: 'Found us', value: source }] },
+    button: { label: 'Open the application', url },
+    next: "Say hello within a few days (we promised them that). If it's a yes, set Type to Apprentice on the stay, then add the dates and the place.",
+  }),
   newRequest: (name: string, fullName: string, s: S, place: string | null, hours: number | null, source: string, url: string): StayEmail => (f = NO_FACTS) => {
     const d = when(f, s)
     const card = teamCard(f, s, { place, full: true })

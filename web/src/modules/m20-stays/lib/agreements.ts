@@ -127,15 +127,18 @@ type Person = Pick<StayPersonRow, 'first_name' | 'last_name' | 'is_booker' | 'is
 /**
  * The stay agreement's placeholders, from the stay as the team confirmed it. Work-trade (lib/work-trade.ts): from
  * `stays.food.fromHours` hours a week (20) the bed is covered and food is $20 a day (Sonia, 28 Nov: "20 h a week or
- * more then they get full bed exchange and pay for food 20 usd"), apprentices included.
+ * more then they get full bed exchange and pay for food 20 usd"). An apprentice the team approved pays the apprentice
+ * price instead, food included (Sonia, 4 Dec).
  */
-export function stayValues(s: StayRow, people: Person[], roomName: string | null, communityVersion = '', price: StayPrice | null = null): Record<string, string> {
+export function stayValues(s: StayRow, people: Person[], roomName: string | null, communityVersion = '', price: StayPrice | null = null, guestType: string | null = null): Record<string, string> {
   const booker = people.find(p => p.is_booker) ?? people[0]
   const nights = nightsBetween(s.check_in, s.check_out)
   const hours = s.hours_per_week ?? 0
-  const type = guestTypeOf(nights, hours).type
+  // The team's type when they set one (an apprentice only ever is): the form can't make anyone an apprentice
+  const type = guestTypeOf(nights, hours, guestType).type
   const wt = workTradeOf(hours, nights)
-  const paysFood = wt.food !== null
+  // An apprentice's price includes food (Sonia, 4 Dec)
+  const paysFood = wt.food !== null && !price?.apprentice
   const total = s.total_amount === null ? null : Number(s.total_amount)
   const deposit = s.deposit_amount === null ? null : Number(s.deposit_amount)
   // The place's price for these dates. On work-trade the hours pay for a dorm bed only: a dorm bed is in exchange, any
@@ -143,7 +146,8 @@ export function stayValues(s: StayRow, people: Person[], roomName: string | null
   // hours" beside Food $140 and Total $304, which didn't add up)
   const vat = vatSay(price)
   const wtp = price?.workTrade
-  const roomPrice = wtp?.dorm ? 'In exchange for your hours'
+  const roomPrice = price?.apprentice ? `The apprentice price: ${money(price.apprentice.perMonth, s.currency)} a month, food included`
+    : wtp?.dorm ? 'In exchange for your hours'
     // Whole amounts, so the three figures, the food and the total add up as shown; VAT is said once, on the total
     : wtp && price ? `${money(Math.round(price.base.total), s.currency)} less ${money(Math.round(price.base.total) - Math.round(price.total - wtp.food), s.currency)} for your hours (a dorm bed) = ${money(Math.round(price.total - wtp.food), s.currency)}`
     : price ? money(Math.round(price.base.total), s.currency)

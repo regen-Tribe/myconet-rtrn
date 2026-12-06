@@ -1,13 +1,8 @@
 'use client'
 import { Suspense, useEffect, useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
-import { COMMUNITY_NAME, DESIGN_REVIEW } from '@/core/lib/instance'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/core/components/ui/card'
-import { Button } from '@/core/components/ui/button'
-import { Input } from '@/core/components/ui/input'
-import { Label } from '@/core/components/ui/label'
-import { Loader2, Sprout, CheckCircle } from '@/core/components/v4/lucide-compat'
+import { Loader2 } from '@/core/components/v4/lucide-compat'
 import { AuthField, AuthFrame, AuthHead, AuthNotice } from '../AuthReview'
 import { CLAIM_KEY } from '@/modules/m05-join/join-now-screens'
 
@@ -69,111 +64,43 @@ function ResetPasswordForm() {
   }
 
   // Design review (#65–#67): the same states in the white card; only the look and a few words differ
-  if (DESIGN_REVIEW) {
-    if (done) return (
-      <AuthNotice icon="check-circle" title="Password updated">
-        <p>Taking you on…</p>
-      </AuthNotice>
-    )
-    return (
-      <>
-        <AuthHead title="Set a new password" />
-        {error && !ready ? (
-          <>
-            <p className="arv__error" role="alert">{error}</p>
-            <button type="button" className="arv__btn arv__btn--secondary" onClick={() => router.push('/auth/login?mode=forgot')}>Request a new link</button>
-          </>
-        ) : !ready ? (
-          <div className="arv__spin"><Loader2 className="animate-spin" size={24} /></div>
-        ) : (
-          <form onSubmit={handleSubmit} className="arv__form">
-            <AuthField id="new-password" label="New password">
-              <input id="new-password" className="arv__input" type="password" autoComplete="new-password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 6 characters" />
-            </AuthField>
-            <AuthField id="confirm-password" label="Confirm password">
-              <input id="confirm-password" className="arv__input" type="password" autoComplete="new-password" required value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="The same again" />
-            </AuthField>
-            {error && <p className="arv__error" role="alert">{error}</p>}
-            <button type="submit" className="arv__btn" disabled={loading}>{loading ? 'Updating…' : 'Update password'}</button>
-          </form>
-        )}
-      </>
-    )
-  }
-
   if (done) return (
-    <div className="text-center py-6 space-y-3">
-      <CheckCircle className="h-12 w-12 text-primary mx-auto" />
-      <p className="font-semibold">Password updated!</p>
-      <p className="text-sm text-muted-foreground">Redirecting you to the network...</p>
-    </div>
+    <AuthNotice icon="check-circle" title="Password updated">
+      <p>Taking you on…</p>
+    </AuthNotice>
   )
-
-  if (error && !ready) return (
-    <div className="space-y-4">
-      <p className="text-sm text-destructive">{error}</p>
-      <Button variant="outline" className="w-full" onClick={() => router.push('/auth/login?mode=forgot')}>
-        Request a new link
-      </Button>
-    </div>
-  )
-
-  if (!ready) return (
-    <div className="flex justify-center py-8">
-      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-    </div>
-  )
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="new-password">New Password</Label>
-        <Input id="new-password" type="password" required
-          value={password} onChange={e => setPassword(e.target.value)}
-          placeholder="Min 6 characters" />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="confirm-password">Confirm Password</Label>
-        <Input id="confirm-password" type="password" required
-          value={confirm} onChange={e => setConfirm(e.target.value)}
-          placeholder="Repeat your new password" />
-      </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" className="w-full" disabled={loading}>
-        {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Updating...</> : 'Update password'}
-      </Button>
-    </form>
+    <>
+      <AuthHead title="Set a new password" />
+      {error && !ready ? (
+        <>
+          <p className="arv__error" role="alert">{error}</p>
+          <button type="button" className="arv__btn arv__btn--secondary" onClick={() => router.push('/auth/login?mode=forgot')}>Request a new link</button>
+        </>
+      ) : !ready ? (
+        <div className="arv__spin"><Loader2 className="animate-spin" size={24} /></div>
+      ) : (
+        <form onSubmit={handleSubmit} className="arv__form">
+          <AuthField id="new-password" label="New password">
+            <input id="new-password" className="arv__input" type="password" autoComplete="new-password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 6 characters" />
+          </AuthField>
+          <AuthField id="confirm-password" label="Confirm password">
+            <input id="confirm-password" className="arv__input" type="password" autoComplete="new-password" required value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="The same again" />
+          </AuthField>
+          {error && <p className="arv__error" role="alert">{error}</p>}
+          <button type="submit" className="arv__btn" disabled={loading}>{loading ? 'Updating…' : 'Update password'}</button>
+        </form>
+      )}
+    </>
   )
 }
 
 export default function ResetPasswordPage() {
-  if (DESIGN_REVIEW) return (
+  return (
     <AuthFrame about={false}>
       <Suspense fallback={<div className="arv__spin"><Loader2 className="animate-spin" size={24} /></div>}>
         <ResetPasswordForm />
       </Suspense>
     </AuthFrame>
-  )
-  return (
-    <div className="min-h-screen flex items-center justify-center p-8 bg-background">
-      <Card className="w-full max-w-md border-card-border">
-        <CardHeader className="space-y-2">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="h-10 w-10 rounded-lg bg-primary flex items-center justify-center">
-              <Sprout className="h-6 w-6 text-primary-foreground" />
-            </div>
-            <span className="text-2xl font-bold">{COMMUNITY_NAME}</span>
-            <span className="text-sm text-muted-foreground">Portal</span>
-          </div>
-          <CardTitle className="text-2xl">Set new password</CardTitle>
-          <CardDescription>Choose a strong password for your account.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Suspense fallback={<div className="flex justify-center py-8"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
-            <ResetPasswordForm />
-          </Suspense>
-        </CardContent>
-      </Card>
-    </div>
   )
 }

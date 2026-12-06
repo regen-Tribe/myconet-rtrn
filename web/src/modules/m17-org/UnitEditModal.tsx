@@ -5,7 +5,6 @@ import { ModalShell } from '@/core/components/ModalShell'
 import { useCircles } from '@/core/components/CirclesProvider'
 import type { CircleSlug } from '@/core/lib/circles'
 import { GlyphPicker } from '@/core/components/v4/GlyphPicker'
-import { DESIGN } from '@/core/lib/instance'
 import type { OrgMember, OrgPerson, OrgUnit, UnitRole } from './types'
 
 export interface UnitDraft {
@@ -45,7 +44,7 @@ export function UnitEditModal({
   const [description, setDescription] = useState(unit?.description ?? '')
   // `icon` is undefined when this community's database has no circles.icon column yet: then no picker
   const sealNow = circles.get(circle)?.icon
-  const showSeal = isCircle && canEditSeal && DESIGN === 'v4' && sealNow !== undefined
+  const showSeal = isCircle && canEditSeal && sealNow !== undefined
   const [icon, setIcon] = useState<string | null>(sealNow ?? null)
   const [rows, setRows] = useState(members.map(m => ({ user_id: m.user_id, role: m.role, title: m.title ?? '' })))
   const [adding, setAdding] = useState('')

@@ -2,10 +2,9 @@ import { createClient } from '@/core/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import { computeMatch } from '@/modules/m01-network/lib/match-score'
 import UserProfileClient from './UserProfileClient'
-import NetworkSidebar from '@/modules/m01-network/NetworkSidebar'
 import { PUBLIC_PROFILE_COLUMNS, SIGNED_IN_PROFILE_COLUMNS, loadMyVisibility, loadProfileSections, profileDetailsOf, type SectionKey, type Visibility } from '@/core/lib/public-profile'
 import { isJoiningOrAbove } from '@/core/lib/roles'
-import { DESIGN, HOSTING_QUESTIONS, SECTION_VISIBILITY } from '@/core/lib/instance'
+import { HOSTING_QUESTIONS, SECTION_VISIBILITY } from '@/core/lib/instance'
 import { loadHostingFacts } from '@/core/lib/hosting-questions'
 import { loadStayedLine } from '@/core/lib/tiers'
 import { Button, Icon } from '@/core/components/v4'
@@ -30,7 +29,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
   const found = profileRes.data as Record<string, any> | null
   // With each person's own eyes, a visitor gets no row of someone who shares nothing with Anyone: say so, not 404
-  if (!found && !user && SECTION_VISIBILITY && DESIGN === 'v4') {
+  if (!found && !user && SECTION_VISIBILITY) {
     return (
       <div className="v4-page v4-page--wide pfr">
         <div className="pfr-locked">
@@ -90,21 +89,19 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
 
   // The v4 look lists this person's circles beside the profile (read forgivingly: visitors may not see them)
   let circles: { slug: string; lead: boolean }[] = []
-  if (DESIGN === 'v4') {
-    const [unitsRes, leadRes] = await Promise.all([
-      supabase.from('org_unit_members').select('role, org_units(kind, circle)').eq('user_id', profile.id),
-      supabase.rpc('public_circle_directory'),
-    ])
-    const out = new Map<string, boolean>()
-    for (const r of (leadRes.error ? [] : leadRes.data ?? []) as any[]) {
-      if (r.id === profile.id && r.role === 'circle_lead') for (const c of (r.lead_circles ?? []) as string[]) out.set(c, true)
-    }
-    for (const r of (unitsRes.error ? [] : unitsRes.data ?? []) as any[]) {
-      const u = Array.isArray(r.org_units) ? r.org_units[0] : r.org_units
-      if (u?.circle && !out.get(u.circle)) out.set(u.circle, u.kind === 'circle' && r.role === 'lead')
-    }
-    circles = [...out].map(([slug, lead]) => ({ slug, lead }))
+  const [unitsRes, leadRes] = await Promise.all([
+    supabase.from('org_unit_members').select('role, org_units(kind, circle)').eq('user_id', profile.id),
+    supabase.rpc('public_circle_directory'),
+  ])
+  const out = new Map<string, boolean>()
+  for (const r of (leadRes.error ? [] : leadRes.data ?? []) as any[]) {
+    if (r.id === profile.id && r.role === 'circle_lead') for (const c of (r.lead_circles ?? []) as string[]) out.set(c, true)
   }
+  for (const r of (unitsRes.error ? [] : unitsRes.data ?? []) as any[]) {
+    const u = Array.isArray(r.org_units) ? r.org_units[0] : r.org_units
+    if (u?.circle && !out.get(u.circle)) out.set(u.circle, u.kind === 'circle' && r.role === 'lead')
+  }
+  circles = [...out].map(([slug, lead]) => ({ slug, lead }))
 
   // Your own profile's "Still to add" counts the hosting questions too (only you read your answers here)
   const hosting = isOwn && HOSTING_QUESTIONS ? await loadHostingFacts(supabase, profile.id) : null
@@ -113,35 +110,11 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   // Your own profile says who sees each tab
   const visibility: Visibility | null = isOwn && sections ? await loadMyVisibility(supabase, profile.id, (growthRes.data as { visibility?: string } | null)?.visibility) : null
 
-  const vp = viewerProfileRes.data
-  const sidebarUser = vp ? { username: vp.username, first_name: vp.first_name, avatar_url: vp.avatar_url } : null
-
-  if (DESIGN === 'v4') {
-    return (
-      <UserProfileClient
-        profile={profile as any} bio={bioRes.data ?? null} offers={offersRes.data ?? []} requests={requestsRes.data ?? []}
-        isOwn={isOwn} signedIn={!!user} fullProfile={isOwn || (!!user && isJoiningOrAbove(viewerRole))} growth={growthRes.data ?? null} match={match} circles={circles} hosting={hosting}
-        shown={shown} visibility={visibility} stayed={stayed}
-      />
-    )
-  }
-
   return (
-    <div style={{ display: 'flex', minHeight: 'calc(100vh - 52px)', alignItems: 'flex-start' }}>
-      <NetworkSidebar user={sidebarUser} />
-      <main className="net-content" style={{ flex: 1, minWidth: 0 }}>
-        <UserProfileClient
-          profile={profile as any}
-          bio={bioRes.data ?? null}
-          offers={offersRes.data ?? []}
-          requests={requestsRes.data ?? []}
-          isOwn={isOwn}
-          signedIn={!!user}
-          fullProfile={isOwn || (!!user && isJoiningOrAbove(viewerRole))}
-          growth={growthRes.data ?? null}
-          match={match}
-        />
-      </main>
-    </div>
+    <UserProfileClient
+      profile={profile as any} bio={bioRes.data ?? null} offers={offersRes.data ?? []} requests={requestsRes.data ?? []}
+      isOwn={isOwn} signedIn={!!user} fullProfile={isOwn || (!!user && isJoiningOrAbove(viewerRole))} growth={growthRes.data ?? null} match={match} circles={circles} hosting={hosting}
+      shown={shown} visibility={visibility} stayed={stayed}
+    />
   )
 }

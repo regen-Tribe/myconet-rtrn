@@ -1,36 +1,25 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
-import { CircleFilter, parseCircleParam } from '@/core/components/v4/CircleFilter'
-import { CirclePicker } from '@/core/components/v4/CirclePicker'
+import { parseCircleParam } from '@/core/components/v4/CircleFilter'
 import type { CircleSlug } from '@/core/lib/circles'
 import type { BoardTask, CalendarEvent, CalendarFeed, EventKind, EventRsvp, EventsView, LinkOption, PersonLite, RsvpStatus } from './types'
 import { boardTaskEvent } from './lib/board-tasks'
-import { addDays, fmtDayLong, fmtMonthTitle, fmtWeekTitle, isPast, sameDay, startOfDay } from './lib/calendar'
-import { canCreateKind, canEditEvent, EVENT_KINDS, KIND_META } from './lib/permissions'
+import { addDays, isPast, startOfDay } from './lib/calendar'
+import { canCreateKind, canEditEvent, EVENT_KINDS } from './lib/permissions'
 import { isFullMember } from '@/core/lib/roles'
 import { EVENT_SELECT, toEvent } from './lib/queries'
-import { categoryColor, DayView, ListView, MonthView, WeekView } from './CalendarViews'
+import { DayView, ListView, MonthView, WeekView } from './CalendarViews'
 import { EventDetailModal } from './EventDetailModal'
 import { EventFormModal, type EventDraft, type EventPayload } from './EventFormModal'
 import { CalendarFeedsModal } from './CalendarFeedsModal'
 import { PhotoImportModal } from './PhotoImportModal'
-import { modLabel } from '@/core/lib/module-label'
-import { DESIGN, DESIGN_REVIEW, COMMUNITY_NAME } from '@/core/lib/instance'
 import { AgendaView, FilterButton, ReviewToolbar, usePhone } from './CalendarReview'
 import './calendar-review.css'
-import { Button, Card, Icon, PageHeader, InlineIcon } from '@/core/components/v4'
-
-const VIEWS: { id: EventsView; label: string }[] = [
-  { id: 'day', label: 'Day' },
-  { id: 'week', label: 'Week' },
-  { id: 'month', label: 'Month' },
-  { id: 'list', label: 'List' },
-]
+import { Button, PageHeader } from '@/core/components/v4'
 
 export default function EventsClient({
   initialEvents, boardTasks, initialRsvps, userId, me, role, leadCircles, projects, proposals,
@@ -68,7 +57,6 @@ export default function EventsClient({
   const searchParams = useSearchParams()
   const [circlePicks, setCirclePicks] = useState<string[]>(() => parseCircleParam(searchParams.get('circle'), c => circles.slugs.length === 0 || circles.has(c)))
   const circleFilter = (circlePicks.length === 1 ? circlePicks[0] : '') as CircleSlug | ''
-  const setCircleFilter = (c: CircleSlug | '') => setCirclePicks(c ? [c] : [])
   // Categories the viewer has unticked ("Food"…); everything else shows
   const [hiddenCategories, setHiddenCategories] = useState<string[]>([])
   const [showPast, setShowPast] = useState(false)
@@ -77,15 +65,12 @@ export default function EventsClient({
     initialDraft ? { existing: null, draft: initialDraft } : null,
   )
   const [toast, setToast] = useState<string | null>(null)
-  // A visitor tapped Add event: say how to get an account (decision #72)
-  const [askAccount, setAskAccount] = useState(false)
   const [showFeeds, setShowFeeds] = useState(false)
   const [showPhoto, setShowPhoto] = useState(false)
   // The design review: phones get Agenda · Month, computers Week · Month · List; "See all" is the phone's list
   const phone = usePhone()
   const [seeAll, setSeeAll] = useState(false)
   useEffect(() => {
-    if (!DESIGN_REVIEW) return
     if (phone && (view === 'week' || view === 'list')) { setSeeAll(view === 'list'); setView('agenda') }
     if (!phone && view === 'agenda') setView(seeAll ? 'list' : 'week')
   }, [phone, view, seeAll])
@@ -248,21 +233,10 @@ export default function EventsClient({
   }
 
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter(x => x !== item) : [...list, item])
-  const checkStyle = (on: boolean, color: string): React.CSSProperties => ({
-    display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer', whiteSpace: 'nowrap', userSelect: 'none',
-    fontSize: 13, fontWeight: on ? 600 : 400, color: on ? 'var(--ink)' : 'var(--ink-3)',
-    padding: '6px 12px', borderRadius: 999, background: 'var(--surface)',
-    border: `1px solid ${on ? color : 'var(--rule)'}`,
-  })
-  const navBtn: React.CSSProperties = {
-    fontSize: 13, fontWeight: 600, color: 'var(--ink-2)', background: 'var(--surface)',
-    border: '1px solid var(--rule)', borderRadius: 8, padding: '6px 11px', cursor: 'pointer',
-  }
 
   return (
-    <div className={DESIGN === 'v4' ? 'ev-page v4-page v4-page--wide' : 'ev-page'} style={DESIGN === 'v4' ? undefined : { padding: '26px 32px 60px' }}>
-      {DESIGN_REVIEW ? (
-        <>
+    <div className="ev-page v4-page v4-page--wide" style={undefined}>
+      <>
           <div className="evr-head">
             <PageHeader
               eyebrow="Community"
@@ -292,199 +266,6 @@ export default function EventsClient({
           />
           {kinds.length === 0 && <p className="v4-hint">Pick at least one kind of event in Filter to see the calendar.</p>}
         </>
-      ) : DESIGN === 'v4' ? (
-        <>
-          <PageHeader
-            eyebrow="Community"
-            title="Calendar"
-            subtitle={<>What’s on, and what you can join. <b>{EVENT_KINDS.filter(k => k !== 'task').reduce((n, k) => n + counts[k], 0)} events</b> coming up.</>}
-            actions={<>
-              {initialFeeds && <Button variant="secondary" icon="link" onClick={() => setShowFeeds(true)}>Linked calendars{initialFeeds.length > 0 ? ` · ${initialFeeds.length}` : ''}</Button>}
-              {canAddFromPhoto && userId && <Button variant="secondary" icon="camera" onClick={() => setShowPhoto(true)}>Add from a photo</Button>}
-              {canPostCommunity ? <Button variant="next" className="ev4-add" onClick={() => openNew()}>+ Add event</Button>
-                : DESIGN_REVIEW && userId ? <Button variant="quiet" href="/join">Add events once you’ve joined · Start joining</Button>
-                : DESIGN_REVIEW ? <Button variant="next" className="ev4-add" onClick={() => setAskAccount(true)}>+ Add event</Button>
-                : userId ? <Button variant="quiet" href="/join">Joining members can post events →</Button>
-                : <Button variant="secondary" href="/auth/login">Sign in for member events</Button>}
-            </>}
-          />
-          {DESIGN_REVIEW && !userId && askAccount && (
-            <p className="v4-hint" role="status"><Link href="/auth/signup">Create account</Link> to add events and RSVP · <Link href="/auth/login">Sign in</Link>. Adding events opens once you’ve joined {COMMUNITY_NAME}.</p>
-          )}
-          {!DESIGN_REVIEW && !userId && (
-            <Card className="v4-note"><Icon name="lock" /><span>You’re seeing public events. <Link href="/auth/login">Sign in</Link> to see member events and RSVP.</span></Card>
-          )}
-
-          <div className="v4-chiprow ev4-filters" role="group" aria-label="Show these events">
-            {EVENT_KINDS.map(k => {
-              const on = kinds.includes(k)
-              return (
-                <button key={k} type="button" title={KIND_META[k].blurb} aria-pressed={on} className={`v4-chip${on ? ' v4-chip--on' : ''}`} onClick={() => setKinds(list => toggle(list, k))}>
-                  <span className="v4-dot" style={{ background: KIND_META[k].color, width: 8, height: 8 }} />{KIND_META[k].label}
-                  {counts[k] > 0 && <span className="v4-chip__count">{counts[k]}</span>}
-                </button>
-              )
-            })}
-            {categories.length > 0 && <span className="ev4-sep" aria-hidden="true" />}
-            {categories.map(c => {
-              const on = !hiddenCategories.includes(c)
-              return (
-                <button key={c} type="button" aria-pressed={on} aria-label={`Category ${c}`} className={`v4-tag ev4-cat${on ? '' : ' v4-tag--out'}`} onClick={() => setHiddenCategories(list => toggle(list, c))}>
-                  <span className="v4-dot" style={{ background: categoryColor(c) }} />{c}
-                </button>
-              )
-            })}
-          </div>
-          {kinds.length === 0 && <p className="v4-hint">Pick at least one kind of event to see the calendar.</p>}
-
-          <div className="v4-toolbar v4-caltools">
-            <span className="v4-toolbar__end">
-              {view !== 'list' ? (
-                <>
-                  <span className="v4-seg">
-                    <button type="button" onClick={() => step(-1)} aria-label="Previous"><Icon name="left" size={15} /></button>
-                    <button type="button" onClick={() => now && setAnchor(startOfDay(now))}>Today</button>
-                    <button type="button" onClick={() => step(1)} aria-label="Next"><Icon name="right" size={15} /></button>
-                  </span>
-                  <b className="v4-caltools__title">
-                    {!anchor ? '' : view === 'month' ? fmtMonthTitle(anchor) : view === 'week' ? fmtWeekTitle(anchor)
-                      : `${now && sameDay(anchor, now) ? 'Today · ' : ''}${fmtDayLong(anchor)}`}
-                  </b>
-                </>
-              ) : (
-                <span className="v4-seg">
-                  <button type="button" className={showPast ? '' : 'on'} aria-pressed={!showPast} onClick={() => setShowPast(false)}>Upcoming</button>
-                  <button type="button" className={showPast ? 'on' : ''} aria-pressed={showPast} onClick={() => setShowPast(true)}>Past</button>
-                </span>
-              )}
-            </span>
-            <span className="v4-toolbar__end">
-              <CircleFilter
-                options={circles.slugs.map(c => ({ slug: c, label: circles.meta(c).label, color: circles.meta(c).color, count: now ? shown.filter(e => e.circle === c && !isPast(e, now)).length : undefined }))}
-                value={circlePicks} onChange={setCirclePicks} mine={leadCircles}
-              />
-              <span className="v4-seg" role="group" aria-label="View">
-                {VIEWS.map(v => <button key={v.id} type="button" className={view === v.id ? 'on' : ''} aria-pressed={view === v.id} onClick={() => setView(v.id)}>{v.label}</button>)}
-              </span>
-            </span>
-          </div>
-        </>
-      ) : (
-        <>
-      {/* ── Page head ─────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20, gap: 16, flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'color-mix(in srgb, var(--m14) 10%, var(--surface))', color: 'var(--m14)', fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '3px 10px', borderRadius: 20, marginBottom: 10 }}>
-            {modLabel('14', 'Calendar', 'Module')}
-          </div>
-          <h1 style={{ fontFamily: 'var(--display)', fontSize: 28, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.1, margin: '0 0 8px' }}>
-            Community calendar
-          </h1>
-          <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0 }}>
-            {EVENT_KINDS.map(k => `${counts[k]} ${KIND_META[k].short.toLowerCase()}`).join(' · ')} · upcoming
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {initialFeeds && (
-            <button onClick={() => setShowFeeds(true)} title="Show events from Google Calendar or another calendar" style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-2)', background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 8, padding: '8px 14px', cursor: 'pointer' }}>
-              <InlineIcon name="link" />Linked calendars{initialFeeds.length > 0 ? ` (${initialFeeds.length})` : ''}
-            </button>
-          )}
-          {canAddFromPhoto && userId && (
-            <button onClick={() => setShowPhoto(true)} title="Read a photo of the schedule board and add its events" style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-2)', background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 8, padding: '8px 14px', cursor: 'pointer' }}>
-              <InlineIcon name="camera" />Add from a photo
-            </button>
-          )}
-          {canPostCommunity ? (
-            <button onClick={() => openNew()} style={{ fontSize: 13, fontWeight: 600, color: '#fff', background: 'var(--m14)', border: 'none', borderRadius: 8, padding: '8px 16px', cursor: 'pointer' }}>
-              + New event
-            </button>
-          ) : userId ? (
-            <Link href="/join" style={{ fontSize: 12, color: 'var(--ink-3)', maxWidth: 260, lineHeight: 1.45, textDecoration: 'none' }}>
-              Joining members can post events. <span style={{ color: 'var(--m14)', fontWeight: 600 }}>Start joining →</span>
-            </Link>
-          ) : (
-            <Link href="/auth/login" style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-2)', background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 8, padding: '8px 16px', textDecoration: 'none' }}>
-              Sign in for member events
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {!userId && (
-        <div style={{ fontSize: 13, color: 'var(--ink-2)', background: 'var(--bg-2)', border: '1px solid var(--rule)', borderRadius: 10, padding: '10px 14px', marginBottom: 16 }}>
-          You’re seeing public events. <Link href="/auth/login" style={{ color: 'var(--m14)', fontWeight: 600 }}>Sign in</Link> to see member events and RSVP.
-        </div>
-      )}
-
-      {/* ── What to show: kinds and categories, any mix ───────────────── */}
-      <div role="group" aria-label="Show these events" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-        {EVENT_KINDS.map(k => {
-          const on = kinds.includes(k)
-          return (
-            <label key={k} title={KIND_META[k].blurb} style={checkStyle(on, KIND_META[k].color)}>
-              <input type="checkbox" checked={on} onChange={() => setKinds(list => toggle(list, k))} style={{ margin: 0, accentColor: KIND_META[k].color }} />
-              <span aria-hidden style={{ width: 9, height: 9, borderRadius: 2, background: KIND_META[k].color }} />
-              {KIND_META[k].label}
-              {counts[k] > 0 && <span style={{ fontSize: 11, fontWeight: 700, color: KIND_META[k].color }}>{counts[k]}</span>}
-            </label>
-          )
-        })}
-      </div>
-      {categories.length > 0 && (
-        <div role="group" aria-label="Categories" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-          {categories.map(c => {
-            const on = !hiddenCategories.includes(c)
-            const color = categoryColor(c)
-            return (
-              <label key={c} style={{ ...checkStyle(on, color), fontSize: 12.5, padding: '4px 10px' }}>
-                <input type="checkbox" checked={on} onChange={() => setHiddenCategories(list => toggle(list, c))} style={{ margin: 0, accentColor: color }} />
-                <span style={{ display: 'inline-block', width: 7, height: 7, borderRadius: 2, background: color }} />{c}
-              </label>
-            )
-          })}
-        </div>
-      )}
-      {kinds.length === 0 && <p style={{ fontSize: 12, color: 'var(--ink-3)', margin: '0 0 10px' }}>Tick at least one kind of event to see the calendar.</p>}
-      <div style={{ marginBottom: 6 }} />
-
-      {/* ── Toolbar ───────────────────────────────────────────────────── */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          {view !== 'list' ? (
-            <>
-              <button onClick={() => step(-1)} style={navBtn} aria-label="Previous">‹</button>
-              <button onClick={() => now && setAnchor(startOfDay(now))} style={navBtn}>Today</button>
-              <button onClick={() => step(1)} style={navBtn} aria-label="Next">›</button>
-              <span style={{ fontSize: 16, fontWeight: 700, color: 'var(--ink)', marginLeft: 6 }}>
-                {!anchor ? '' : view === 'month' ? fmtMonthTitle(anchor) : view === 'week' ? fmtWeekTitle(anchor)
-                  : `${now && sameDay(anchor, now) ? 'Today · ' : ''}${fmtDayLong(anchor)}`}
-              </span>
-            </>
-          ) : (
-            <div style={{ display: 'flex', gap: 4 }}>
-              <button onClick={() => setShowPast(false)} style={{ ...navBtn, ...(showPast ? {} : { borderColor: 'var(--m14)', color: 'var(--m14)' }) }}>Upcoming</button>
-              <button onClick={() => setShowPast(true)} style={{ ...navBtn, ...(showPast ? { borderColor: 'var(--m14)', color: 'var(--m14)' } : {}) }}>Past</button>
-            </div>
-          )}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <CirclePicker size="sm" value={circleFilter} onChange={c => setCircleFilter(c as CircleSlug | '')} emptyLabel="All circles" label="Filter by circle" />
-          <div style={{ display: 'flex', border: '1px solid var(--rule)', borderRadius: 8, overflow: 'hidden' }}>
-            {VIEWS.map(v => (
-              <button key={v.id} onClick={() => setView(v.id)} style={{
-                fontSize: 13, fontWeight: 600, padding: '6px 12px', border: 'none', cursor: 'pointer',
-                background: view === v.id ? 'var(--m14)' : 'var(--surface)', color: view === v.id ? '#fff' : 'var(--ink-2)',
-              }}>
-                {v.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-        </>
-      )}
 
       {/* ── Calendar ──────────────────────────────────────────────────── */}
       {!now || !anchor ? (
@@ -511,18 +292,6 @@ export default function EventsClient({
       )}
 
       {/* Legend (the review drops it: events have no kind colours there) */}
-      {!DESIGN_REVIEW && <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', marginTop: 14, fontSize: 11.5, color: 'var(--ink-3)' }}>
-        {EVENT_KINDS.map(k => (
-          <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <span style={{ width: 8, height: 8, borderRadius: 2, background: KIND_META[k].color }} />{KIND_META[k].label}
-          </span>
-        ))}
-        {categories.map(c => (
-          <span key={c} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: categoryColor(c) }} />{c}
-          </span>
-        ))}
-      </div>}
 
       {openEvent && !form && (
         <EventDetailModal

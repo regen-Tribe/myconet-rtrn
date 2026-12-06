@@ -3,7 +3,6 @@
 import { InlineIcon, Icon } from '@/core/components/v4'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { CirclePicker } from '@/core/components/v4/CirclePicker'
-import { DESIGN_REVIEW } from '@/core/lib/instance'
 import { partOfChoices } from './lib/task-edit'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -49,42 +48,15 @@ export interface TaskProjectOption { id: string; title: string; circle: string |
 /** A team within a circle (org_units, kind 'team') */
 export interface TaskTeamOption { id: string; name: string; circle: string }
 
-// The design review (decisions #55–#58): same fields and flows, only the look. Classes are styled in ops-v4.css.
-const RV = DESIGN_REVIEW
-/** With the review on, a class; without it, the old inline style */
-const rv = (className: string, legacy?: React.CSSProperties) => (RV ? { className } : { style: legacy })
-
 export function SubscriberNames({ subs, max = 5 }: { subs: SubscriberProfile[]; max?: number }) {
   if (!subs.length) return null
   const show = subs.slice(0, max)
   const extra = subs.length - max
   // Review: people are grey chips, never a colour per name (pastels mean task status, #14, #46)
-  if (RV) return (
+  return (
     <div className="pj5-people">
       {show.map(s => <span key={s.user_id} className="pj5-person">{s.first_name ?? s.username ?? 'Member'}</span>)}
       {extra > 0 && <span className="pj5-more">+{extra} more</span>}
-    </div>
-  )
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
-      {show.map(s => {
-        const name = s.first_name ?? s.username ?? 'Member'
-        const hue = (name.charCodeAt(0) * 37) % 360
-        return (
-          <span key={s.user_id} style={{
-            fontSize: 11, fontWeight: 500,
-            color: `hsl(${hue}, 45%, 40%)`,
-            background: `hsl(${hue}, 55%, 55%, 0.12)`,
-            border: `1px solid hsl(${hue}, 55%, 55%, 0.3)`,
-            padding: '2px 8px', borderRadius: 999,
-          }}>
-            {name}
-          </span>
-        )
-      })}
-      {extra > 0 && (
-        <span style={{ fontSize: 11, color: 'var(--ink-4)', fontFamily: 'var(--mono)' }}>+{extra} more</span>
-      )}
     </div>
   )
 }
@@ -97,15 +69,7 @@ export function BellIcon({ filled }: { filled: boolean }) {
     </svg>
   )
 }
-
-const inputStyle: React.CSSProperties = {
-  width: '100%', boxSizing: 'border-box',
-  padding: '10px 14px', borderRadius: 'var(--radius)',
-  border: '1px solid var(--rule)', background: 'var(--surface)',
-  color: 'var(--ink)', fontSize: 14, outline: 'none', fontFamily: 'inherit',
-}
 const labelStyle: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', marginBottom: 6 }
-const small: React.CSSProperties = { ...inputStyle, padding: '8px 10px', fontSize: 13 }
 const STATUS_LABEL: Record<string, string> = { later: 'Later', pending: 'Idea', backlog: 'To do', in_progress: 'In progress', review: 'Review', done: 'Done' }
 
 /**
@@ -313,40 +277,23 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
   const teamName = teams.find(t => t.id === task.team_id)?.name
   const circleLabel = (c: string | null | undefined) => (c && circles.has(c) ? `${circles.meta(c).emoji} ${circles.meta(c).label}` : 'No circle')
   // Review: a circle shows as its seal (#7); a plain label where only text fits (a select)
-  const circleRead = (c: string | null | undefined) => (RV && c && circles.has(c)
+  const circleRead = (c: string | null | undefined) => (c && circles.has(c)
     ? <span className="tm5-circ"><CircleSeal slug={c} size={16} />{circles.meta(c).label}</span>
     : circleLabel(c))
-  const field = (legacy: React.CSSProperties) => rv('v4-input pj5-field', legacy)
 
   return (
     <div
       onClick={onClose}
-      {...rv('tm5-back', {
-        position: 'fixed', inset: 0, zIndex: 9999,
-        background: 'rgba(0,0,0,0.28)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: 12,
-      })}
+      className="tm5-back"
     >
       {/* Never taller than the screen (web or phone): the middle scrolls, the header and the buttons stay */}
       <div
         role="dialog" aria-modal="true" aria-label={task.title}
         onClick={e => e.stopPropagation()}
-        {...rv('tm5-dialog', {
-          background: 'var(--surface)', borderRadius: 14,
-          border: '1px solid var(--rule)',
-          width: '100%', maxWidth: 480,
-          maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', overscrollBehavior: 'contain',
-          boxShadow: '0 24px 64px rgba(0,0,0,0.22)',
-          animation: 'calFadeIn 160ms ease',
-        })}
+        className="tm5-dialog"
       >
-        <div {...rv('tm5-head', {
-          padding: '16px 20px', borderBottom: '1px solid var(--rule)',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          position: 'sticky', top: 0, zIndex: 2, background: 'var(--surface)', borderRadius: '14px 14px 0 0',
-        })}>
-          <div {...rv('pj5-label', { fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-4)' })}>
+        <div className="tm5-head">
+          <div className="pj5-label">
             {!task.id ? 'New task' : task.project_id ? 'Subtask' : 'Task of its own'}
           </div>
           {fullPageLink && !!task.id && !!task.project_id && (
@@ -354,7 +301,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
               <Icon name="external" size={14} />Open full page
             </Link>
           )}
-          <button onClick={onClose} aria-label="Close" {...rv('tm5-close', { background: 'none', border: 'none', color: 'var(--ink-4)', cursor: 'pointer', fontSize: 20, lineHeight: 1, padding: 0, display: 'flex' })}>{RV ? <Icon name="x" size={20} /> : '×'}</button>
+          <button onClick={onClose} aria-label="Close" className="tm5-close"><Icon name="x" size={20} /></button>
         </div>
 
         <div style={{ padding: '20px' }}>
@@ -362,7 +309,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
           <div style={{ marginBottom: 16 }}>
             <label style={labelStyle}>Title</label>
             {canManage ? (
-              <input type="text" value={title} onChange={e => setTitle(e.target.value)} aria-label="Title" {...field({ ...inputStyle, fontSize: 15, fontWeight: 500 })} />
+              <input type="text" value={title} onChange={e => setTitle(e.target.value)} aria-label="Title" className="v4-input pj5-field" />
             ) : (
               <div style={{ fontSize: 15, fontWeight: 500, color: 'var(--ink)', lineHeight: 1.4 }}>{task.title}</div>
             )}
@@ -373,7 +320,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
             <div>
               <label style={labelStyle} htmlFor="task-status">Status</label>
               {canManage || mine ? (
-                <select id="task-status" value={status} onChange={e => setStatus(e.target.value)} {...field(small)}>
+                <select id="task-status" value={status} onChange={e => setStatus(e.target.value)} className="v4-input pj5-field">
                   {Object.entries(STATUS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               ) : (
@@ -387,7 +334,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
                   <PersonPicker id="task-assignee" value={assignee} onChange={setAssignee} people={people} userId={userId} />
                   {assignee === NAME_TAG && (
                     <input autoFocus={!assigneeName} value={assigneeName} onChange={e => setAssigneeName(e.target.value)} maxLength={80}
-                      placeholder="Their name" aria-label="Name of someone not on the portal yet" {...field({ ...small, marginTop: 6 })} />
+                      placeholder="Their name" aria-label="Name of someone not on the portal yet" className="v4-input pj5-field" />
                   )}
                 </>
               ) : (
@@ -420,10 +367,10 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
             {canManage ? (
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <CalendarPicker value={due} onChange={setDue} placeholder="No due date" />
-                {due && <input type="time" value={time} onChange={e => setTime(e.target.value)} aria-label="Time (optional)" {...rv('v4-input pj5-field pj5-time', { ...small, width: 130 })} />}
+                {due && <input type="time" value={time} onChange={e => setTime(e.target.value)} aria-label="Time (optional)" className="v4-input pj5-field pj5-time" />}
               </div>
             ) : (
-              <div style={{ fontSize: 13, color: task.due_date ? 'var(--ink-2)' : 'var(--ink-4)', fontFamily: RV ? undefined : 'var(--mono)' }}>
+              <div style={{ fontSize: 13, color: task.due_date ? 'var(--ink-2)' : 'var(--ink-4)', fontFamily: undefined }}>
                 {task.due_date ? fmtTaskWhen(task.due_date, task.due_time) : 'No due date'}
               </div>
             )}
@@ -444,7 +391,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
           <div style={{ marginBottom: 16 }}>
             <label style={labelStyle} htmlFor="task-project">Part of task</label>
             {canManage ? (
-              <select id="task-project" value={projectId} onChange={e => pickProject(e.target.value)} {...field(small)}>
+              <select id="task-project" value={projectId} onChange={e => pickProject(e.target.value)} className="v4-input pj5-field">
                 <option value="">None · a task of its own</option>
                 {partOfChoices({ circle: circle || null, team_id: teamId || null, project_id: projectId || null }, projects).map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
               </select>
@@ -466,7 +413,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
             <div>
               <label style={labelStyle} htmlFor="task-team">Subcircle</label>
               {canManage ? (
-                <select id="task-team" value={teamId} onChange={e => pickTeam(e.target.value)} {...field(small)} disabled={!circleTeams.length && !teamId}>
+                <select id="task-team" value={teamId} onChange={e => pickTeam(e.target.value)} className="v4-input pj5-field" disabled={!circleTeams.length && !teamId}>
                   <option value="">{circleTeams.length ? 'The whole circle' : circle ? 'No subcircles in this circle' : 'Pick a circle first'}</option>
                   {circleTeams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
@@ -478,7 +425,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
 
           {task.needs_review && (
             // A draft waits on a lead: yellow, the waiting colour (#34, #40)
-            <div {...rv('tm5-draft', { fontSize: 12, color: '#92400e', background: '#fef3c7', borderRadius: 8, padding: '8px 12px', marginBottom: 16 })}>
+            <div className="tm5-draft">
               {task.source === 'meeting' ? 'Drafted by the assistant from a meeting.' : 'A draft.'} Check it{canManage ? ' and save to confirm' : ''}.
             </div>
           )}
@@ -494,7 +441,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
             <label style={labelStyle} htmlFor="task-notes">Notes</label>
             {canManage || mine ? (
               <textarea id="task-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={4} maxLength={5000}
-                placeholder="What's been done, what's needed, links…" {...field({ ...inputStyle, fontSize: 13, resize: 'vertical', lineHeight: 1.5 })} />
+                placeholder="What's been done, what's needed, links…" className="v4-input pj5-field" />
             ) : (
               <div style={{ fontSize: 13, color: task.notes ? 'var(--ink-2)' : 'var(--ink-4)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{task.notes || 'No notes yet.'}</div>
             )}
@@ -514,8 +461,8 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
                 )}
                 <form onSubmit={e => { e.preventDefault(); addSubtask() }} style={{ display: 'flex', gap: 6 }}>
                   <input id="task-subtask" value={subTitle} onChange={e => setSubTitle(e.target.value)} maxLength={300} disabled={adding}
-                    placeholder={parentId ? `Add a subtask to “${parentTitle ?? 'its task'}”` : 'Add a subtask…'} {...field({ ...inputStyle, flex: 1 })} />
-                  <button type="submit" disabled={adding || !subTitle.trim()} {...rv('v4-btn v4-btn--secondary v4-btn--sm', { fontSize: 12, fontWeight: 600, padding: '7px 14px', borderRadius: 8, border: '1px solid var(--rule)', background: 'var(--surface)', color: 'var(--ink-2)', cursor: 'pointer' })}>
+                    placeholder={parentId ? `Add a subtask to “${parentTitle ?? 'its task'}”` : 'Add a subtask…'} className="v4-input pj5-field" />
+                  <button type="submit" disabled={adding || !subTitle.trim()} className="v4-btn v4-btn--secondary v4-btn--sm">
                     {adding ? '…' : 'Add'}
                   </button>
                 </form>
@@ -546,25 +493,10 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
 
           {/* Subscribers (once the task exists) */}
           {userId && !!task.id && (
-            RV ? (
               <button type="button" onClick={toggleSubscribe} aria-pressed={subscribed} className={`pj5-watch${subscribed ? ' on' : ''}`} style={{ marginBottom: subs.length ? 12 : 0 }}>
                 <Icon name="bell" size={16} />{subscribed ? 'Watching' : 'Watch'}
               </button>
-            ) : <button
-              onClick={toggleSubscribe}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 7, marginBottom: subs.length ? 12 : 0,
-                padding: '8px 16px', borderRadius: 20, fontSize: 12, fontWeight: 600,
-                background: subscribed ? 'color-mix(in srgb, var(--m7) 12%, var(--surface))' : 'var(--bg-2)',
-                color: subscribed ? 'var(--m7)' : 'var(--ink-3)',
-                border: `1px solid ${subscribed ? 'color-mix(in srgb, var(--m7) 35%, var(--rule))' : 'var(--rule)'}`,
-                cursor: 'pointer', transition: 'all 140ms',
-              }}
-            >
-              <BellIcon filled={subscribed} />
-              {subscribed ? 'Watching' : 'Watch'}
-            </button>
-          )}
+            )}
           {!task.id && (
             <p style={{ fontSize: 12.5, color: 'var(--ink-3)', margin: '4px 0 0', lineHeight: 1.5 }}>
               Leave <b>Part of</b> empty for a task on its own, or pick a task to make this one of its subtasks. Planning something bigger,
@@ -573,7 +505,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
           )}
           {subs.length > 0 && (
             <div style={{ marginTop: 4 }}>
-              <div {...rv('pj5-label', { fontSize: 11, color: 'var(--ink-4)', fontFamily: 'var(--mono)', marginBottom: 6 })}>
+              <div className="pj5-label">
                 {`${subs.length} watching`}
               </div>
               <SubscriberNames subs={subs} />
@@ -581,34 +513,25 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
           )}
         </div>
 
-        {error && <div {...rv('pj5-error tm5-error', { fontSize: 12.5, color: '#b91c1c', padding: '0 20px 10px' })}>{error}</div>}
+        {error && <div className="pj5-error tm5-error">{error}</div>}
         {/* The assignee (not a lead): status and notes only */}
         {!canManage && mine && (
-          <div {...rv('tm5-foot tm5-foot--end', { padding: '14px 20px', borderTop: '1px solid var(--rule)', display: 'flex', justifyContent: 'flex-end', gap: 8, position: 'sticky', bottom: 0, zIndex: 2, background: 'var(--surface)', borderRadius: '0 0 14px 14px' })}>
-            <button onClick={onClose} {...rv('v4-btn v4-btn--secondary v4-btn--sm', { background: 'none', border: '1px solid var(--rule)', color: 'var(--ink-3)', fontSize: 12, fontWeight: 600, padding: '7px 14px', borderRadius: 8, cursor: 'pointer' })}>Cancel</button>
-            <button onClick={saveMine} disabled={saving} {...rv('v4-btn v4-btn--primary v4-btn--sm', { background: 'var(--m7)', color: '#fff', fontSize: 12, fontWeight: 600, padding: '7px 18px', borderRadius: 8, border: 'none', cursor: saving ? 'wait' : 'pointer' })}>{saving ? 'Saving…' : 'Save'}</button>
+          <div className="tm5-foot tm5-foot--end">
+            <button onClick={onClose} className="v4-btn v4-btn--secondary v4-btn--sm">Cancel</button>
+            <button onClick={saveMine} disabled={saving} className="v4-btn v4-btn--primary v4-btn--sm">{saving ? 'Saving…' : 'Save'}</button>
           </div>
         )}
         {canManage && (
-          <div {...rv('tm5-foot', {
-            padding: '14px 20px', borderTop: '1px solid var(--rule)',
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            position: 'sticky', bottom: 0, zIndex: 2, background: 'var(--surface)', borderRadius: '0 0 14px 14px',
-          })}>
-            {task.id ? <button onClick={remove} disabled={saving} {...rv('v4-btn v4-btn--secondary v4-btn--sm tm5-delete', { background: 'none', border: '1px solid #fecaca', color: '#dc2626', fontSize: 12, fontWeight: 600, padding: '7px 14px', borderRadius: 8, cursor: 'pointer' })}>
+          <div className="tm5-foot">
+            {task.id ? <button onClick={remove} disabled={saving} className="v4-btn v4-btn--secondary v4-btn--sm tm5-delete">
               Delete task
             </button> : <span />}
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={onClose} {...rv('v4-btn v4-btn--secondary v4-btn--sm', { background: 'none', border: '1px solid var(--rule)', color: 'var(--ink-3)', fontSize: 12, fontWeight: 600, padding: '7px 14px', borderRadius: 8, cursor: 'pointer' })}>Cancel</button>
+              <button onClick={onClose} className="v4-btn v4-btn--secondary v4-btn--sm">Cancel</button>
               <button
                 onClick={save}
                 disabled={saving || !title.trim()}
-                {...rv('v4-btn v4-btn--primary v4-btn--sm', {
-                  background: 'var(--m7)', color: '#fff', fontSize: 12, fontWeight: 600,
-                  padding: '7px 18px', borderRadius: 8, border: 'none',
-                  cursor: saving || !title.trim() ? 'not-allowed' : 'pointer',
-                  opacity: saving || !title.trim() ? 0.65 : 1,
-                })}
+                className="v4-btn v4-btn--primary v4-btn--sm"
               >
                 {saving ? 'Saving…' : task.id ? 'Save' : 'Add task'}
               </button>

@@ -1,13 +1,11 @@
 'use client'
 import { Button, Icon, InlineIcon, PageHeader, StatusPill as V4Pill } from '@/core/components/v4'
-import { DESIGN } from '@/core/lib/instance'
 import { useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
 import { formatDeadline } from '@/core/lib/format'
 import { moduleOn } from '@/core/lib/modules'
 import NewProjectModal from './NewProjectModal'
 import { FormField, FocusInput, FocusTextarea } from './AgreementFormFields'
-import { modLabel } from '@/core/lib/module-label'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -300,67 +298,22 @@ export default function AgreementsClient({
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <div className={DESIGN === 'v4' ? 'v4-page v4-page--wide' : undefined} style={DESIGN === 'v4' ? undefined : { padding: '26px 32px 60px' }}>
-
-{DESIGN === 'v4' ? (
-        <PageHeader eyebrow="Working together" title="Agreements"
-          subtitle="An agreement is an offer to help on a task: what you give, and what you’d like back."
-          actions={<>
-            <Button variant="secondary" icon="plus" onClick={() => setShowNewProject(true)}>Suggest a task</Button>
-            <Button variant="next" onClick={() => setView('browse')}>Find a task</Button>
-          </>} />
-      ) : (<>
-      {/* Page head */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 24, marginBottom: 24, flexWrap: 'wrap' as const }}>
-        <div>
-          <div style={{ display: 'inline-block', fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase' as const, color: 'var(--m6)', background: 'color-mix(in srgb, var(--m6) 10%, transparent)', padding: '3px 10px', borderRadius: 20, marginBottom: 12 }}>
-            {modLabel('06', 'Agreements', 'Module')}
-          </div>
-          <h1 style={{ fontFamily: 'var(--display)', fontSize: 28, color: 'var(--ink)', lineHeight: 1.15, marginBottom: 8 }}>
-            Agreements
-          </h1>
-          <p style={{ fontSize: 14, color: 'var(--ink-3)', maxWidth: 520, lineHeight: 1.55 }}>
-            Propose exactly what you'll contribute to a project, and exactly what you expect in return.
-          </p>
-        </div>
-        <button
-          style={{ fontSize: 13, fontWeight: 600, padding: '8px 18px', borderRadius: 8, border: 'none', background: 'var(--m6)', color: '#fff', cursor: 'pointer', flexShrink: 0 }}
-          onClick={() => setShowNewProject(true)}
-        >
-          + Propose new project
-        </button>
-      </div>
-      </>)}
+    <div className="v4-page v4-page--wide">
+      <PageHeader eyebrow="Working together" title="Agreements"
+        subtitle="An agreement is an offer to help on a task: what you give, and what you’d like back."
+        actions={<>
+          <Button variant="secondary" icon="plus" onClick={() => setShowNewProject(true)}>Suggest a task</Button>
+          <Button variant="next" onClick={() => setView('browse')}>Find a task</Button>
+        </>} />
 
       {/* Tab row */}
-      {(DESIGN as string) === 'v4' ? (
-        <div className="v4-chiprow" role="tablist">
-          <button type="button" role="tab" aria-selected={view === 'mine'} className={`v4-chip${view === 'mine' ? ' v4-chip--on' : ''}`} onClick={() => setView('mine')}>Yours{myAgreements.length ? <span className="v4-chip__count">{myAgreements.length}</span> : null}</button>
-          <button type="button" role="tab" aria-selected={view === 'browse'} className={`v4-chip${view === 'browse' ? ' v4-chip--on' : ''}`} onClick={() => setView('browse')}>Find a project<span className="v4-chip__count">{openProjects.length}</span></button>
-        </div>
-      ) : (
-      <div style={{ display: 'flex', gap: 4, marginBottom: 24, borderBottom: '1px solid var(--rule)', paddingBottom: 0 }}>
-        {([['mine', 'My Agreements'], ['browse', 'Browse & Propose']] as const).map(([v, label]) => (
-          <button
-            key={v}
-            onClick={() => setView(v)}
-            style={{
-              fontSize: 13, fontWeight: view === v ? 700 : 500,
-              color: view === v ? 'var(--m6)' : 'var(--ink-3)',
-              background: 'none', border: 'none', cursor: 'pointer',
-              padding: '8px 16px', marginBottom: -1,
-              borderBottom: view === v ? '2px solid var(--m6)' : '2px solid transparent',
-              transition: 'color 120ms, border-color 120ms',
-            }}
-          >
-            {label}{v === 'mine' && myAgreements.length > 0 ? ` (${myAgreements.length})` : ''}
-          </button>
-        ))}
+      <div className="v4-chiprow" role="tablist">
+        <button type="button" role="tab" aria-selected={view === 'mine'} className={`v4-chip${view === 'mine' ? ' v4-chip--on' : ''}`} onClick={() => setView('mine')}>Yours{myAgreements.length ? <span className="v4-chip__count">{myAgreements.length}</span> : null}</button>
+        <button type="button" role="tab" aria-selected={view === 'browse'} className={`v4-chip${view === 'browse' ? ' v4-chip--on' : ''}`} onClick={() => setView('browse')}>Find a project<span className="v4-chip__count">{openProjects.length}</span></button>
       </div>
-      )}
 
-      {/* ── MY AGREEMENTS VIEW (the v4 look: rows as in the prototype) ── */}
-      {view === 'mine' && (DESIGN as string) === 'v4' && (
+      {/* ── MY AGREEMENTS VIEW ── */}
+      {view === 'mine' && (
         myAgreements.length === 0 ? (
           <div className="v4-empty"><span className="v4-empty__art"><Icon name="handshake" size={30} /></span><b>No agreements yet</b>
             <p>Find a task you’d like to help on and offer what you can give.</p>
@@ -387,66 +340,6 @@ export default function AgreementsClient({
             <p className="v4-mt"><Button variant="secondary" icon="plus" onClick={() => setView('browse')}>Offer on another task</Button></p>
           </div>
         )
-      )}
-
-      {/* ── MY AGREEMENTS VIEW ─────────────────────────────────── */}
-      {view === 'mine' && (DESIGN as string) !== 'v4' && (
-        <div>
-          {myAgreements.length === 0 ? (
-            <div style={{ background: 'var(--bg-2)', border: '1px solid var(--rule)', borderRadius: 12, padding: '48px 28px', textAlign: 'center' as const, maxWidth: 480 }}>
-              <div style={{ marginBottom: 14, color: 'var(--ink-3)' }}><Icon name="handshake" size={32} /></div>
-              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)', marginBottom: 8 }}>No agreements yet</div>
-              <p style={{ fontSize: 13, color: 'var(--ink-3)', lineHeight: 1.6, marginBottom: 20 }}>
-                Browse open projects and propose what you'll contribute and what you expect in return.
-              </p>
-              <button
-                onClick={() => setView('browse')}
-                style={{ fontSize: 13, fontWeight: 700, color: '#fff', background: 'var(--m6)', border: 'none', borderRadius: 8, padding: '9px 20px', cursor: 'pointer' }}
-              >
-                Browse projects →
-              </button>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column' as const, gap: 12, maxWidth: 700 }}>
-              {myAgreements.map(a => {
-                const proj = projects.find(p => p.id === a.project_id)
-                const STATUS_COLOR: Record<string, string> = {
-                  accepted: '#15803d', active: '#3b82f6', completed: '#94a3b8', rejected: '#ef4444', pending: '#f59e0b', draft: '#94a3b8',
-                }
-                const color = STATUS_COLOR[a.status] ?? '#f59e0b'
-                return (
-                  <div key={a.id} style={{ background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 10, padding: '16px 20px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 10 }}>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>{proj?.title ?? 'Task'}</div>
-                      <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase' as const, color, background: `${color}18`, padding: '3px 10px', borderRadius: 20, flexShrink: 0, whiteSpace: 'nowrap' as const }}>
-                        {a.status}
-                      </span>
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                      <div style={{ background: 'var(--bg-2)', borderRadius: 8, padding: '10px 12px' }}>
-                        <div style={{ fontFamily: 'var(--mono)', fontSize: 9, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' as const, color: 'var(--ink-4)', marginBottom: 4 }}>Will contribute</div>
-                        <div style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.5 }}>{a.work_description}</div>
-                      </div>
-                      <div style={{ background: 'var(--bg-2)', borderRadius: 8, padding: '10px 12px' }}>
-                        <div style={{ fontFamily: 'var(--mono)', fontSize: 9, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' as const, color: 'var(--ink-4)', marginBottom: 4 }}>Expects in return</div>
-                        <div style={{ fontSize: 12.5, color: 'var(--ink-2)', lineHeight: 1.5 }}>{a.expected_reward}</div>
-                      </div>
-                    </div>
-                    <div style={{ marginTop: 10, fontFamily: 'var(--mono)', fontSize: 10, color: 'var(--ink-4)' }}>
-                      Submitted {new Date(a.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </div>
-                  </div>
-                )
-              })}
-              <button
-                onClick={() => setView('browse')}
-                style={{ alignSelf: 'flex-start' as const, fontSize: 13, fontWeight: 600, color: 'var(--m6)', background: 'none', border: '1px solid color-mix(in srgb, var(--m6) 35%, var(--rule))', borderRadius: 8, padding: '8px 18px', cursor: 'pointer', marginTop: 4 }}
-              >
-                + Propose on another project
-              </button>
-            </div>
-          )}
-        </div>
       )}
 
       {/* ── BROWSE & PROPOSE VIEW ──────────────────────────────── */}

@@ -7,17 +7,12 @@ import { Input } from '@/core/components/ui/input'
 import { Textarea } from '@/core/components/ui/textarea'
 import { Label } from '@/core/components/ui/label'
 import { Skeleton } from '@/core/components/ui/skeleton'
-import {
-  Dialog, DialogContent, DialogDescription,
-  DialogHeader, DialogTitle, DialogTrigger,
-} from '@/core/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/core/components/ui/dialog'
 import {
   Select, SelectContent, SelectItem,
   SelectTrigger, SelectValue,
 } from '@/core/components/ui/select'
-import { Plus, Gift, Pencil, Trash2, Loader2 } from '@/core/components/v4/lucide-compat'
-import { modLabel } from '@/core/lib/module-label'
-import { DESIGN, DESIGN_REVIEW } from '@/core/lib/instance'
+import { Loader2 } from '@/core/components/v4/lucide-compat'
 import MembersViews from './MembersViews'
 import { Button as V4Button, Icon as V4Icon, IconTile, PageHeader, Tag } from '@/core/components/v4'
 import './members-v4.css'
@@ -161,12 +156,12 @@ export default function OffersPage() {
   )
 
   // The v4 look: same list, form and actions, in the shared building blocks
-  if (DESIGN === 'v4') return (
+  return (
     <div className="v4-page">
       <PageHeader eyebrow="Members" title="My offers"
         subtitle={offers.length ? <><b>{offers.length} {offers.length === 1 ? 'offer' : 'offers'}</b> on your profile: skills, services and things you can share.</> : 'Skills, services and things you can share with the community.'}
         actions={offers.length > 0 && <V4Button icon="plus" onClick={openNew}>Add offer</V4Button>} />
-      {DESIGN_REVIEW && <MembersViews signedIn={true} className="mbv--page" />}
+      <MembersViews signedIn={true} className="mbv--page" />
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>{form}</Dialog>
       {offers.length === 0 ? (
         <div className="v4-empty">
@@ -195,94 +190,6 @@ export default function OffersPage() {
                   {o.price && <b>{o.price}</b>}
                 </div>
               )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-
-  return (
-    <div style={{ maxWidth: 880, margin: '0 auto', padding: '28px 28px 80px' }}>
-      <div style={{ marginBottom: 22 }}>
-        <div style={{ fontFamily: 'var(--mono)', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 8 }}>
-          {modLabel('01', 'My offers')}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-          <div>
-            <h1 style={{ fontFamily: 'var(--display)', fontSize: 'clamp(20px, 3vw, 28px)', color: 'var(--ink)', lineHeight: 1.1, margin: '0 0 6px' }}>
-              {offers.length === 0 ? 'Share what you offer' : `${offers.length} offer${offers.length !== 1 ? 's' : ''} live`}
-            </h1>
-            <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0 }}>
-              Services, skills, and resources you offer to the community.
-            </p>
-          </div>
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogTrigger asChild>
-              <button onClick={openNew} style={{
-                fontSize: 13, fontWeight: 700, color: '#fff', background: 'var(--m1)',
-                border: 'none', padding: '8px 16px', borderRadius: 8, cursor: 'pointer',
-                display: 'inline-flex', alignItems: 'center', gap: 6,
-              }}>
-                <Plus style={{ width: 14, height: 14 }} />
-                Add offer
-              </button>
-            </DialogTrigger>
-          {form}
-        </Dialog>
-        </div>
-      </div>
-
-      {offers.length === 0 ? (
-        <div style={{ background: 'var(--bg-2)', border: '1px solid var(--rule)', borderRadius: 10, padding: '40px 24px', textAlign: 'center' }}>
-          <Gift style={{ width: 36, height: 36, color: 'var(--ink-4)', margin: '0 auto 12px' }} />
-          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', marginBottom: 4 }}>No offers yet</div>
-          <div style={{ fontSize: 13, color: 'var(--ink-3)', marginBottom: 14 }}>Share your skills and resources with the community.</div>
-          <button onClick={openNew} style={{
-            fontSize: 13, fontWeight: 700, color: '#fff', background: 'var(--m1)',
-            border: 'none', padding: '8px 16px', borderRadius: 8, cursor: 'pointer',
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-          }}>
-            <Plus style={{ width: 14, height: 14 }} />
-            Add your first offer
-          </button>
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
-          {offers.map(o => (
-            <div key={o.id} style={{
-              position: 'relative', overflow: 'hidden',
-              background: 'var(--surface)', border: '1px solid var(--rule)', borderRadius: 10,
-              padding: '14px 16px',
-            }}>
-              <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, background: 'var(--m1)' }} />
-              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginTop: 4, marginBottom: 6 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', minWidth: 0, lineHeight: 1.35 }}>
-                  {o.title}
-                </div>
-                <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                  <button onClick={() => openEdit(o)} aria-label="Edit" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-4)', padding: 4, display: 'flex' }}>
-                    <Pencil style={{ width: 14, height: 14 }} />
-                  </button>
-                  <button onClick={() => handleDelete(o.id)} disabled={deletingId === o.id} aria-label="Delete" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--ink-4)', padding: 4, display: 'flex' }}>
-                    {deletingId === o.id ? <Loader2 style={{ width: 14, height: 14 }} className="animate-spin" /> : <Trash2 style={{ width: 14, height: 14 }} />}
-                  </button>
-                </div>
-              </div>
-              {o.description && <div style={{ fontSize: 12.5, color: 'var(--ink-3)', lineHeight: 1.5, marginBottom: 10 }}>{o.description}</div>}
-              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                {o.category && (
-                  <span style={{ fontSize: 10, padding: '2px 7px', borderRadius: 20, background: 'var(--bg-2)', color: 'var(--ink-3)', border: '1px solid var(--rule)' }}>
-                    {o.category}
-                  </span>
-                )}
-                {o.compensation_model && (
-                  <span style={{ fontSize: 10, padding: '2px 7px', borderRadius: 20, background: 'var(--surface)', color: 'var(--ink-3)', border: '1px solid var(--rule)' }}>
-                    {o.compensation_model}
-                  </span>
-                )}
-                {o.price && <span style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 700, color: 'var(--ink-2)', marginLeft: 'auto' }}>{o.price}</span>}
-              </div>
             </div>
           ))}
         </div>

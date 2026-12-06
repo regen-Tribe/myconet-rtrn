@@ -10,7 +10,6 @@ core/
 │   ├── shell/          App layout: top bar, side nav, shell wrapper
 │   │   ├── AppTopBar.tsx      Top navigation bar with version badge and search
 │   │   ├── BellPanel.tsx      The bell: Needs you (the number) and Activity (last 7 days)
-│   │   ├── AppSideNav.tsx     Left sidebar — module links gated by role
 │   │   └── AppShell.tsx       Root layout wrapper that receives role from server
 │   ├── ui/             shadcn/ui primitives (Button, Card, Dialog, etc.)
 │   ├── Nav.tsx           Legacy nav bar (used on landing page)
@@ -104,10 +103,10 @@ pending (Ideas) → backlog → in_progress → review → done
 
 ## App shell and role delivery
 
-The sidebar (`AppSideNav`) receives the user's role as a prop from `AppShell`, which receives it from `app/layout.tsx`. The role is fetched once server-side on every request — no client-side fetch, no flash of wrong state.
+The menu (`MenuV4`) receives the user's role as a prop from `AppShell`, which receives it from `app/layout.tsx`. The role is fetched once server-side on every request — no client-side fetch, no flash of wrong state.
 
 ```
-layout.tsx (server) → fetches role → AppShell → AppSideNav (initialRole prop)
+layout.tsx (server) → fetches role → AppShell → MenuV4 (role prop, menu state from core/lib/menu-server.ts)
 ```
 
 ## Adding to core

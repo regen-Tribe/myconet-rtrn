@@ -13,6 +13,9 @@ export const dynamic = 'force-dynamic'
  */
 export async function GET(req: NextRequest) {
   if (!STAYS_ON) return new NextResponse('Not found', { status: 404 })
+  // Loaded ahead of a click (a link's prefetch, a browser's preload): no new link. Each one made a private link nobody
+  // opened, 297 of 332 in 8 days (Sonia, 6 Dec)
+  if (isPrefetch(req)) return new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } })
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.redirect(new URL('/auth/login', req.url))
@@ -31,4 +34,9 @@ export async function GET(req: NextRequest) {
   res.headers.set('Referrer-Policy', 'no-referrer')
   res.headers.set('Cache-Control', 'no-store')
   return res
+}
+
+function isPrefetch(req: NextRequest): boolean {
+  const h = req.headers
+  return !!h.get('next-router-prefetch') || /prefetch|prerender/i.test(`${h.get('purpose') ?? ''} ${h.get('sec-purpose') ?? ''}`)
 }

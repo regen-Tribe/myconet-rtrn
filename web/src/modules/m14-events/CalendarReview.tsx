@@ -1,7 +1,6 @@
 'use client'
 /**
- * Calendar, the 22 Nov 2026 design review (instance/design/ux-review-2026-11-22.html › Calendar). Only used when
- * DESIGN_REVIEW is on (core/lib/instance.ts); styles in ./calendar-review.css, all under html[data-review].
+ * Calendar, the 22 Nov 2026 design review (instance/design/ux-review-2026-11-22.html › Calendar). Styles in ./calendar-review.css, all under html[data-review].
  *
  * - One toolbar row: ‹ Today ›, the date, the views (Week · Month · List on a computer, Agenda · Month on a
  *   phone) and one Filter button. Filters (kinds of event, categories, circles) live in a pop-over on a

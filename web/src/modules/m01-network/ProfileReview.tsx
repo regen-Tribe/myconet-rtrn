@@ -1,6 +1,6 @@
 'use client'
 /**
- * A person's profile with the design review on (DESIGN_REVIEW; decisions #60–#64).
+ * A person's profile in the design review (decisions #60–#64).
  *
  * What matters first on a phone sits in the first third: the photo (or an initial on grey), the name as the
  * page's own title (the top bar says ‹ Members, #41), the headline, their circles as seals and who they are

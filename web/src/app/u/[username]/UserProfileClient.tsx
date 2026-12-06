@@ -5,7 +5,7 @@ import { MapPin, Heart, Brain, Star, Target, Gift, HelpCircle, Plane, Briefcase,
 import { socialLinks } from '@/core/lib/public-profile'
 import { MyCircles } from '@/modules/m17-org/MyCircles'
 import { modLabel } from '@/core/lib/module-label'
-import { DESIGN, DESIGN_REVIEW, COMMUNITY_NAME } from '@/core/lib/instance'
+import { COMMUNITY_NAME } from '@/core/lib/instance'
 import ProfileReview from '@/modules/m01-network/ProfileReview'
 import { useCircles } from '@/core/components/CirclesProvider'
 import { Button, Icon as V4Icon, Tag } from '@/core/components/v4'
@@ -154,9 +154,9 @@ export default function UserProfileClient({ profile: p, bio, offers, requests, i
   const full = fullProfile ?? signedIn
   const [tab, setTab] = useState('about')
   const circleSet = useCircles()
-  const V4 = (DESIGN as string) === 'v4'
+  const V4 = true
   // Design review (decisions #60–#64): one page you scroll, what matters first at the top
-  if (V4 && DESIGN_REVIEW) {
+  if (V4) {
     return <ProfileReview profile={p} bio={bio} offers={offers} requests={requests} isOwn={isOwn} signedIn={signedIn} full={full} growth={growth} match={match} circles={theirCircles} hosting={hosting} shown={shown} visibility={visibility} stayed={stayed} />
   }
 
@@ -352,7 +352,7 @@ export default function UserProfileClient({ profile: p, bio, offers, requests, i
 
       {(() => { const body = (<>
       {!full && growth && <div style={{ marginBottom: 14 }}><GrowthCard growth={growth} isOwn={false} /></div>}
-      {!full && DESIGN_REVIEW ? (
+      {!full ? (
         // Before joining: the public card above, what they offer, and one line saying how the rest opens (#71, #79)
         <div className="pf4-locked">
           {offers.length > 0 && (

@@ -1,7 +1,7 @@
 'use client'
 /**
- * Meetings, the 22–23 Nov 2026 design review (decisions #4, #37, #38, #50). Only used when DESIGN_REVIEW is on
- * (core/lib/instance.ts); styles in ./meetings-v4.css, all under html[data-review] (`mtr-` classes).
+ * Meetings, the 22–23 Nov 2026 design review (decisions #4, #37, #38, #50).
+ * Styles in ./meetings-v4.css, all under html[data-review] (`mtr-` classes).
  *
  * The list's one toolbar row: the circle picker (My circles / All circles / one circle), search, and one Filter
  * button that holds "Needs review". Filter is a pop-over on a computer and a bottom sheet on a phone, with a

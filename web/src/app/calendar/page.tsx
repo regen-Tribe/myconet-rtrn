@@ -1,4 +1,4 @@
-import { DESIGN } from '@/core/lib/instance'
+
 import { after } from 'next/server'
 import { createClient } from '@/core/lib/supabase/server'
 import EventsClient from '@/modules/m14-events/EventsClient'
@@ -89,7 +89,7 @@ export default async function EventsPage({ searchParams }: {
   if (linked && !initialKinds.includes(linked.kind)) initialKinds.push(linked.kind)
   const draftKind = isEventKind(sp.tab) ? sp.tab : asked[0] ?? 'core'
   // The v4 look opens on the whole week with its time slots (Sonia, 20 Nov); the classic look on today
-  const initialView = VIEWS.find(v => v === sp.view) ?? (DESIGN === 'v4' ? 'week' : 'day')
+  const initialView = VIEWS.find(v => v === sp.view) ?? ('week')
   const initialDraft: EventDraft | null = sp.new && isJoiningOrAbove(role)
     ? {
         kind: draftKind,

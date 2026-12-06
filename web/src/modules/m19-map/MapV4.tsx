@@ -3,13 +3,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
-import { SpaceTabs } from '@/core/components/SpaceTabs'
 import { PhotoStrip } from '@/core/components/PhotoStrip'
-import { Button, Chip, ChipRow, EmptyState, Icon, IconTile, List, ListRow, PageHeader } from '@/core/components/v4'
+import { Button, EmptyState, Icon, IconTile, List, ListRow, PageHeader } from '@/core/components/v4'
 import SiteMap, { type SitePin } from '@/core/components/v4/SiteMap'
 import { canEditPlace, KIND_META, KINDS, near, PLACE_SELECT, type Place, type PlaceKind } from './lib/places'
 import PlaceFormModal, { type PlacePayload } from './PlaceFormModal'
-import { DESIGN_REVIEW } from '@/core/lib/instance'
 import { SPACE_PURPOSE, SPACE_TITLE, SpaceBar, type SpaceView } from '@/modules/m15-bookings/SpaceReview'
 
 /** A bookable thing with a pin on the Amenities map (booking_items) */
@@ -185,39 +183,27 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
   const views: SpaceView[] = ['places', 'map', 'mine']
 
   return (
-    <div className={`v4-page v4-page--wide${DESIGN_REVIEW ? ' spr-map' : ''}`}>
-      {DESIGN_REVIEW ? (
-        // The design review (decision #23): the same heading and toolbar row as Places
-        <>
-          <div className={`spr-head${editing ? ' spr-head--wrap' : ''}`}>
-            <PageHeader eyebrow="Community" title={SPACE_TITLE}
-              subtitle={<>{SPACE_PURPOSE}{pins.length > 0 && <span className="spr-counts">{pinned.length + looseBookables.length} on the map of {communityName}</span>}</>}
-              actions={headerActions} />
-          </div>
-          <SpaceBar on="map" views={views}
-            search={mapUrl && !editing ? { value: query, onChange: setQuery, placeholder: 'Find a place', label: 'Find a place on the map' } : undefined}
-            filter={mapUrl && !editing && kindsHere.length > 1 ? {
-              label: 'Filter the map',
-              groups: [{
-                legend: 'Kind',
-                options: [{ value: null, label: 'All', count: pinned.length + looseBookables.length }, ...kindsHere.map(k => ({ value: k, label: KIND_META[k].label, count: count(k) }))],
-                value: kind,
-                onPick: v => setKind(v as PlaceKind | null),
-              }],
-              onClear: () => setKind(null),
-            } : undefined} />
-        </>
-      ) : (
-        <>
-          <PageHeader
-            eyebrow="Community"
-            title={`Map of ${communityName}`}
-            subtitle="Where everything is on the land. Tap a pin to see what it is, who looks after it and what you can book there."
-            actions={headerActions}
-          />
-          <SpaceTabs on="map" />
-        </>
-      )}
+    <div className="v4-page v4-page--wide spr-map">
+      {/* The design review (decision #23): the same heading and toolbar row as Places */}
+      <>
+        <div className={`spr-head${editing ? ' spr-head--wrap' : ''}`}>
+          <PageHeader eyebrow="Community" title={SPACE_TITLE}
+            subtitle={<>{SPACE_PURPOSE}{pins.length > 0 && <span className="spr-counts">{pinned.length + looseBookables.length} on the map of {communityName}</span>}</>}
+            actions={headerActions} />
+        </div>
+        <SpaceBar on="map" views={views}
+          search={mapUrl && !editing ? { value: query, onChange: setQuery, placeholder: 'Find a place', label: 'Find a place on the map' } : undefined}
+          filter={mapUrl && !editing && kindsHere.length > 1 ? {
+            label: 'Filter the map',
+            groups: [{
+              legend: 'Kind',
+              options: [{ value: null, label: 'All', count: pinned.length + looseBookables.length }, ...kindsHere.map(k => ({ value: k, label: KIND_META[k].label, count: count(k) }))],
+              value: kind,
+              onPick: v => setKind(v as PlaceKind | null),
+            }],
+            onClear: () => setKind(null),
+          } : undefined} />
+      </>
 
       {!mapUrl ? (
         <EmptyState icon="map" title="No map yet"
@@ -225,14 +211,6 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
           action={role === 'admin' ? { href: '/admin/bookings', label: 'Open Bookings' } : undefined} />
       ) : (
         <>
-          {!DESIGN_REVIEW && !editing && kindsHere.length > 1 && (
-            <div className="v4-toolbar v4-mapfilter">
-              <ChipRow>
-                <Chip on={kind === null} onClick={() => setKind(null)}>All</Chip>
-                {kindsHere.map(k => <Chip key={k} on={kind === k} onClick={() => setKind(kind === k ? null : k)} count={count(k)}>{KIND_META[k].label}</Chip>)}
-              </ChipRow>
-            </div>
-          )}
 
           {editing ? (
             <>

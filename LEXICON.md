@@ -5,6 +5,8 @@ and agents read the community's knowledge outside the portal too, so the words h
 If a word isn't here, use the plainest one a newcomer would understand.
 Approved 2026-11-18 (Sonia). Change this file first, then the screens.
 Changed 2026-11-20 (Sonia): **teams are subcircles**, and **projects are parked**: work is **tasks** with **subtasks**.
+Changed 2026-12-04 (Sonia): a circle's notes are **roles**, their **responsibilities** with **steps**, and **guides**
+(see "Roles and guides"); "manual" and "SOP" are gone from screens.
 
 **Writing rules:** sentence case for buttons, headings and labels ("Create account", not "Create
 Account"). Module names keep their capital ("Open Operations →"). Role names are lowercase inside a
@@ -48,7 +50,7 @@ Where its names differ from the table above, these win, and each has its own add
 | **People** | `/admin/people` | with Stays on, the CRM (the team's CRM sheet; Sonia, 28 Nov): **Applications to review** on top (only when some wait), then **Contacts**; tabs **Contacts · Pipeline · Payments · Log · Months · Roles**. Without Stays, everyone's role and circles. `/admin/stays` opens here | Stays (as the admin page), CRM, Permissions, Users |
 | **Roles** | `/admin/people/roles` | roles, the circles each person leads and is in, and the **Join questions**. `/admin/permissions` and `/admin/users` open here | Permissions, Users (admin) |
 | **Bookings** | `/admin/bookings` | with Stays on, the team's Availability and Occupancy sheet: **Calendar** (a month by bed) · **Arriving & leaving** · **Work-trade** · **Rooms** · **Tools & spaces**. Without Stays, booking requests and the inventory. `/admin/places` opens here | Places, Manage, inventory (on screen) |
-| **Status** (of a stay) | People | one list, from the Miro board's CRM sketch, in this order: **Lead** · **Applied** · **In review** · **Call booked** · **Approved** · **Waitlist** · **Declined** · **Deposit paid** · **Fully paid** · **Cancelled** · **Ready to arrive** · **On site** · **Departed**. **On site** is the same word as the member tier and Where they are (it was Staying until 28 Nov). Grouped on screen as **Asking** (Lead, Applied, In review, Call booked, Waitlist) · **Booked** (Approved, Deposit paid, Fully paid, Ready to arrive) · **On site** · **Done** (Departed, Cancelled, Declined). **Booked before** is how Fully paid shows for a stay booked before the portal kept stays (`stays.booked_before`): it holds its bed like Fully paid, but the money is in the team's sheet, so every money figure says **Money in <the sheet's name>** instead (in the Booked group). **Missing items** is a flag on Ready to arrive, not a status. Guests keep their own words on their private page (Request sent, Confirmed, You're coming…) | Stage, New, Talking, Confirmed, Waiting list, Not coming, Arriving, Staying, Here, Left (on screen) |
+| **Status** (of a stay) | People | one list, from the Miro board's CRM sketch, in this order: **Lead** · **Applied** · **In review** · **Call booked** · **Approved** · **Waitlist** · **Declined** · **Deposit paid** · **Fully paid** · **Cancelled** · **Ready to arrive** · **On site** · **Departed**. **On site** is the same word as the member tier and Where they are (it was Staying until 28 Nov). Grouped on screen as **Asking** (Lead, Applied, In review, Call booked, Waitlist) · **Booked** (Approved, Deposit paid, Fully paid, Ready to arrive) · **On site** · **Done** (Departed, Cancelled, Declined). **Booked before** is how Fully paid shows for a stay booked before the portal kept stays (`stays.booked_before`): it holds its bed like Fully paid, but the money is in the team's sheet, so every money figure says **Money in <the sheet's name>** instead (in the Booked group). **Missing items** is a flag on Ready to arrive, not a status. Guests keep their own words on their private page (Request sent, Confirmed, You're coming…), and see where their stay is as five steps, **Request · Confirmed · Booked · Paid · Here** (Your stay, the next step, My dashboard, the private page; design #154): Booked is signed with the deposit in, Paid is nothing left to pay | Stage, New, Talking, Confirmed, Waiting list, Not coming, Arriving, Staying, Here, Left (on screen) |
 | **Lead** | People | someone the team added by hand from a DM or a chat, with no request yet | Prospect, contact (as a status) |
 | **Applications to review** | top of People | stay requests and join applications waiting for someone, each with its status and one next action | Today, Inbox |
 | **Grid** / **Cards** | People › Contacts | Grid: one row per person, Name and Status pinned (on a phone only Name; **Cards** is a phone's default). **Team view** (default: status, next action, arrival, departure, type, **Hours a week**, **To be paid**, **Food**, then the rest) · **the team's sheet** (the team's CRM sheet's columns in its order, with hours and food after) · **Columns** · **All columns** · **Download as CSV** · **Copy for Google Sheets**. The next action shows only when there is one (filled = due now, outlined = can wait); otherwise the row says **Arrives in 5 days** / **Leaves tomorrow** / **Left 28 Nov**. A value nobody recorded says **not recorded**, never 0. Clicking a row opens the side panel with every field. Cards: every action in the row | Table, Spreadsheet, list view, Sheet view |
@@ -124,6 +126,23 @@ never "L1–L4", "CL", "live" or "threshold". "Sociocracy / Democracy / Meritocr
 | **circle**: a standing group that looks after an area of community life | |
 | **subcircle**: a smaller, lasting group inside a circle, with its own members and lead | team, unit, pod, guild, working group |
 | **Community stewards**: the one circle that looks after every circle | |
+
+## Roles and guides
+
+How a circle works, kept as notes in its circle folder and shown on its **Roles & guides** tab (Sonia, 2026-12-04).
+A circle's **role** is something one person looks after; the portal's **Roles** above (explorer … admin) are what
+someone may do on the portal. Where both could be meant, say "the Kitchen lead role" or "their portal role".
+
+| Say | Means | Not |
+|---|---|---|
+| **role** | What one person looks after in a circle, with who holds it (**Held by**) and the time it takes **a day** and/or **a week**, e.g. *Kitchen lead*, *Kitchen closer*. A lead's role is split into **roles** of its own (*Stock and shopping*), one level deep. When it needs several people with their own lead and meetings, it becomes a **subcircle** | job, position, micro-role, duty |
+| **responsibility** | Something a role does again and again (daily, weekly, every dinner), with its time and **when**; it goes with its role and its holder | task (that's done once), chore, duty |
+| **steps** | How to do a responsibility, one by one, and **Done when**. This is the SOP, inside the responsibility, never a separate note | SOP (on screen), procedure, how-to, manual |
+| **guide** | A note for everyone who uses the circle's spaces or work, not only a role's holder: house rules, how something works, e.g. *Kitchen routines*. It lives in the circle's `guides/` folder; the circle's other notes (plans, research) are **other notes**, not guides | manual, SOP, handbook (except the community's Handbook itself), doc |
+| **Roles & guides** | The circle's tab with its roles and guides | Manuals & guides, Manuals, Org |
+
+One-off work is a **task** on the board, not a responsibility. After a meeting: what's decided once goes on the board;
+a change to how something is done goes into that responsibility's steps, in place.
 
 ## Joining
 

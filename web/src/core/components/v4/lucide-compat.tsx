@@ -6,14 +6,12 @@
 import type { CSSProperties, SVGProps } from 'react'
 import { ICONS, type IconName } from './icons'
 import { iconSize } from './icon-size'
-import { DESIGN_REVIEW } from '@/core/lib/instance'
 
 type Props = Omit<SVGProps<SVGSVGElement>, 'dangerouslySetInnerHTML'> & { size?: number | string; style?: CSSProperties }
 
 /** With the design review on, the size these older screens give in `style` or as Tailwind `h-N w-N` snaps to
  *  16, 20 or 24 like <Icon> (icon-size.ts); everything else in style and className is kept. */
 function reviewSize(size: number | string, className?: string, style?: CSSProperties) {
-  if (!DESIGN_REVIEW) return { size, className, style }
   const tw = className?.match(/(?:^|\s)h-(\d+)(?:\s|$)/)
   const asked = typeof style?.width === 'number' ? style.width : tw ? Number(tw[1]) * 4 : size
   const rest = style ? { ...style } : undefined

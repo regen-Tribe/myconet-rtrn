@@ -14,6 +14,14 @@ export async function loadTestProfiles(supabase: SupabaseClient): Promise<Set<st
     .filter(p => !p.ends_on || p.ends_on >= today).map(p => p.profile_id))
 }
 
+/** Whether a test account is on the stay: the team isn't emailed about it, as the daily job leaves it out */
+export async function isTestStay(admin: SupabaseClient, stayId: string): Promise<boolean> {
+  const tests = await loadTestProfiles(admin)
+  if (!tests.size) return false
+  const { data } = await admin.from('stay_people').select('profile_id').eq('stay_id', stayId).not('profile_id', 'is', null)
+  return ((data ?? []) as { profile_id: string }[]).some(p => tests.has(p.profile_id))
+}
+
 /** The stays data without any stay that has a test account on it (their people, payments and charges too) */
 export function withoutTests(data: StaysData, tests: Set<string>): StaysData {
   if (!tests.size) return data

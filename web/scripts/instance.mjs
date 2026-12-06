@@ -49,9 +49,6 @@ export function loadInstance() {
   }
   if (cfg.knowledge?.repo && !/^[\w.-]+\/[\w.-]+$/.test(cfg.knowledge.repo)) problems.push('knowledge.repo: "owner/repo"')
   if (cfg.assistant?.secondBrain && !cfg.knowledge?.repo) problems.push('assistant.secondBrain needs knowledge.repo (the second brain)')
-  if (cfg.sectionVisibility && !(cfg.design === 'v4' && cfg.designReview)) problems.push('sectionVisibility needs "design": "v4" and "designReview": true (the eyes sit in the design review\'s Edit profile)')
-  if (cfg.nextStepMine && !(cfg.design === 'v4' && cfg.designReview)) problems.push('nextStepMine needs "design": "v4" and "designReview": true (the next step it changes is the design review\'s)')
-  if (cfg.hostingQuestions && !(cfg.design === 'v4' && cfg.designReview)) problems.push('hostingQuestions needs "design": "v4" and "designReview": true (the questions sit in the design review\'s Edit profile)')
   const mail = cfg.meetings?.notesEmail
   if (mail) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.from ?? '')) problems.push('meetings.notesEmail.from: an email address')
@@ -124,7 +121,14 @@ function staysPublic(sr) {
       version: String(sr.agreements?.version ?? ''), url: sr.agreements?.url ?? '', title: sr.agreements?.title ?? 'Community Agreements',
       note: sr.agreements?.note ?? '', stayNote: sr.agreements?.stayNote ?? '',
     },
-    food: { perDay: Number(sr.food?.perDay ?? 0), fromHours: Number(sr.food?.fromHours ?? 20), everyHours: Number(sr.food?.everyHours ?? 0), offPerMonth: Number(sr.food?.offPerMonth ?? 0) },
+    food: { perDay: Number(sr.food?.perDay ?? 0), fromHours: Number(sr.food?.fromHours ?? 20), fromNights: Number(sr.food?.fromNights ?? 0), everyHours: Number(sr.food?.everyHours ?? 0), offPerMonth: Number(sr.food?.offPerMonth ?? 0) },
+    apprentice: {
+      perMonth: Number(sr.apprentice?.perMonth ?? 0), url: typeof sr.apprentice?.url === 'string' ? sr.apprentice.url : '',
+      // The program's own application in the booking (lib/config.ts): its facts, shown on the screen about it
+      summary: typeof sr.apprentice?.summary === 'string' ? sr.apprentice.summary : '', months: Number(sr.apprentice?.months ?? 0),
+      group: typeof sr.apprentice?.group === 'string' ? sr.apprentice.group : '', scholarships: sr.apprentice?.scholarships === true,
+      tracks: Array.isArray(sr.apprentice?.tracks) ? sr.apprentice.tracks.filter(t => typeof t === 'string') : [],
+    },
     sheetName: typeof sr.sheetName === 'string' ? sr.sheetName.slice(0, 40) : '',
     reviewUrl: sr.reviewUrl ?? '',
   }
@@ -140,10 +144,7 @@ function publicEnv(cfg) {
     NEXT_PUBLIC_COMMUNITY_DESCRIPTION: cfg.description ?? '',
     // Optional modules that are on, e.g. "meetings" (core/lib/modules.ts)
     NEXT_PUBLIC_MODULES: (cfg.modules ?? []).join(','),
-    // The look: "v4" = the pastel redesign (DESIGN-SYSTEM.md › v4). Empty = the current look.
-    NEXT_PUBLIC_DESIGN: cfg.design ?? '',
-    // The design review on top of v4 (core/lib/instance.ts › DESIGN_REVIEW): "1" = on
-    NEXT_PUBLIC_DESIGN_REVIEW: cfg.designReview ? '1' : '',
+    // "design" and "designReview" are no longer read: v4 with the design review is the only look (old look cleanup, 6 Dec 2026)
     // Joining is instant, in six short screens, with no steward (core/lib/instance.ts › JOIN_AT_ONCE): "1" = on
     NEXT_PUBLIC_JOIN_AT_ONCE: cfg.joinAtOnce ? '1' : '',
     // The next step shows only what's really yours (core/lib/instance.ts › NEXT_STEP_MINE): "1" = on

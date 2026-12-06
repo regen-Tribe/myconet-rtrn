@@ -1,7 +1,6 @@
 import { meetingCountsByCircle } from '@/modules/m18-meetings/lib/counts'
 import { suggestionCountsByCircle } from '@/modules/m07-ops/lib/pm-data'
 import { createClient } from '@/core/lib/supabase/server'
-import { DESIGN } from '@/core/lib/instance'
 import { Suspense } from 'react'
 import OrgChartClient from '@/modules/m17-org/OrgChartClient'
 import { fetchCircleDirectory } from '@/core/lib/ops-permissions'
@@ -58,7 +57,7 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
 
   // The v4 look also shows photos, each circle's open tasks, meetings and guides (v4.63.0)
   const peopleIds = [...new Set([...members.map(m => m.user_id), ...Object.values(directory.leads).flat().map(l => l.id), ...directory.admins.map(a => a.id)])]
-  const extras = DESIGN === 'v4' ? await loadCircleExtras(supabase, { signedIn: !!user, canReadGuides: !!user && isJoiningOrAbove(role), peopleIds, openCircle: openCircle ?? null }) : undefined
+  const extras = await loadCircleExtras(supabase, { signedIn: !!user, canReadGuides: !!user && isJoiningOrAbove(role), peopleIds, openCircle: openCircle ?? null })
 
   return (
     <Suspense>
@@ -68,7 +67,7 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
       directory={directory}
       people={people}
       joinRequests={joinRequests}
-      projects={DESIGN === 'v4' ? (((await supabase.from('projects').select('id, title, status, circle').in('status', ['pending', 'backlog', 'in_progress', 'review', 'paused']).order('title')).data ?? []) as { id: string; title: string; status: string; circle: string | null }[]) : []}
+      projects={(((await supabase.from('projects').select('id, title, status, circle').in('status', ['pending', 'backlog', 'in_progress', 'review', 'paused']).order('title')).data ?? []) as { id: string; title: string; status: string; circle: string | null }[])}
       teamProjects={((await supabase.from('projects').select('id, title, team_id').not('team_id', 'is', null).in('status', ['pending', 'backlog', 'in_progress', 'review'])).data ?? []) as { id: string; title: string; team_id: string }[]}
       userId={user?.id ?? null}
       role={role}

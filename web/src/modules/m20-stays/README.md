@@ -101,6 +101,29 @@ button; only the step's own content scrolls). It opens on its own (`StaysShell`:
   the Checked route calls `showInMembers`, and an account made after that is shown at once. Admin's Account reads the
   account itself (`admin-server.ts › withAccounts`), not `approved`.
 
+## Applying to the apprentice program (Sonia, 6 Dec: option D)
+
+On only when `stays.apprentice.summary` is set (Protopia's `instance/config.jsonc`; off everywhere else). It's a
+quiet way in, not a third button: one line under the places ("Here for the apprentice program? Read about it") and
+the hours step's "Want to become an apprentice? Read about it". The website's apply button can open it directly with
+`/book?apprentice=1`.
+
+- **Read first, back any time.** `program` shows the summary, price, months, group size and tracks; its left button
+  and the head's link on every later step say **Back to my booking** and return to the exact step with every answer
+  kept (`cameFrom`; "Book a stay instead" when there was no booking yet).
+- **Three short questions** (`apply`): when they could start (the next 6 months or Flexible; guessed from the arrival
+  month), up to 3 tracks (optional), and a scholarship with an optional note. Then the usual details, about you and
+  account, and **Check and send your application**.
+- **An application, not a booking.** The request is a `lead` stay with no dates or place; `answers.apprentice` holds
+  `start`, `tracks`, `scholarship`, `scholarship_note` (`lib/input.ts`; no migration). The guest gets "Your apprentice
+  application", the team "Apprentice application: …". Nobody becomes an apprentice by the form: if it's a yes, the
+  team sets Type to Apprentice (that sets the price), then adds the dates and the place.
+- **Admin:** People shows "Apprentice application" where the place would be, with the start, tracks and scholarship,
+  and an **Apprentice applications** filter chip when there are any.
+- **After sending:** until the team adds dates, the private page says **Application sent** (a first talk on WhatsApp
+  within a few days, nothing to pay), shows the application in the summary card and has no Change; Your stay says
+  "Application sent" (`MyStay.application`, `lib/my-stay.ts`). Built on the stay journey change (#233).
+
 ## Finish booking (`book/FinishFlow.tsx`, on the private link)
 
 Once an admin confirms (the room is booked and held `holdDays`), the booker's private page says "Finish booking by
@@ -131,7 +154,12 @@ is checked: **"You're coming!"**, "Pay the rest" while a balance is due, and the
   deposit, balance); an empty table row or `{{#if key}}…{{/if}}` block is left out. **Food** (`stays.food`: USD 20 a
   day from 20 hours a week, apprentices aside) is "for people who don't pay for accommodation". Under 20 hours every
   full `everyHours` a week take `offPerMonth` off a month, pro rata (`food.everyHours`, `food.offPerMonth`; `lib/work-trade.ts ›
-  hoursOff`, decision #146). Without the notes:
+  hoursOff`, decision #146). Decision #149 (Sonia, 4 Dec): the dorm bed for the hours only on a stay of
+  `food.fromNights` nights or more (0 = any length; a shorter stay keeps the steps, full hours counted as `fromHours`);
+  two adults who both do the full hours count twice (`stayPrice(…, { workers })`, floor: their food); an apprentice
+  pays `stays.apprentice.perMonth` (food included, no VAT) only once the team sets the stay's type to Apprentice, and
+  the hours step opens the apprentice program (below) when the community describes it, else links `stays.apprentice.url`
+  ("Want to become an apprentice?"). Without the notes:
   the values and `agreements.url`, one "I agree", as before.
 - **The agreements' saved copy** (`lib/agreement-copies.ts`, table `stay_agreement_copies`; 28 Nov, after the token
   lost access and guests agreed to "draft"): every read that works saves the note's text, version and read time when
@@ -230,7 +258,7 @@ renderBookingsAdmin`); without it, Applications, Bookings and People (roles) as 
   names pinned, opening on today; the arrows move a month), requests as "?Name", free beds and "free if requests
   book" per night, room bookings with no stay included. **Months** (arrivals, nights sold, money, occupancy),
   **Work-trade** (`admin/WorkTrade.tsx`: the team sheet's Contributions tab, grouped Here now · Coming · Asking with each group's hours a week; admins set anyone's hours there, `stays.hours_per_week`, logged; the team sets the role) and **Log** (every event across stays). The **type** of a stay is worked out
-  (`lib/guest-type.ts`) unless the team sets `stay_staff.guest_type`. Addresses on `.invalid` count as no email.
+  (`lib/guest-type.ts`) unless the team sets `stay_staff.guest_type`; Apprentice is never worked out, only set (#149). Addresses on `.invalid` count as no email.
 - **Every person's next action** (`admin/next-action.ts`, shared by the rows and Today) is one clear button; the rest
   are under **More**, all done in the row (no page change), asking first where it can't be undone:
   Check payment (admins) · Reply on WhatsApp / by email (New) · Send the link again (sent 2+ days ago, not opened) ·

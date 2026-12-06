@@ -20,9 +20,25 @@
 .sb-title { font-size: 24px; line-height: 1.2; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; text-wrap: balance; }
 .sb-help { font-size: 15px; color: var(--ink-3); margin: 0 0 14px; }
 .sb-note { font-size: 13px; color: var(--ink-3); margin: 8px 0 0; }
+/* A link in a note ("Want to become an apprentice? Read more"): underlined, a shade darker, like .sb-link */
+.sb-note a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
 /* A note with an icon: the icon stays beside the first line, never alone on one (the QA pass, 29 Nov) */
 .sb-note--icon, .pl-ok { display: flex; gap: 6px; align-items: flex-start; }
 .sb-note--icon svg, .pl-ok svg { flex: none; margin-top: 2px; }
+/* The apprentice program (Sonia, 6 Dec: offered, "not too loud"): a plain line on the first screen and the hours step,
+   its own screen with three facts and the tracks, and "Back to my booking" on every screen of the application */
+.sb-note .sb-link { font-size: inherit; }
+.sb-apprentice { margin-top: 14px; }
+.sb-leave { margin-left: auto; font-size: 13px; white-space: nowrap; }
+.sb-prog { display: grid; gap: 4px; }
+.sb-facts { list-style: none; margin: 0; padding: 2px 14px; border-radius: 20px; background: var(--surface, #fff); }
+.sb-facts li { display: grid; grid-template-columns: minmax(7.5em, auto) minmax(0, 1fr); align-items: baseline; column-gap: 12px; padding: 10px 0; }
+.sb-facts li + li { border-top: 1px solid var(--rule-soft, rgba(17,19,23,.08)); }
+.sb-facts b { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.sb-facts small { font-size: 13px; color: var(--ink-3); }
+.sb-tracks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.sb-tracks li { font-size: 13px; padding: 5px 12px; border-radius: 999px; background: var(--ctl, #e3e8f4); color: var(--ink-2); }
+.sb-chip:disabled { opacity: .45; cursor: default; }
 .sb-label { font-size: 13px; color: var(--ink-3); margin: 12px 0 6px; }
 .sb-error { color: var(--red-ink, #a3321f); font-size: 13px; margin: 0; padding: 0 16px 6px; flex: none; }
 
@@ -358,14 +374,6 @@
 .rs-ref small { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-4); }
 .rs-ref b { font-size: 18px; font-weight: 600; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 .rs-ref button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ctl, #e3e8f4); font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
-.rs-next { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 0; }
-.rs-next li { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; color: var(--ink-3); }
-.rs-next li + li::before { content: ''; position: absolute; left: 11px; top: -6px; height: 12px; width: 2px; background: var(--ctl, #e3e8f4); }
-.rs-next i { width: 24px; height: 24px; flex: none; border-radius: 999px; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 600; background: var(--ctl, #e3e8f4); color: var(--ink-3); }
-.rs-next li.done { color: var(--ink); }
-.rs-next li.done i { background: var(--green, #d3f1dc); color: var(--green-ink, #2e7a4a); }
-.rs-next li.now { color: var(--ink); font-weight: 600; }
-.rs-next li.now i { background: var(--ink); color: #fff; }
 
 /* Desktop (Sonia, 28 Nov: "this should be desktop size on desktop and mobile maintained"; decision #118). Phones and
    tablets keep the one column above. From 1024px the wizard uses the screen: the place step is a gallery under its

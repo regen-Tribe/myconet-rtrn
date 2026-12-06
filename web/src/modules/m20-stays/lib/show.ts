@@ -100,6 +100,24 @@ export function todayKey(timeZone = process.env.COMMUNITY_TIME_ZONE || 'UTC', no
   }
 }
 
+/** The last minute (23:59) of a day ("2026-12-06") in a time zone, as a moment */
+export function endOfDay(key: string, timeZone = COMMUNITY_TZ): Date {
+  const utc = new Date(`${key}T23:59:00Z`)
+  try {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+      .formatToParts(utc).map(x => [x.type, x.value]))
+    const asLocal = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute))
+    return new Date(utc.getTime() - (asLocal - utc.getTime()))
+  } catch {
+    return utc
+  }
+}
+
+/** Whole days from one day key to another (negative when `to` is earlier) */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000)
+}
+
 export function addDays(key: string, n: number): string {
   const d = new Date(`${key}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
@@ -142,4 +160,10 @@ export function dayY(d: string | null | undefined, now = new Date()): string {
   if (!d) return ''
   const y = Number(d.slice(0, 4))
   return y && y !== now.getFullYear() ? `${day(d)} ${y}` : day(d)
+}
+
+/** When an apprentice applicant could start ('YYYY-MM' or 'flexible'), as "March 2027" or "Flexible" */
+export function startMonth(start: string | undefined): string {
+  if (!start || !/^\d{4}-\d{2}$/.test(start)) return 'Flexible'
+  return new Date(`${start}-01T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 }

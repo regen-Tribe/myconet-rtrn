@@ -1,6 +1,6 @@
 import BlueprintPage from '../blueprint/page'
 import BlueprintLayout from '../blueprint/layout'
-import { COMMUNITY_NAME, DESIGN } from '@/core/lib/instance'
+import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { createClient } from '@/core/lib/supabase/server'
 import { canEditBlueprint } from '@/core/lib/roles'
 import AboutV4 from '@/modules/m04-blueprint/AboutV4'
@@ -11,7 +11,7 @@ import AboutV4 from '@/modules/m04-blueprint/AboutV4'
  */
 export default async function AboutPage(props: { searchParams: Promise<{ step?: string; edit?: string }> }) {
   const sp = await props.searchParams
-  if (DESIGN === 'v4' && !sp.step && !sp.edit) {
+  if (!sp.step && !sp.edit) {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     const { data: profile } = user

@@ -1,11 +1,9 @@
 'use client'
 import { useState } from 'react'
-import AdminTabs from '@/modules/admin/AdminTabs'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
 import type { CircleSlug } from '@/core/lib/circles'
-import { DESIGN, DESIGN_REVIEW } from '@/core/lib/instance'
-import { Button, Card, Chip, ChipRow, IconTile, List, ListRow, PageHeader, SectionHead, Icon, type IconName, InlineIcon } from '@/core/components/v4'
+import { Button, Card, Chip, ChipRow, IconTile, List, ListRow, PageHeader, SectionHead, Icon, type IconName } from '@/core/components/v4'
 
 export interface AdminUserRow {
   id: string
@@ -29,8 +27,6 @@ const ROLES = [
   { value: 'admin',        label: 'Admin',        color: '#dc2626' },
 ]
 
-const ROLE_COLOR: Record<string, string> = Object.fromEntries(ROLES.map(r => [r.value, r.color]))
-
 /** What each role can do (CLAUDE.md › Member role journey; words from LEXICON.md). Shown on Permissions in v4. */
 const ROLE_CAN: Record<string, string> = {
   explorer: 'Invited. Reads About, the members and the calendar.',
@@ -44,7 +40,7 @@ const ROLE_CAN: Record<string, string> = {
 
 /** Settings only admins change (they live where they're used; this is the one place that lists them). */
 const PLATFORM_SETTINGS: { href: string; icon: IconName; title: string; text: string }[] = [
-  { href: '/about?step=branding', icon: DESIGN_REVIEW ? 'image' : 'camera', title: 'Look and feel', text: 'Logo and banner image' },
+  { href: '/about?step=branding', icon: 'image', title: 'Look and feel', text: 'Logo and banner image' },
   { href: '/about?step=circles', icon: 'circles', title: 'Circles', text: 'Add, rename or retire circles' },
   { href: '/about?step=documents', icon: 'file', title: 'Documents', text: 'What the assistant answers from' },
   { href: '/about?step=s1.4', icon: 'heart', title: 'Community values', text: 'What people sign when they join' },
@@ -144,162 +140,8 @@ export default function UsersAdminClient({ initialUsers, openQuestions = 0, circ
     updateLocal(id, { lead_circles: next })
   }
 
-  // The v4 look (Admin › Permissions): same data and saves, the shared building blocks
-  if (DESIGN === 'v4') {
-    return <PermissionsV4 {...{ title, embedded, users, filtered, filter, setFilter, readOnly, openQuestions, circles, circleUnits, memberOf, toggleMember, toggleCircle, updateLocal, saveUser, approveUser, savingId, savedId, errorId }} />
-  }
-
-  return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '48px 20px 80px' }}>
-      {/* Header */}
-      <div style={{ marginBottom: 24 }}>
-        <div style={{ display: 'inline-block', fontSize: 11, fontWeight: 600, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--rv-neutral, #dc2626)', background: 'var(--rv-neutral-bg, #dc262615)', padding: '3px 10px', borderRadius: 20, marginBottom: 12 }}>
-          Admin
-        </div>
-        <h1 style={{ fontFamily: 'var(--display)', fontSize: 28, color: 'var(--ink)', lineHeight: 1.1, marginBottom: 8 }}>
-          {title}
-        </h1>
-        <p style={{ color: 'var(--ink-3)', fontSize: 14 }}>
-          {readOnly ? 'Everyone’s role, the circles they lead and the circles they’re in. Only admins change them.' : 'Edit role, lead circles and circle membership for any user.'} {users.length} total.
-        </p>
-      </div>
-
-      {!readOnly && <AdminTabs active="users" openQuestions={openQuestions} />}
-
-      {/* Search */}
-      <input
-        type="text"
-        value={filter}
-        onChange={e => setFilter(e.target.value)}
-        placeholder="Search by name, username, or role…"
-        style={{
-          width: '100%', maxWidth: 360, marginBottom: 24, boxSizing: 'border-box',
-          padding: '10px 14px', borderRadius: 'var(--radius)',
-          border: '1px solid var(--rule)', background: 'var(--surface)',
-          color: 'var(--ink)', fontSize: 14, outline: 'none', fontFamily: 'inherit',
-        }}
-      />
-
-      {/* User list */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {filtered.map(u => {
-          const isCircleLead = u.role === 'circle_lead'
-          const leadCircles = u.lead_circles ?? []
-          const isSaved = savedId === u.id
-          const isSaving = savingId === u.id
-          const err = errorId?.id === u.id ? errorId.msg : null
-
-          return (
-            <div key={u.id} className="admin-user-row" style={{
-              background: 'var(--surface)', border: '1px solid var(--rule)',
-              borderRadius: 12, padding: '14px 18px',
-              display: 'grid', gridTemplateColumns: '1fr auto auto', gap: 16,
-              alignItems: 'center',
-            }}>
-              {/* Identity */}
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', marginBottom: 2 }}>
-                  {userDisplayName(u)}
-                </div>
-                <div style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--ink-4)' }}>
-                  @{u.username ?? '—'}
-                </div>
-                {isCircleLead && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8 }}>
-                    {circles.slugs.filter(p => !readOnly || leadCircles.includes(p)).map(p => {
-                      const meta = circles.meta(p)
-                      const active = leadCircles.includes(p)
-                      return (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => toggleCircle(u.id, p)}
-                          disabled={readOnly}
-                          style={{
-                            fontSize: 11, fontWeight: 600,
-                            padding: '3px 9px', borderRadius: 20,
-                            background: active ? meta.color : 'var(--surface)',
-                            color: active ? '#fff' : 'var(--ink-3)',
-                            border: `1px solid ${active ? meta.color : 'var(--rule)'}`,
-                            cursor: readOnly ? 'default' : 'pointer',
-                          }}
-                        >
-                          {meta.emoji} {meta.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-                {circleUnits.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 8 }}>
-                    <span style={{ fontSize: 11, color: 'var(--ink-4)', marginRight: 2 }}>Member of</span>
-                    {circles.slugs.filter(p => circleUnits.some(u => u.circle === p) && (!readOnly || (memberOf[u.id] ?? []).includes(p))).map(p => {
-                      const meta = circles.meta(p)
-                      const on = (memberOf[u.id] ?? []).includes(p)
-                      return (
-                        <button key={p} type="button" onClick={() => toggleMember(u.id, p)} disabled={readOnly} title={readOnly ? undefined : on ? `Remove from ${meta.label}` : `Add to ${meta.label}`} style={{
-                          fontSize: 11, fontWeight: 600, padding: '3px 9px', borderRadius: 20, cursor: readOnly ? 'default' : 'pointer',
-                          background: on ? `color-mix(in srgb, ${meta.color} 14%, var(--surface))` : 'var(--surface)',
-                          color: on ? meta.color : 'var(--ink-4)',
-                          border: `1px ${on ? 'solid' : 'dashed'} ${on ? meta.color : 'var(--rule)'}`,
-                        }}>
-                          {meta.emoji} {meta.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-                {err && <p style={{ fontSize: 12, color: '#ef4444', margin: '8px 0 0' }}>{err}</p>}
-              </div>
-
-              {/* Role select */}
-              {readOnly ? (
-                <span style={{ fontSize: 12, fontWeight: 600, color: ROLE_COLOR[u.role ?? 'explorer'] ?? 'var(--ink-2)' }}>
-                  {ROLES.find(r => r.value === (u.role ?? 'explorer'))?.label ?? u.role}
-                </span>
-              ) : <select
-                value={u.role ?? 'explorer'}
-                onChange={e => updateLocal(u.id, { role: e.target.value })}
-                style={{
-                  fontSize: 12, fontWeight: 600,
-                  color: ROLE_COLOR[u.role ?? 'explorer'] ?? 'var(--ink-2)',
-                  background: 'var(--surface)',
-                  border: '1px solid var(--rule)',
-                  borderRadius: 7, padding: '6px 10px',
-                  cursor: 'pointer', outline: 'none',
-                }}
-              >
-                {ROLES.map(r => (
-                  <option key={r.value} value={r.value}>{r.label}</option>
-                ))}
-              </select>}
-
-              {/* Save */}
-              {!readOnly && <button
-                onClick={() => saveUser(u.id)}
-                disabled={isSaving}
-                style={{
-                  fontSize: 12, fontWeight: 600,
-                  padding: '6px 14px', borderRadius: 7, border: 'none',
-                  background: isSaved ? '#22c55e' : isSaving ? 'var(--ink-4)' : 'var(--ink)',
-                  color: '#fff', cursor: isSaving ? 'wait' : 'pointer',
-                  transition: 'background 120ms',
-                }}
-              >
-                {isSaving ? 'Saving…' : isSaved ? <><InlineIcon name="check" />Saved</> : 'Save'}
-              </button>}
-            </div>
-          )
-        })}
-      </div>
-
-      {filtered.length === 0 && (
-        <p style={{ color: 'var(--ink-4)', fontSize: 14, textAlign: 'center', padding: '32px 0' }}>
-          No users match "{filter}".
-        </p>
-      )}
-    </div>
-  )
+  // Admin › Permissions: the shared building blocks
+  return <PermissionsV4 {...{ title, embedded, users, filtered, filter, setFilter, readOnly, openQuestions, circles, circleUnits, memberOf, toggleMember, toggleCircle, updateLocal, saveUser, approveUser, savingId, savedId, errorId }} />
 }
 
 /* ─── Admin › Permissions in the v4 look ─────────────────────────── */
