@@ -2,6 +2,10 @@
 
 ---
 
+## 2026-12-06 — Core v4.167.1 → v4.170.0 (PR #119; deployed 916299ad): Sonia's old-look cleanup and stays work
+- Sonia's v4.167.1–v4.170.0: the old-look cleanup in 8 parts (v4 + design review is the only look; `"design"`/`"designReview"` in config are no longer read), circle roles/responsibilities/guides, stays fixes and steps, Roles & guides. No migrations.
+- `npm install` before the build. The pre-deploy check stopped once on `web/next-env.d.ts` (Next.js 16.5 adds a line on every build; reset it, then deployed). Live: v4.170.0, main pages 200, no error screens, security headers present.
+
 ## 2026-12-05 — Core v4.166.6 → v4.167.0 (PR #118; deployed d56602f7)
 - v4.166.6–v4.166.7 (Sonia): meetings waiting for a lead stay with the leads; design review leftovers. v4.167.0 (Oscar, #220): Next.js 16.5.0, @opennextjs/cloudflare 1.20.20, wrangler 4.171, pdfjs-dist 6.5.438; production npm audit 7 → 0.
 - **Migration** `meetings_waiting_for_leads` (restrictive read policy on meeting_transcripts) applied via the Supabase MCP right before the deploy. `npm install` before the build. Live: v4.167.0; main pages 200, no error screens.
