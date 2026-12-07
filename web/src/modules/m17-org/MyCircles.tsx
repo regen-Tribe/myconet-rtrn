@@ -32,7 +32,7 @@ export function MyCircles({ userId, askOnly = false }: { userId: string; askOnly
       const out = new Map<string, Mine['how']>()
       const leadCircles: string[] = p.data?.role === 'circle_lead' ? (p.data?.lead_circles ?? []) : []
       for (const c of leadCircles) out.set(c, 'lead')
-      for (const row of (m.data ?? []) as { role: string; unit: { circle: string; kind: string } | { circle: string; kind: string }[] }[]) {
+      for (const row of (m.data ?? [])) {
         const unit = Array.isArray(row.unit) ? row.unit[0] : row.unit
         if (!unit || out.get(unit.circle) === 'lead') continue
         out.set(unit.circle, unit.kind === 'circle' && row.role === 'lead' ? 'lead' : 'member')

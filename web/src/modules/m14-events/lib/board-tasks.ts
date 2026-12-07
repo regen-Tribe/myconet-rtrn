@@ -1,9 +1,10 @@
 /**
  * The calendar's Tasks layer: dated tasks from the task board, shown (never copied) on the calendar.
- * They're turned into calendar items in the browser, because a task's date and time are local.
+ * They're turned into calendar items in the browser.
  */
 import { taskDate } from '@/core/lib/tasks'
 import { one } from '@/core/lib/rows'
+import { fromWall } from './calendar'
 import type { BoardTask, CalendarEvent } from '../types'
 
 export const BOARD_TASK_SELECT =
@@ -24,7 +25,8 @@ export const isBoardTaskId = (id: string) => id.startsWith('task:')
 
 /** A board task as a calendar item: all day without a time, a 30-minute slot with one. */
 export function boardTaskEvent(t: BoardTask): CalendarEvent {
-  const start = taskDate(t.due_date, t.due_time)
+  // A task's date and time are the community's (like events), so read them on its clock
+  const start = fromWall(taskDate(t.due_date, t.due_time))
   const end = t.due_time ? new Date(start.getTime() + 30 * 60000) : null
   return {
     id: `task:${t.id}`,

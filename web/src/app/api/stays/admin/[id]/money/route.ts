@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { staysTeamApi } from '@/modules/m20-stays/admin/api-auth'
 import { logStay } from '@/modules/m20-stays/lib/server'
 import { money } from '@/modules/m20-stays/lib/show'
+import type { TablesUpdate } from '@/core/types/database'
 
 /**
  * An admin sets or corrects a stay's money without approving it again (Sonia's QA pass, 29 Nov: the stay page said
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // '*': booked_before exists only once migration 20270119000000 is applied
   const { data: before } = await gate.mine.from('stays').select('*').eq('id', id).maybeSingle()
   if (!before) return NextResponse.json({ error: 'No such stay.' }, { status: 404 })
-  const change: Record<string, unknown> = { total_amount: total, deposit_amount: deposit }
+  const change: TablesUpdate<'stays'> = { total_amount: total, deposit_amount: deposit }
   if (note !== undefined) change.deal_note = note
   if (before.booked_before) change.booked_before = false
   const { error } = await gate.mine.from('stays').update(change).eq('id', id)

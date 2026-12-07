@@ -1,7 +1,7 @@
 import { createClient } from '@/core/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import { computeMatch } from '@/modules/m01-network/lib/match-score'
-import UserProfileClient from './UserProfileClient'
+import UserProfileClient, { type BioData } from './UserProfileClient'
 import { PUBLIC_PROFILE_COLUMNS, SIGNED_IN_PROFILE_COLUMNS, loadMyVisibility, loadProfileSections, profileDetailsOf, type SectionKey, type Visibility } from '@/core/lib/public-profile'
 import { isJoiningOrAbove } from '@/core/lib/roles'
 import { HOSTING_QUESTIONS, SECTION_VISIBILITY } from '@/core/lib/instance'
@@ -27,7 +27,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
     user ? supabase.from('user_bio').select('values_principles, skills, interests, goals, places_traveling, personality_details').eq('user_id', user.id).maybeSingle() : Promise.resolve({ data: null }),
   ])
 
-  const found = profileRes.data as Record<string, any> | null
+  const found = profileRes.data
   // With each person's own eyes, a visitor gets no row of someone who shares nothing with Anyone: say so, not 404
   if (!found && !user && SECTION_VISIBILITY) {
     return (
@@ -49,7 +49,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
     ? await Promise.all([profileDetailsOf(supabase, found.id), profileDetailsOf(supabase, user.id)])
     : [null, null]
   let profile = { ...found, ...subjectDetails } as Record<string, any> & { id: string }
-  const viewerRole = (viewerProfileRes.data as { role?: string } | null)?.role ?? 'explorer'
+  const viewerRole = (viewerProfileRes.data)?.role ?? 'explorer'
 
   // Each person's own eyes (SECTION_VISIBILITY): the database returns only the sections this reader may see, visitors
   // included (a section set to Anyone). Null when the switch is off or the migration isn't applied: as before.
@@ -94,10 +94,10 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
     supabase.rpc('public_circle_directory'),
   ])
   const out = new Map<string, boolean>()
-  for (const r of (leadRes.error ? [] : leadRes.data ?? []) as any[]) {
+  for (const r of (leadRes.error ? [] : leadRes.data ?? [])) {
     if (r.id === profile.id && r.role === 'circle_lead') for (const c of (r.lead_circles ?? []) as string[]) out.set(c, true)
   }
-  for (const r of (unitsRes.error ? [] : unitsRes.data ?? []) as any[]) {
+  for (const r of (unitsRes.error ? [] : unitsRes.data ?? [])) {
     const u = Array.isArray(r.org_units) ? r.org_units[0] : r.org_units
     if (u?.circle && !out.get(u.circle)) out.set(u.circle, u.kind === 'circle' && r.role === 'lead')
   }
@@ -108,11 +108,11 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   // "Stayed at <community>: Mar–May 2026" (member tiers; the database says who may see it)
   const stayed = user ? await loadStayedLine(supabase, profile.id) : null
   // Your own profile says who sees each tab
-  const visibility: Visibility | null = isOwn && sections ? await loadMyVisibility(supabase, profile.id, (growthRes.data as { visibility?: string } | null)?.visibility) : null
+  const visibility: Visibility | null = isOwn && sections ? await loadMyVisibility(supabase, profile.id, (growthRes.data)?.visibility) : null
 
   return (
     <UserProfileClient
-      profile={profile as any} bio={bioRes.data ?? null} offers={offersRes.data ?? []} requests={requestsRes.data ?? []}
+      profile={profile as any} bio={(bioRes.data ?? null) as BioData | null} offers={offersRes.data ?? []} requests={requestsRes.data ?? []}
       isOwn={isOwn} signedIn={!!user} fullProfile={isOwn || (!!user && isJoiningOrAbove(viewerRole))} growth={growthRes.data ?? null} match={match} circles={circles} hosting={hosting}
       shown={shown} visibility={visibility} stayed={stayed}
     />

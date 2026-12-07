@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === 'times') {
-    const { error } = await supabase.rpc('event_set_times', { p_event_id: eventId, p_starts_at: body.startsAt, p_ends_at: body.endsAt ?? null })
+    const { error } = await supabase.rpc('event_set_times', { p_event_id: eventId, p_starts_at: body.startsAt ?? null, p_ends_at: body.endsAt ?? null })
     if (error) return NextResponse.json({ error: error.code === '42501' ? 'Sign in to change event times.' : error.message }, { status: 400 })
   }
 

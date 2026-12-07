@@ -20,8 +20,8 @@ import { WorkTrade, type WorkTradeRow, type WorkTradeCandidate } from './WorkTra
 import { ComingGoing, comingGoingCount, dayRows, loadDayContacts } from './ComingGoing'
 import { loadTestProfiles, withoutTests } from './test-accounts'
 import { GUEST_TYPE_LABEL, guestTypeOf, nightsBetween } from '../lib/guest-type'
-import type { SupabaseClient } from '@supabase/supabase-js'
 import '../stays-admin.css'
+import type { Db } from '@/core/types/database'
 
 export type PeopleView = 'contacts' | 'pipeline' | 'payments' | 'log' | 'months' | 'roles'
 export type BookingsView = 'calendar' | 'arrivals' | 'work-trade' | 'rooms' | 'tools'
@@ -195,7 +195,7 @@ export async function renderBookingsAdmin(view: BookingsView, opts: { month?: st
 }
 
 /** Join applications waiting for a steward (joining without "at once"), for People's Applications to review */
-async function joinApplications(supabase: SupabaseClient): Promise<{ id: string; name: string; status: string; at: string }[]> {
+async function joinApplications(supabase: Db): Promise<{ id: string; name: string; status: string; at: string }[]> {
   const { data: apps, error } = await supabase.from('applications').select('id, user_id, status, created_at').in('status', ['pending', 'reviewing']).order('created_at').limit(50)
   if (error || !apps?.length) return []
   const ids = [...new Set(apps.map(a => a.user_id).filter(Boolean))] as string[]
@@ -219,7 +219,7 @@ export function JoinApplications({ rows }: { rows: { id: string; name: string; s
 }
 
 /** Room bookings with no stay (made in Rooms, or brought in from the Availability sheet), so the month shows them */
-async function looseBookings(supabase: SupabaseClient, data: StaysData, tests?: Set<string>): Promise<LooseBooking[]> {
+async function looseBookings(supabase: Db, data: StaysData, tests?: Set<string>): Promise<LooseBooking[]> {
   const ids = data.rooms.map(r => r.id)
   if (!ids.length) return []
   // Every stay's bed, test stays' too (pass the data before withoutTests), so a test stay's bed isn't drawn as a booking with no stay
@@ -262,7 +262,7 @@ function workTradeCandidates(data: StaysData, peopleOf: Map<string, StayPersonRo
 }
 
 /** The Log: the stays' own events, newest first, with who did each (the team's names) */
-async function logRows(supabase: SupabaseClient, data: StaysData, peopleOf: Map<string, StayPersonRow[]>): Promise<LogRow[]> {
+async function logRows(supabase: Db, data: StaysData, peopleOf: Map<string, StayPersonRow[]>): Promise<LogRow[]> {
   const { data: events } = await supabase.from('stay_events').select('id, stay_id, at, kind, by, body').order('at', { ascending: false }).limit(600)
   const byIds = [...new Set((events ?? []).map(e => e.by).filter(Boolean))] as string[]
   const { data: profs } = byIds.length ? await supabase.from('user_profiles').select('id, first_name, last_name').in('id', byIds) : { data: [] }

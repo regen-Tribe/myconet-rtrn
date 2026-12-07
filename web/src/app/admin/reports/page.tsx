@@ -28,7 +28,7 @@ export default async function AdminReportsPage() {
   const urls = Object.fromEntries((signed ?? []).filter(s => s.signedUrl).map(s => [s.path, s.signedUrl]))
 
   const reports: ReportRow[] = (rows ?? []).map(r => ({
-    id: r.id, created_at: r.created_at, kind: r.kind, message: r.message, page: r.page, browser: r.browser, status: r.status,
+    id: r.id, created_at: r.created_at, kind: r.kind as ReportRow['kind'], message: r.message, page: r.page, browser: r.browser, status: r.status as ReportRow['status'],
     from: r.user_id ? names[r.user_id] ?? null : null,
     screenshot: r.screenshot_path ? urls[r.screenshot_path] ?? null : null,
   }))

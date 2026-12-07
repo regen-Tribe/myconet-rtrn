@@ -1,6 +1,6 @@
 import { createClient } from '@/core/lib/supabase/server'
 import Link from 'next/link'
-import { computeMatch } from '@/modules/m01-network/lib/match-score'
+import { computeMatch, type Bio } from '@/modules/m01-network/lib/match-score'
 import { modLabel } from '@/core/lib/module-label'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import MembersViews from '@/modules/m01-network/MembersViews'
@@ -96,7 +96,7 @@ export default async function MatchesPage() {
 
   const matches = people
     .map(p => {
-      const { score, reasons } = computeMatch(myBio, bioMap[p.id] ?? null)
+      const { score, reasons } = computeMatch(myBio as Bio | null, bioMap[p.id] ?? null) // the jsonb columns in their shapes
       return { profile: p, bio: bioMap[p.id] ?? null, score, reasons }
     })
     .sort((a, b) => b.score - a.score)

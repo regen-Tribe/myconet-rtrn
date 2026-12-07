@@ -22,6 +22,7 @@ import { factsFromRows, missingWords, profileMissing } from './lib/profile-missi
 import { valueList } from '@/core/lib/skills-interests'
 import { homesLabel } from '@/core/lib/homes'
 import './profile-review.css'
+import { fmtDate } from '@/core/lib/format'
 
 type Ocean = { openness?: number; conscientiousness?: number; extraversion?: number; agreeableness?: number; neuroticism?: number }
 
@@ -83,7 +84,7 @@ function whoTags(types: string[]): string[] {
 }
 
 function monthYear(d?: string) {
-  return d ? new Date(d).toLocaleDateString('en', { month: 'short', year: 'numeric' }) : ''
+  return d ? fmtDate(d, 'monthYear') : ''
 }
 
 export default function ProfileReview({ profile: p, bio, offers, requests, isOwn, signedIn, full = true, growth, match, circles, hosting, shown = null, visibility = null, stayed = null }: ReviewProfileProps) {

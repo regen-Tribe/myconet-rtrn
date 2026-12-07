@@ -13,17 +13,18 @@
  * As with any sign-up by email and password, someone could type another person's email: the account still waits for
  * that person to open the link we email them, and the request email says to ignore it if they didn't ask.
  */
-import type { SupabaseClient, User } from '@supabase/supabase-js'
+import type { User } from '@supabase/supabase-js'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { logStay, profileByEmail } from './server'
 import { setAvatar } from './photo'
 import type { StayPersonRow, StayRow } from './types'
+import type { Db } from '@/core/types/database'
 
 /** 8 to 72 characters (bcrypt reads no further than 72) */
 export const goodPassword = (p: unknown): p is string => typeof p === 'string' && p.length >= 8 && p.length <= 72
 
 /** The account for a new booker who chose a password: 'made', or 'exists' (that email has a profile already: left alone) */
-export async function startAccount(service: SupabaseClient, p: { email: string; firstName: string; lastName?: string | null; password: string; stayId: string }): Promise<'made' | 'exists'> {
+export async function startAccount(service: Db, p: { email: string; firstName: string; lastName?: string | null; password: string; stayId: string }): Promise<'made' | 'exists'> {
   const email = p.email.trim().toLowerCase()
   if (await profileByEmail(service, email)) return 'exists'
   const { data, error } = await service.auth.admin.createUser({
@@ -41,7 +42,7 @@ export async function startAccount(service: SupabaseClient, p: { email: string; 
  * on this request becomes their account. One chosen on another request whose link was never opened stops counting
  * (whoever typed it never proved the email).
  */
-export async function finishChosenAccount(service: SupabaseClient, stay: StayRow, person: StayPersonRow, profileId: string | null) {
+export async function finishChosenAccount(service: Db, stay: StayRow, person: StayPersonRow, profileId: string | null) {
   if (!person.is_booker || !profileId || !person.email) return
   const { data } = await service.auth.admin.getUserById(profileId)
   const user = data.user
@@ -63,7 +64,7 @@ export async function finishChosenAccount(service: SupabaseClient, stay: StayRow
  * never chosen here)? Waits up to about 5 seconds for a first opening that is still at work. False: still waiting
  * after that, so the caller finishes it.
  */
-export async function chosenAccountSettled(service: SupabaseClient, stay: StayRow, person: StayPersonRow): Promise<boolean> {
+export async function chosenAccountSettled(service: Db, stay: StayRow, person: StayPersonRow): Promise<boolean> {
   if (!person.email) return true
   const found = await profileByEmail(service, person.email.toLowerCase())
   if (!found?.placeholder) return true
@@ -80,7 +81,7 @@ export async function chosenAccountSettled(service: SupabaseClient, stay: StayRo
  * sign in at once. Member, and in Members, once the deposit is checked (stays_promote, showInMembers), their "Who sees you" choice, and the booking's photo as their profile
  * photo when they have none. Throws when the account can't be saved; the rest only logs.
  */
-export async function finishAccount(service: SupabaseClient, user: User, person: StayPersonRow, stay: StayRow, password?: string) {
+export async function finishAccount(service: Db, user: User, person: StayPersonRow, stay: StayRow, password?: string) {
   const { error } = await service.auth.admin.updateUserById(user.id, {
     ...(password ? { password } : {}), email_confirm: true,
     user_metadata: { ...user.user_metadata, placeholder: false, password_for_stay: null },
@@ -112,12 +113,12 @@ export async function finishAccount(service: SupabaseClient, user: User, person:
 const PAID = ['deposit_paid', 'fully_paid', 'arriving', 'on_site']
 
 /** One of this profile's stays with its deposit checked, or null */
-async function paidStayOf(service: SupabaseClient, profileId: string): Promise<string | null> {
+async function paidStayOf(service: Db, profileId: string): Promise<string | null> {
   const { data: mine } = await service.from('stay_people').select('stay_id').eq('profile_id', profileId)
   const ids = (mine ?? []).map(m => m.stay_id as string)
   if (!ids.length) return null
   const { data } = await service.from('stays').select('id').in('id', ids).in('stage', PAID).limit(1)
-  return (data?.[0]?.id as string | undefined) ?? null
+  return (data?.[0]?.id) ?? null
 }
 
 /**
@@ -126,7 +127,7 @@ async function paidStayOf(service: SupabaseClient, profileId: string): Promise<s
  * only after the deposit is checked"). stays_make_members makes them members; it doesn't touch `approved`.
  * Placeholders stay out. Never throws.
  */
-export async function showInMembers(service: SupabaseClient, stayId: string) {
+export async function showInMembers(service: Db, stayId: string) {
   const { data: people } = await service.from('stay_people').select('profile_id').eq('stay_id', stayId).not('profile_id', 'is', null)
   for (const p of people ?? []) {
     try {

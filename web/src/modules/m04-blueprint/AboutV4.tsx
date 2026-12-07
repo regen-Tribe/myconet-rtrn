@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { Button, Card, Icon, IconTile, Tag, type IconName } from '@/core/components/v4'
 import { loadBranding } from '@/core/lib/branding-server'
 import { roleAtLeast } from '@/core/lib/roles'
@@ -13,6 +12,7 @@ import { fact, glance, splitName } from './lib/about-text'
 import AboutFacts from './AboutFacts'
 import SignValues from './SignValues'
 import './about-v4.css'
+import type { Db } from '@/core/types/database'
 
 /**
  * About {community} in the v4 look, laid out as Sonia's prototype (design/redesign-prototype/app.js › pAbout):
@@ -162,7 +162,7 @@ function Short({ text, max = 260, lead }: { text: string | null; max?: number; l
 }
 
 export default async function AboutV4({ supabase, communityName, role, canEdit, signedIn = true }: {
-  supabase: SupabaseClient; communityName: string; role: string; canEdit: boolean
+  supabase: Db; communityName: string; role: string; canEdit: boolean
   /** Signed out: with the design review the first action is Create account, as in the menu (design/decisions.md #27) */
   signedIn?: boolean
 }) {

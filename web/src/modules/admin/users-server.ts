@@ -1,8 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AdminUserRow } from './UsersAdminClient'
+import type { Db } from '@/core/types/database'
 
 /** Everyone's role, the circles they lead and the circles they're in, for Users / Permissions. */
-export async function loadUsersAdmin(supabase: SupabaseClient) {
+export async function loadUsersAdmin(supabase: Db) {
   const { data: users } = await supabase
     .from('user_profiles')
     .select('id, username, first_name, last_name, role, lead_circles, approved, created_at')

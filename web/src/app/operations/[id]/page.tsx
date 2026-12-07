@@ -5,7 +5,7 @@ import ProjectDetailClient from '@/modules/m07-ops/ProjectDetailClient'
 import { isOpsAdmin } from '@/core/lib/roles'
 import { fetchCircleDirectory } from '@/core/lib/ops-permissions'
 import { EVENT_SELECT, toEvent } from '@/modules/m14-events/lib/queries'
-import type { Project, ProjectUpdate, CollaborationAgreement, SubscriberProfile } from '@/modules/m07-ops/types'
+import type { SubscriberProfile } from '@/modules/m07-ops/types'
 
 export default async function ProjectDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>
@@ -42,7 +42,7 @@ export default async function ProjectDetailPage({ params, searchParams }: {
   ])
 
   if (!projectRes.data) notFound()
-  const project = projectRes.data as Project
+  const project = projectRes.data
   const { people, projectOptions, teams } = await loadTaskOptions(supabase)
   // A task can stay in this project even when it isn't open any more
   if (!projectOptions.some(p => p.id === project.id)) projectOptions.unshift({ id: project.id, title: project.title, circle: project.circle ?? null })
@@ -128,10 +128,10 @@ export default async function ProjectDetailPage({ params, searchParams }: {
   return (
     <ProjectDetailClient
       project={project}
-      updates={(updatesRes.data ?? []) as unknown as ProjectUpdate[]}
-      pendingProposals={(pendingProposalsRes.data ?? []) as unknown as CollaborationAgreement[]}
+      updates={(updatesRes.data ?? [])}
+      pendingProposals={(pendingProposalsRes.data ?? [])}
       // Visitors don't see who a task is assigned to (decision #73)
-      deliverables={((deliverablesRes.data ?? []) as any[]).map(d => (user ? d : { ...d, assignee_id: null, assignee_name: null, user_profiles: null })) as unknown as import('@/modules/m07-ops/types').Deliverable[]}
+      deliverables={((deliverablesRes.data ?? [])).map(d => (user ? d : { ...d, assignee_id: null, assignee_name: null, user_profiles: null })) as unknown as import('@/modules/m07-ops/types').Deliverable[]}
       myProposal={myProposal}
       userId={userId}
       userRole={userRole}

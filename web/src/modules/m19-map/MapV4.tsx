@@ -6,7 +6,7 @@ import { useCircles } from '@/core/components/CirclesProvider'
 import { PhotoStrip } from '@/core/components/PhotoStrip'
 import { Button, EmptyState, Icon, IconTile, List, ListRow, PageHeader } from '@/core/components/v4'
 import SiteMap, { type SitePin } from '@/core/components/v4/SiteMap'
-import { canEditPlace, KIND_META, KINDS, near, PLACE_SELECT, type Place, type PlaceKind } from './lib/places'
+import { canEditPlace, KIND_META, KINDS, near, PLACE_SELECT, slugify, type Place, type PlaceKind } from './lib/places'
 import PlaceFormModal, { type PlacePayload } from './PlaceFormModal'
 import { SPACE_PURPOSE, SPACE_TITLE, SpaceBar, type SpaceView } from '@/modules/m15-bookings/SpaceReview'
 
@@ -118,7 +118,7 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
       if (error || !data?.length) return error?.message ?? 'That didn’t save. You may not be allowed to change this place.'
       row = data[0] as Place
     } else {
-      const { data, error } = await supabase.from('places').insert(payload).select(PLACE_SELECT)
+      const { data, error } = await supabase.from('places').insert({ ...payload, slug: payload.slug ?? slugify(payload.name) }).select(PLACE_SELECT)
       if (error || !data?.length) return error?.code === '23505' ? 'There is already a place with that name.' : error?.message ?? 'That didn’t save.'
       row = data[0] as Place
     }
@@ -129,7 +129,7 @@ export default function MapV4({ communityName, mapUrl, initialPlaces, bookables,
     setPlaces(list => existing ? list.map(p => p.id === row.id ? row : p) : [...list, row])
     if (payload.project_id && !taskTitles.has(payload.project_id)) {
       const { data } = await supabase.from('projects').select('id, title').eq('id', payload.project_id).maybeSingle()
-      if (data) setTaskTitles(m => new Map(m).set(data.id as string, data.title as string))
+      if (data) setTaskTitles(m => new Map(m).set(data.id, data.title))
     }
     // A new place without a pin: put it on the map next
     if (!existing && mapUrl) { setEditing(true); setPlacingId(row.id) }

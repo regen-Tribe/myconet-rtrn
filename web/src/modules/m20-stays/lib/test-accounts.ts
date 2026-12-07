@@ -1,14 +1,14 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { todayKey } from './show'
+import type { Db } from '@/core/types/database'
 
 /**
  * Test accounts (member tiers' Where they are = Test account, `public.presence`) are left out of every People list and
  * count, the same way everywhere (QA, 29 Nov: the menu, the tabs and the strip each counted them differently): the
  * profiles marked test today, and every stay one of them is on (as the booker or a companion).
  */
-export async function testProfiles(supabase: SupabaseClient, today = todayKey()): Promise<Set<string>> {
+export async function testProfiles(supabase: Db, today = todayKey()): Promise<Set<string>> {
   const { data } = await supabase.from('presence').select('profile_id, ends_on').eq('presence', 'test')
-  return new Set(((data ?? []) as { profile_id: string; ends_on: string | null }[]).filter(p => !p.ends_on || p.ends_on >= today).map(p => p.profile_id))
+  return new Set(((data ?? [])).filter(p => !p.ends_on || p.ends_on >= today).map(p => p.profile_id))
 }
 
 export function testStayIds(

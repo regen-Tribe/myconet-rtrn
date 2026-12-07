@@ -12,6 +12,7 @@ import { ItemModal } from './ItemModal'
 import { ItemFormModal, type ItemPayload } from './ItemFormModal'
 import { tagLabel } from './lib/tag-labels'
 import BookingsV4 from './BookingsV4'
+import { fmtDate } from '@/core/lib/format'
 
 export default function BookingsClient({
   scope, initialItems, initialBookings, userId, me, role, leadCircles, initialTab, initialCategory, initialItemId, admin = false, embedded = false, siteMapUrl = null, around = [],
@@ -102,9 +103,9 @@ export default function BookingsClient({
       .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
     const current = holding.find(b => new Date(b.starts_at) <= now)
     if (current) {
-      return { text: `In use until ${new Date(current.ends_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`, color: '#b45309' }
+      return { text: `In use until ${fmtDate(current.ends_at, 'dayTime')}`, color: '#b45309' }
     }
-    if (holding.length) return { text: `Free now · next booking ${new Date(holding[0].starts_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`, color: '#16a34a' }
+    if (holding.length) return { text: `Free now · next booking ${fmtDate(holding[0].starts_at, 'day')}`, color: '#16a34a' }
     return { text: 'Available now', color: '#16a34a' }
   }
 
@@ -210,7 +211,7 @@ export default function BookingsClient({
       if (file) {
         await setBrandingImage('site_map', file, mapUrl)
         const { data } = await supabase.from('community_settings').select('site_map_url').maybeSingle()
-        setMapUrl((data as { site_map_url: string | null } | null)?.site_map_url ?? null)
+        setMapUrl((data)?.site_map_url ?? null)
         setToast('Map picture saved')
       } else {
         await clearBrandingImage('site_map', mapUrl)

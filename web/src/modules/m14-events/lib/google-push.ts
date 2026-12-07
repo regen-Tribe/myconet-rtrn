@@ -1,8 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { EVENT_SELECT, toEvent } from './queries'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { canEditEvent } from './permissions'
 import { deleteEvent, googleCalendarId, googlePushOn, moveFeedEvent, upsertEvent } from './google-calendar'
+import type { Db } from '@/core/types/database'
 
 export type Google = 'updated' | 'added' | 'removed' | 'off' | 'none'
 export type PushResult = { ok: true; google: Google; googleError?: string } | { ok: false; error: string; status: number }
@@ -13,7 +13,7 @@ export type PushResult = { ok: true; google: Google; googleError?: string } | { 
  * `saved`: its host created or edited it. `supabase` is the person's own session. The Google side never
  * blocks the change: it only reports `google` and maybe `googleError`.
  */
-export async function pushEventToGoogle(supabase: SupabaseClient, userId: string, eventId: string, action: 'times' | 'saved', origin: string): Promise<PushResult> {
+export async function pushEventToGoogle(supabase: Db, userId: string, eventId: string, action: 'times' | 'saved', origin: string): Promise<PushResult> {
   const secret = process.env.CALENDAR_SYNC_SECRET ?? null
   const feeds = async () => {
     // The two calendar_push_* functions are the server's own (closed to browsers): `supabase` stays the person's
@@ -33,7 +33,7 @@ export async function pushEventToGoogle(supabase: SupabaseClient, userId: string
 
   const { data } = await supabase.from('events').select(`${EVENT_SELECT}, external_uid, google_event_id`).eq('id', eventId).maybeSingle()
   if (!data) return { ok: false, error: 'Event not found', status: 404 }
-  const event = { ...toEvent(data), external_uid: data.external_uid as string | null, google_event_id: data.google_event_id as string | null }
+  const event = { ...toEvent(data), external_uid: data.external_uid, google_event_id: data.google_event_id }
   if (!googlePushOn()) return done('off')
 
   try {

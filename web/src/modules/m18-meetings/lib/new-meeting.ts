@@ -3,11 +3,12 @@
  * Meetings pages (joining members and above) and read the same fields. The row is written with the service
  * role: people can't insert meetings themselves, so nobody can hand the agent a row it would treat as ready.
  */
-import type { SupabaseClient, User } from '@supabase/supabase-js'
+import type { User } from '@supabase/supabase-js'
 import { createClient } from '@/core/lib/supabase/server'
 import { isJoiningOrAbove } from '@/core/lib/roles'
+import type { Db } from '@/core/types/database'
 
-export type MeetingAdder = { supabase: SupabaseClient; user: User }
+export type MeetingAdder = { supabase: Db; user: User }
 
 /** The person, when they may add meetings; else the reply to send */
 export async function meetingAdder(): Promise<MeetingAdder | { error: string; status: number }> {
@@ -20,7 +21,7 @@ export async function meetingAdder(): Promise<MeetingAdder | { error: string; st
 }
 
 /** Title, who was there, the day, and the circle (only a live one), as sent by the form */
-export async function meetingFields(supabase: SupabaseClient, body: Record<string, unknown>) {
+export async function meetingFields(supabase: Db, body: Record<string, unknown>) {
   const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 300) : 'Untitled meeting'
   const attendees = Array.isArray(body.attendees) ? body.attendees.filter((a): a is string => typeof a === 'string').map(a => a.trim().slice(0, 100)).filter(Boolean).slice(0, 50) : []
   // A day ("2026-11-28") is kept at noon UTC, so it's the same day in every community's time zone

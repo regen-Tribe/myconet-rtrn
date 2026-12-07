@@ -42,7 +42,7 @@ export function NewTaskModal({ defaultCircle, onClose, onAdded }: {
       setSaving(false)
       return
     }
-    onAdded(data.id as string)
+    onAdded(data.id)
   }
 
   const label: React.CSSProperties = { display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', marginBottom: 6 }

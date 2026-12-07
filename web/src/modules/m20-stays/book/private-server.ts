@@ -3,7 +3,6 @@
  * Everything here runs with the service role, after the token has been checked; it shows only what the people on
  * the stay entered themselves (anyone holding the link can open it).
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { appUrl, sendStayMessage } from '../lib/mail'
 import { toGuest } from '../lib/messages'
 import { claimOnFirstOpen, issueLink, logStay, openByToken } from '../lib/server'
@@ -17,6 +16,7 @@ import { vatSay } from '../lib/money'
 import { stayPrice, type PricedRoom } from '../lib/work-trade'
 import type { BookValues } from './BookFlow'
 import type { FinishExtras } from './FinishFlow'
+import type { Db } from '@/core/types/database'
 
 export interface PrivateView {
   stay: StayRow
@@ -33,7 +33,7 @@ export interface PrivateView {
   guestType: string | null
 }
 
-export async function openPrivate(service: SupabaseClient, token: string): Promise<PrivateView | null> {
+export async function openPrivate(service: Db, token: string): Promise<PrivateView | null> {
   const opened = await openByToken(service, token)
   if (!opened) return null
   const { stay, person, firstOpen } = opened
@@ -61,7 +61,7 @@ export async function openPrivate(service: SupabaseClient, token: string): Promi
   return privateView(service, stay.id, person.id)
 }
 
-export async function inviteCompanions(service: SupabaseClient, stay: StayRow, booker: StayPersonRow) {
+export async function inviteCompanions(service: Db, stay: StayRow, booker: StayPersonRow) {
   const { data: others } = await service.from('stay_people').select('*').eq('stay_id', stay.id).eq('is_booker', false).eq('is_child', false).is('link_sent_at', null)
   for (const o of (others ?? []) as StayPersonRow[]) {
     if (!o.email) continue
@@ -70,7 +70,7 @@ export async function inviteCompanions(service: SupabaseClient, stay: StayRow, b
   }
 }
 
-export async function privateView(service: SupabaseClient, stayId: string, personId: string): Promise<PrivateView | null> {
+export async function privateView(service: Db, stayId: string, personId: string): Promise<PrivateView | null> {
   const { data: stay } = await service.from('stays').select('*').eq('id', stayId).maybeSingle()
   const { data: me } = await service.from('stay_people').select('*').eq('id', personId).maybeSingle()
   if (!stay || !me) return null
@@ -111,7 +111,7 @@ export async function privateView(service: SupabaseClient, stayId: string, perso
 }
 
 /** What Finish booking needs: the values and agreements to agree to, the payment details, whether they have an account */
-export async function finishExtras(service: SupabaseClient, v: PrivateView, rooms: (PricedRoom & { id: string })[] = []): Promise<FinishExtras> {
+export async function finishExtras(service: Db, v: PrivateView, rooms: (PricedRoom & { id: string })[] = []): Promise<FinishExtras> {
   // The place's price for these dates and what work-trade takes off (lib/work-trade.ts), as the wizard and the page show it
   const room = rooms.find(r => r.id === v.stay.item_id) ?? null
   const est = stayPrice(room, rooms, v.people.filter(p => !p.is_child).length || 1, v.stay.check_in, v.stay.check_out, v.stay.hours_per_week, { guestType: v.guestType })

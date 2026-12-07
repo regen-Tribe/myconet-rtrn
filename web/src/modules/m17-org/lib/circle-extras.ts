@@ -3,10 +3,10 @@
  * open tasks, its coming meetings (calendar events tagged with the circle), its meeting notes, and its roles and
  * guides (the notes people keep in the circle's folder of the second brain). RLS decides what each person sees.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { listPaths, readFile, secondBrainOn } from '@/modules/m18-meetings/lib/second-brain'
 import { kindOf, linkedOrder, parseGuide, roleOf, splitSections, summaryOf, type GuideKind } from './guides'
 import { guideViewer, mayReadGuide } from './guide-access'
+import type { Db } from '@/core/types/database'
 
 export type CircleTask = {
   id: string; title: string; status: string; due_date: string | null; circle: string | null
@@ -56,13 +56,13 @@ export type CircleExtras = {
 const clean = (p: string) => p.replace(/^\/+|\/+$/g, '')
 
 /** The circle's folder in the second brain: circles.brain_folder, else its slug */
-export async function circleFolderOf(supabase: SupabaseClient, slug: string): Promise<string> {
+export async function circleFolderOf(supabase: Db, slug: string): Promise<string> {
   const { data } = await supabase.from('circles').select('brain_folder').eq('slug', slug).maybeSingle()
   return clean((data?.brain_folder as string | null) || slug)
 }
 
 /** Every circle's folder, to open links between notes in the portal */
-export async function circleFolders(supabase: SupabaseClient): Promise<{ slug: string; folder: string }[]> {
+export async function circleFolders(supabase: Db): Promise<{ slug: string; folder: string }[]> {
   const { data } = await supabase.from('circles').select('slug, brain_folder')
   return (data ?? []).map(r => ({ slug: r.slug as string, folder: clean((r.brain_folder as string | null) || (r.slug as string)) }))
 }
@@ -131,7 +131,7 @@ export async function loadRoles(folder: string, paths: string[], viewer: { isLea
     .sort((a, b) => size(b) - size(a) || a.title.localeCompare(b.title))
 }
 
-export async function loadCircleExtras(supabase: SupabaseClient, opts: { signedIn: boolean; canReadGuides: boolean; peopleIds: string[]; openCircle: string | null }): Promise<CircleExtras> {
+export async function loadCircleExtras(supabase: Db, opts: { signedIn: boolean; canReadGuides: boolean; peopleIds: string[]; openCircle: string | null }): Promise<CircleExtras> {
   const now = new Date().toISOString()
   const [av, tasks, events, meetings] = await Promise.all([
     opts.peopleIds.length ? supabase.from('user_profiles').select('id, avatar_url').in('id', opts.peopleIds) : Promise.resolve({ data: [] as any[] }),

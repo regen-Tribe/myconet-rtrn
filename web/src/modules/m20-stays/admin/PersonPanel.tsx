@@ -33,6 +33,7 @@ import { EVENT_LABEL, eventBody } from '../lib/event-words'
 import { apprenticePerMonth, foodPerDay, isApprentice, workTradeLength, workTradeOf } from '../lib/work-trade'
 import { COL_LABEL, cell, type Col } from './SheetTable'
 import { NO_WORK_TRADE, rowStatus } from './status-ui'
+import { fmtDate } from '@/core/lib/format'
 
 const DAILY: Record<string, string> = { no: 'No', part_time: 'Yes, part-time', full_time: 'Yes, full-time' }
 const EVENT = EVENT_LABEL
@@ -118,9 +119,7 @@ export function PersonPanel({ r, ctx, stayId, decide = false, onClose }: { r: Co
 /** "8 Mar, 14:05", with the year when it isn't this year ("8 Mar 2025, 14:05"), in the community's time zone like the
  *  stay page's Log (the browser's own zone showed 13:00 here for what the stay page showed as 06:00: live check, 4 Dec) */
 function logWhen(iso: string): string {
-  const t = new Date(iso)
-  const other = t.getFullYear() !== new Date().getFullYear()
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', ...(other ? { year: 'numeric' } : {}), hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: COMMUNITY_TZ }).format(t)
+  return fmtDate(iso, 'dayTime', { timeZone: COMMUNITY_TZ, yearIfOther: true })
 }
 
 /** Another stay wants this place on some of the same nights (lib/clash.ts, the stay page's rule): "Already booked 30 Nov –

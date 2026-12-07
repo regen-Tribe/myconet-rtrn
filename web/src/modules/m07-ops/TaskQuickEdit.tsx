@@ -60,7 +60,7 @@ export function TaskQuickEdit({ task, people, projectOptions, teams: teamsIn, on
 
   async function reload(): Promise<EditableTask | null> {
     const { data } = await createClient().from('deliverables').select(EDITABLE_SELECT).eq('id', t.id).maybeSingle()
-    return data ? { ...t, ...(data as Partial<EditableTask>) } : null
+    return data ? { ...t, ...(data) } : null
   }
   async function askAssistant() {
     const instruction = said.trim()
@@ -117,10 +117,10 @@ export function TaskQuickEdit({ task, people, projectOptions, teams: teamsIn, on
     setBusy(false)
     if (e || !data?.length) { setError(e?.message ?? 'The database didn’t allow this change for your account.'); return false }
     if (t.needs_review) setConfirmed(true)
-    const next = { ...t, ...(data[0] as Partial<EditableTask>) }
+    const next = { ...t, ...(data[0]) }
     setT(next); onSaved?.(next)
     // The board moves the card at once
-    emitTaskChange({ kind: 'saved', task: { id: t.id, ...(data[0] as object), needs_review: false } as unknown as import('./types').Deliverable })
+    emitTaskChange({ kind: 'saved', task: { id: t.id, ...(data[0]), needs_review: false } as unknown as import('./types').Deliverable })
     return true
   }
   // The name saves when you leave the box (Oscar: "edit the name of the task that is being suggested"); it can't be empty
@@ -152,7 +152,7 @@ export function TaskQuickEdit({ task, people, projectOptions, teams: teamsIn, on
       .select('id, name, circle').single()
     setBusy(false)
     if (e || !data) { setError(e?.code === '42501' ? 'Only admins and this circle’s leads can add subcircles.' : e?.message ?? 'The subcircle wasn’t made.'); return }
-    const made = data as TaskTeamOption
+    const made = data
     setAdded(prev => [...prev, made]); onTeamAdded?.(made)
     setNaming(false); setSubName('')
     await place('team_id', made.id, [made])

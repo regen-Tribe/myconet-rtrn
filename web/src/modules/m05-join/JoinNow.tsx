@@ -16,6 +16,7 @@ import './join-now.css'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { accountFromStay, knownGuest, type KnownGuest } from '@/modules/m20-stays/lib/known-guest'
 import { CHOOSE_SHARED, PRIVATE, SHOW_ME_LABEL, SHOWN, WHO_SEES_LINE } from '@/core/lib/who-sees'
+import type { TablesUpdate } from '@/core/types/database'
 
 /**
  * The first onboarding with "joinAtOnce" (Sonia, 28 Nov 2026; design/decisions.md #107, the Miro board's blue row):
@@ -176,7 +177,7 @@ export default function JoinNow({ userId, role, profile, email, inviter, banner,
   }
 
   /** Saves this screen's answer to the person's own profile, then moves on */
-  async function save(patch: Record<string, unknown>, then: () => void | Promise<void>) {
+  async function save(patch: TablesUpdate<'user_profiles'>, then: () => void | Promise<void>) {
     setError('')
     if (preview || !userId) { await then(); return }
     setBusy(true)

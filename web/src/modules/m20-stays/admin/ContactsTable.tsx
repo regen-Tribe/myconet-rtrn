@@ -31,6 +31,7 @@ import { SheetTable, type GroupBy } from './SheetTable'
 import { showPhone } from '../book/PhoneField'
 import { StatusPill } from './StatusPill'
 import '../contacts.css'
+import { fmtDate } from '@/core/lib/format'
 
 const NEEDS: Record<Needs, string> = { new: 'New request', payment: 'Payment to check', overdue: 'Next step late', link: 'Link not opened', missing: 'Missing items', deposit: 'No deposit, arriving soon' }
 const ACCOUNT: Record<Account, string> = { none: 'Link not opened', guest: 'Guest', account: 'Has an account', shown: 'Shown to members' }
@@ -170,7 +171,7 @@ export function ContactsTable({ rows: all, access, today, everyone, meetLink, ho
           <option value="">any</option>{GUEST_TYPES.map(t => <option key={t} value={t}>{GUEST_TYPE_LABEL[t]}</option>)}
         </select></label>
         <label>Arrival in <select className="v4-select" value={month} onChange={e => setMonth(e.target.value)}>
-          <option value="">any month</option>{months.map(m => <option key={m} value={m}>{new Date(`${m}-01T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</option>)}
+          <option value="">any month</option>{months.map(m => <option key={m} value={m}>{fmtDate(`${m}-01T12:00:00Z`, 'monthLongYear', { timeZone: 'UTC' })}</option>)}
         </select></label>
         {sheet && <label>Group by <select className="v4-select" value={groupBy} onChange={e => storeGroup(e.target.value)}>
           <option value="">nothing</option><option value="status">status</option><option value="type">type</option><option value="month">arrival month</option>

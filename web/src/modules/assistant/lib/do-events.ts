@@ -9,11 +9,11 @@
  * Then its Google copy is brought in step (m14-events/lib/google-push.ts), as the Calendar does. Times are the
  * community's time zone (COMMUNITY_TIME_ZONE). Undo puts the old values back, again as the person.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { isFullMember } from '@/core/lib/roles'
 import { canEditEvent } from '@/modules/m14-events/lib/permissions'
 import { pushEventToGoogle } from '@/modules/m14-events/lib/google-push'
 import type { Me } from './do-actions'
+import type { Db, TablesUpdate } from '@/core/types/database'
 
 const TZ = () => process.env.COMMUNITY_TIME_ZONE || 'UTC'
 const DAY = 86_400_000
@@ -67,7 +67,7 @@ const toRef = (e: Record<string, unknown>): EventRef => ({
  * The events a request can mean: a week back to two months ahead, daily ones only for the next week (there
  * are hundreds), and the one open on screen wherever it is. Board tasks on the calendar are changed as tasks.
  */
-export async function loadEventRefs(admin: SupabaseClient, openId?: string | null): Promise<EventRef[]> {
+export async function loadEventRefs(admin: Db, openId?: string | null): Promise<EventRef[]> {
   const now = Date.now()
   const { data } = await admin.from('events').select(REF_COLS).neq('kind', 'task')
     .gte('starts_at', new Date(now - 7 * DAY).toISOString()).lte('starts_at', new Date(now + 60 * DAY).toISOString())
@@ -133,9 +133,9 @@ export function checkEvent(raw: { kind?: unknown; event?: unknown; set?: unknown
 interface Row { id: string; title: string; description: string | null; location: string | null; online_url: string | null; notes: string | null; starts_at: string; ends_at: string | null; all_day: boolean; created_by: string; circle: string | null; feed_id: string | null }
 const ROW_COLS = 'id, title, description, location, online_url, notes, starts_at, ends_at, all_day, created_by, circle, feed_id'
 
-async function row(admin: SupabaseClient, id: string): Promise<Row | null> {
+async function row(admin: Db, id: string): Promise<Row | null> {
   const { data } = await admin.from('events').select(ROW_COLS).eq('id', id).maybeSingle()
-  return (data as Row | null) ?? null
+  return (data) ?? null
 }
 
 /** The new start, end and all-day from the change, or null when the time doesn't change */
@@ -165,7 +165,7 @@ function newTimes(r: Row, s: EventSet): { starts_at: string; ends_at: string | n
 }
 
 /** Why this person can't make the change, or null (the card says it before they confirm) */
-export async function eventBlocked(admin: SupabaseClient, a: EventAction, me: Me): Promise<string | null> {
+export async function eventBlocked(admin: Db, a: EventAction, me: Me): Promise<string | null> {
   const r = await row(admin, a.event)
   if (!r) return 'That event is gone.'
   const fields = FIELD_KEYS.filter(k => k in a.set)
@@ -177,7 +177,7 @@ export async function eventBlocked(admin: SupabaseClient, a: EventAction, me: Me
   return t && 'error' in t ? t.error : null
 }
 
-export async function describeEvent(admin: SupabaseClient, a: EventAction): Promise<string | null> {
+export async function describeEvent(admin: Db, a: EventAction): Promise<string | null> {
   const r = await row(admin, a.event)
   if (!r) return null
   const lines: string[] = []
@@ -197,7 +197,7 @@ export async function describeEvent(admin: SupabaseClient, a: EventAction): Prom
 export interface EventUndo { id: string; times?: { starts_at: string; ends_at: string | null; all_day: boolean }; fields?: Record<string, string | null>; notes?: string | null }
 
 /** Makes the change with the person's own session; the database decides. Then Google follows. */
-export async function executeEvent(admin: SupabaseClient, mine: SupabaseClient, a: EventAction, me: Me, origin: string): Promise<{ undo: EventUndo | null; error?: string; google?: string }> {
+export async function executeEvent(admin: Db, mine: Db, a: EventAction, me: Me, origin: string): Promise<{ undo: EventUndo | null; error?: string; google?: string }> {
   const r = await row(admin, a.event)
   if (!r) return { undo: null, error: 'It’s gone.' }
   const undo: EventUndo = { id: r.id }
@@ -217,7 +217,7 @@ export async function executeEvent(admin: SupabaseClient, mine: SupabaseClient, 
   const cols = Object.fromEntries(FIELD_KEYS.filter(k => k in a.set && !r.feed_id).map(k => [COLUMN[k], a.set[k] ?? null]))
   if (Object.keys(cols).length) {
     // RLS refuses silently (no rows back), so ask for the row
-    const { data, error: e } = await mine.from('events').update(cols).eq('id', r.id).select('id')
+    const { data, error: e } = await mine.from('events').update(cols as TablesUpdate<'events'>).eq('id', r.id).select('id')
     if (e || !data?.length) error = e && e.code !== '42501' ? e.message : 'Only its host, an admin, or a lead of its circle can change its details.'
     else undo.fields = Object.fromEntries(Object.keys(cols).map(c => [c, r[c as keyof Row] as string | null]))
   }
@@ -227,9 +227,9 @@ export async function executeEvent(admin: SupabaseClient, mine: SupabaseClient, 
 }
 
 /** Puts an event change back, again as the person, and brings Google in step */
-export async function undoEvent(mine: SupabaseClient, userId: string, u: EventUndo, origin: string) {
+export async function undoEvent(mine: Db, userId: string, u: EventUndo, origin: string) {
   if (u.fields) {
-    const { data, error } = await mine.from('events').update(u.fields).eq('id', u.id).select('id')
+    const { data, error } = await mine.from('events').update(u.fields as TablesUpdate<'events'>).eq('id', u.id).select('id')
     if (error || !data?.length) throw new Error(error?.message ?? 'You can’t change this event’s details.')
   }
   if ('notes' in u) {

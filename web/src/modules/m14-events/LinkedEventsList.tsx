@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import type { CalendarEvent } from './types'
-import { fmtEventWhen, isPast } from './lib/calendar'
+import { fmtEventWhen, isPast, wallNow } from './lib/calendar'
 import { KIND_META } from './lib/permissions'
 import { eventColor } from './CalendarViews'
 
@@ -25,9 +25,9 @@ export function LinkedEventsList({
   emptyText?: string
   hideWhenEmpty?: boolean
 }) {
-  // Times are formatted in the viewer's zone, so wait for mount
+  // Times are the community's; wait for mount (the server renders in UTC)
   const [now, setNow] = useState<Date | null>(null)
-  useEffect(() => setNow(new Date()), [])
+  useEffect(() => setNow(wallNow()), [])
   const upcoming = now ? events.filter(e => !isPast(e, now)).slice(0, limit) : []
 
   if (hideWhenEmpty && !addHref && events.length === 0) return null

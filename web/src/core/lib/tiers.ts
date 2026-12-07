@@ -1,5 +1,6 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { MEMBER_TIERS } from './instance'
+import { fmtDate } from '@/core/lib/format'
+import type { Db } from '@/core/types/database'
 
 /**
  * Member tiers (supabase/migrations/20270108000000_member_tiers.sql; Sonia, 28 Nov 2026). Where someone is, read
@@ -31,16 +32,16 @@ export type OnSitePerson = {
 }
 
 /** The two numbers anyone may see, visitors too. Null when the tiers are off. */
-export async function loadTierCounts(supabase: SupabaseClient): Promise<TierCounts | null> {
+export async function loadTierCounts(supabase: Db): Promise<TierCounts | null> {
   if (!MEMBER_TIERS) return null
   const { data, error } = await supabase.rpc('tier_counts')
-  const row = (Array.isArray(data) ? data[0] : data) as { on_site: number; members: number } | null
+  const row = (Array.isArray(data) ? data[0] : data)
   if (error || !row) return null
   return { onSite: row.on_site, members: row.members }
 }
 
 /** Your own tier. Null when signed out or the tiers are off. */
-export async function loadMyTier(supabase: SupabaseClient, userId: string | null): Promise<MyTier | null> {
+export async function loadMyTier(supabase: Db, userId: string | null): Promise<MyTier | null> {
   if (!MEMBER_TIERS || !userId) return null
   const { data, error } = await supabase.rpc('my_tier')
   const row = (Array.isArray(data) ? data[0] : data) as { tier: Tier; until: string | null; next_arrival: string | null } | null
@@ -49,11 +50,11 @@ export async function loadMyTier(supabase: SupabaseClient, userId: string | null
 }
 
 /** Who is on site now, as far as you may know (nobody, for explorers, guests and visitors) */
-export async function loadOnSite(supabase: SupabaseClient, userId: string | null): Promise<OnSitePerson[]> {
+export async function loadOnSite(supabase: Db, userId: string | null): Promise<OnSitePerson[]> {
   if (!MEMBER_TIERS || !userId) return []
   const { data, error } = await supabase.rpc('people_on_site')
   if (error) return []
-  return ((data ?? []) as { id: string | null; first_name: string | null; last_name: string | null; avatar_url: string | null; username: string | null; shown: boolean; is_me: boolean }[])
+  return ((data ?? []))
     .map(p => ({
       id: p.id, avatar: p.avatar_url, username: p.username, shown: p.shown, you: p.is_me,
       name: [p.first_name, p.last_name].filter(Boolean).join(' ') || 'Someone',
@@ -62,15 +63,15 @@ export async function loadOnSite(supabase: SupabaseClient, userId: string | null
 }
 
 /** "Stayed at <community>: Mar–May 2026 · Jan 2027" for a profile, as far as you may see it. Empty when none. */
-export async function loadStayedLine(supabase: SupabaseClient, profileId: string): Promise<{ line: string; nowHere: boolean } | null> {
+export async function loadStayedLine(supabase: Db, profileId: string): Promise<{ line: string; nowHere: boolean } | null> {
   if (!MEMBER_TIERS) return null
   const { data, error } = await supabase.rpc('stayed_months', { p_profile: profileId })
-  const rows = (error ? [] : data ?? []) as { from_month: string; to_month: string; now_here: boolean }[]
+  const rows = (error ? [] : data ?? [])
   if (!rows.length) return null
   return { line: rows.map(r => monthSpan(r.from_month, r.to_month)).join(' · '), nowHere: rows.some(r => r.now_here) }
 }
 
-const MONTH = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })
+const MONTH = (iso: string) => fmtDate(`${iso}T12:00:00Z`, 'month', { timeZone: 'UTC' })
 const YEAR = (iso: string) => iso.slice(0, 4)
 
 /** Mar 2026 · Mar–May 2026 · Nov 2026–Jan 2027 */
@@ -81,7 +82,7 @@ export function monthSpan(from: string, to: string): string {
 }
 
 /** 12 Jan */
-export const dayMonth = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+export const dayMonth = (iso: string) => fmtDate(`${iso}T12:00:00Z`, 'day', { timeZone: 'UTC' })
 
 /** Where you stand, in one sentence for the Dashboard: "You're on site until 12 Jan." */
 export function standingLine(t: MyTier, community: string): string {

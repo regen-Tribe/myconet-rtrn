@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/core/lib/supabase/client'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import AdminTabs from '@/modules/admin/AdminTabs'
+import { fmtDate } from '@/core/lib/format'
 
 /**
  * Admin › Questions: everything people asked the portal assistant. Questions the
@@ -101,7 +102,7 @@ export default function QuestionsAdminClient({ initial }: { initial: QuestionRow
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14.5, fontWeight: 600, lineHeight: 1.4 }}>{r.question}</div>
                   <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 3 }}>
-                    {r.asker ? <>{r.asker.name} <span style={{ color: 'var(--ink-4)' }}>@{r.asker.username}</span></> : 'Visitor'} · {new Date(r.created_at).toLocaleString()}
+                    {r.asker ? <>{r.asker.name} <span style={{ color: 'var(--ink-4)' }}>@{r.asker.username}</span></> : 'Visitor'} · {fmtDate(r.created_at, 'yearTime')}
                     {r.admin_note && <> · <InlineIcon name="file" />{r.admin_note}</>}
                   </div>
                 </div>

@@ -18,9 +18,9 @@ import type { Ctx } from './ContactsTable'
 import type { DayRow, dayRows } from './ComingGoing'
 import type { Stage } from '../lib/stages'
 import { PersonPanel } from './PersonPanel'
+import { fmtDate } from '@/core/lib/format'
 
-const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const weekday = (d: string) => WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDay()]
+const weekday = (d: string) => fmtDate(d, 'dow')
 
 /** How long Undo stays on screen after Arrived */
 const UNDO_MS = 8000

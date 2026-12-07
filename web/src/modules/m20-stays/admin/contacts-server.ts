@@ -4,7 +4,6 @@
  * "Everyone" also the portal's people who have no stay. Server only, after requireStaysTeam(): it reads what the
  * team may read with their own session, plus the sign-in list (service role, one call) to tell who has an account.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { startMonth } from '../lib/show'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { balanceDue, chargesTotal } from '../lib/deal'
@@ -20,6 +19,7 @@ import { clashMap, type Clash } from '../lib/clash'
 import { statusOf, type Stage, type Status } from '../lib/stages'
 import type { StayEventRow, StayPaymentRow, StayRow } from '../lib/types'
 import type { StaysData } from './admin-server'
+import type { Db } from '@/core/types/database'
 
 export type Account = 'guest' | 'account' | 'shown' | 'none'
 export type Needs = 'new' | 'payment' | 'overdue' | 'link' | 'missing' | 'deposit'
@@ -111,7 +111,7 @@ export interface ContactRow {
 const EVENT = EVENT_LABEL
 const OPEN: Stage[] = ['new', 'talking', 'call_booked', 'waiting_list', 'confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site']
 
-export async function loadContacts(supabase: SupabaseClient, data: StaysData, everyone: boolean): Promise<ContactRow[]> {
+export async function loadContacts(supabase: Db, data: StaysData, everyone: boolean): Promise<ContactRow[]> {
   const today = todayKey()
   const stayIds = data.stays.map(s => s.id)
   // The stay page's rule (lib/clash.ts): same place, same nights, asking or booked, not a room shared on purpose

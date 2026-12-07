@@ -7,6 +7,7 @@
 import { isAdmin, isJoiningOrAbove } from '@/core/lib/roles'
 import type { IconName } from '@/core/components/v4/icons'
 import type { Booking, BookingCategory, BookingItem, BookingStatus, PersonLite } from '../types'
+import { fmtDate, plural } from '@/core/lib/format'
 
 export const CATEGORIES: BookingCategory[] = ['accommodation', 'tools', 'spaces']
 
@@ -86,15 +87,15 @@ export function personFullName(p: PersonLite | null): string {
 }
 
 // Day before month, 24-hour clock: the same way the rest of the portal writes dates (m20-stays/lib/show)
-const day = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
-const time = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const day = (d: Date) => fmtDate(d, 'weekday')
+const time = (d: Date) => fmtDate(d, 'time')
 
 /** "Thu 5 Nov → Sun 8 Nov · 3 nights" or "Thu 5 Nov · 14:00 – 17:00". Local time — call after mount. */
 export function fmtBookingRange(b: Pick<Booking, 'starts_at' | 'ends_at'>, category: BookingCategory): string {
   const s = new Date(b.starts_at), e = new Date(b.ends_at)
   if (CATEGORY_META[category].unit === 'night') {
     const nights = Math.max(1, Math.round((e.getTime() - s.getTime()) / 86400000))
-    return `${day(s)} → ${day(e)} · ${nights} night${nights === 1 ? '' : 's'}`
+    return `${day(s)} → ${day(e)} · ${plural(nights, 'night')}`
   }
   return s.toDateString() === e.toDateString()
     ? `${day(s)} · ${time(s)} – ${time(e)}`

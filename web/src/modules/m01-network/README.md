@@ -24,6 +24,9 @@ Profile-based member discovery with AI-powered compatibility matching. Members p
 | `OffersPage.tsx` | CRUD interface for user's skill/resource offers |
 | `SeeksPage.tsx` | CRUD interface for user's help requests |
 | `ProfilePage.tsx` | User's own profile view (avatar upload, tabs) |
+| `ProfileWizard.tsx` | Edit profile (`/profile/edit`, whose `page.tsx` re-exports it): the tabs, each with its eye and Save |
+| `ProfileFormParts.tsx` | Edit profile's small inputs: tags, value chips, OCEAN slider, a field, an offer or request card |
+| `lib/profile-form.ts` | Edit profile's tabs, choices (MBTI, zodiac, offer categories …), form shape and completion |
 | `lib/match-score.ts` | **Core matching algorithm** — scores two bios across skills, interests, OCEAN, and MBTI |
 
 ## Match scoring

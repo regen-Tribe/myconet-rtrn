@@ -9,6 +9,7 @@ import { menuGroups } from '@/core/lib/nav'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { ASK_EVENT } from '@/modules/assistant/AssistantChat'
 import { LISTED } from '@/core/lib/listed'
+import { fmtDate } from '@/core/lib/format'
 
 /**
  * Top bar search: pages, members, projects, proposals, events and circles, each
@@ -78,7 +79,7 @@ export default function TopBarSearch() {
         ...(members.data ?? []).map(m => ({ group: 'Members', label: m.first_name || m.username, detail: m.headline ?? `@${m.username}`, href: `/u/${m.username}` })),
         ...(projects.data ?? []).map(p => ({ group: 'Tasks', label: p.title, detail: p.status?.replace('_', ' '), href: `/operations/${p.id}` })),
         ...(proposals.data ?? []).map(p => ({ group: 'Proposals', label: p.title, detail: p.status, href: '/governance' })),
-        ...(events.data ?? []).map(e => ({ group: 'Calendar', label: e.title, detail: new Date(e.starts_at).toLocaleDateString(), href: `/calendar?event=${e.id}` })),
+        ...(events.data ?? []).map(e => ({ group: 'Calendar', label: e.title, detail: fmtDate(e.starts_at, 'weekday', { yearIfOther: true }), href: `/calendar?event=${e.id}` })),
       ])
     }, 200)
     return () => { cancelled = true; clearTimeout(t) }

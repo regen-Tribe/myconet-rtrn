@@ -2,8 +2,8 @@
  * The public booking link makes profiles and sends emails, so it is guarded (proposal › End to end):
  * Cloudflare Turnstile (when the community set it up) and limits per email and per address. Server only.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { STAY_SETTINGS } from './config'
+import type { Db } from '@/core/types/database'
 
 const LIMITS = {
   request: { ipHour: 5, ipDay: 15, emailDay: 3 },
@@ -43,7 +43,7 @@ export async function turnstileOk(token: unknown, ip: string): Promise<boolean> 
 }
 
 /** Counts this request against the limits and records it. Returns words for the person when they're over */
-export async function withinLimits(service: SupabaseClient, kind: 'request' | 'lost_link', ip: string, email: string | null): Promise<string | null> {
+export async function withinLimits(service: Db, kind: 'request' | 'lost_link', ip: string, email: string | null): Promise<string | null> {
   const L = LIMITS[kind]
   const ipHash = ip ? await sha(`ip:${ip}`) : null
   const emailHash = email ? await sha(`email:${email.trim().toLowerCase()}`) : null

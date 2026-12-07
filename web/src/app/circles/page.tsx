@@ -67,8 +67,8 @@ export default async function OrgPage({ searchParams }: { searchParams: Promise<
       directory={directory}
       people={people}
       joinRequests={joinRequests}
-      projects={(((await supabase.from('projects').select('id, title, status, circle').in('status', ['pending', 'backlog', 'in_progress', 'review', 'paused']).order('title')).data ?? []) as { id: string; title: string; status: string; circle: string | null }[])}
-      teamProjects={((await supabase.from('projects').select('id, title, team_id').not('team_id', 'is', null).in('status', ['pending', 'backlog', 'in_progress', 'review'])).data ?? []) as { id: string; title: string; team_id: string }[]}
+      projects={(((await supabase.from('projects').select('id, title, status, circle').in('status', ['pending', 'backlog', 'in_progress', 'review', 'paused']).order('title')).data ?? []))}
+      teamProjects={((await supabase.from('projects').select('id, title, team_id').not('team_id', 'is', null).in('status', ['pending', 'backlog', 'in_progress', 'review'])).data ?? [])}
       userId={user?.id ?? null}
       role={role}
       leadCircles={leadCircles}

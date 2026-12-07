@@ -6,9 +6,10 @@ import { createClient } from '@/core/lib/supabase/client'
 import { ModalShell } from '@/core/components/ModalShell'
 import type { CalendarEvent, EventKind } from './types'
 import type { PhotoEvent } from '@/app/api/events/photo/route'
-import { addDays, sameDay, startOfDay, startOfWeek, WEEK_LABELS } from './lib/calendar'
+import { addDays, fromWall, sameDay, startOfDay, startOfWeek, wall, wallNow, WEEK_LABELS } from './lib/calendar'
 import { canCreateKind, EVENT_KINDS, KIND_META } from './lib/permissions'
 import { EVENT_SELECT, toEvent } from './lib/queries'
+import { plural } from '@/core/lib/format'
 
 /**
  * Add events from a photo of the schedule board: the AI reads the board (/api/events/photo),
@@ -55,7 +56,7 @@ export function PhotoImportModal({ events, role, userId, circleNames, onClose, o
   const supabase = createClient()
   const [week, setWeek] = useState(() => {
     // The coming week: today if it's Monday, else next Monday
-    const today = startOfDay(new Date())
+    const today = startOfDay(wallNow())
     const monday = startOfWeek(today)
     return dateInput(sameDay(monday, today) ? monday : addDays(monday, 7))
   })
@@ -72,7 +73,7 @@ export function PhotoImportModal({ events, role, userId, circleNames, onClose, o
 
   const monday = useMemo(() => { const [y, m, d] = week.split('-').map(Number); return new Date(y, m - 1, d) }, [week])
   const weekEvents = useMemo(() => events.filter(e => {
-    const s = new Date(e.starts_at)
+    const s = wall(e.starts_at)
     return s >= monday && s < addDays(monday, 7)
   }), [events, monday])
 
@@ -88,7 +89,7 @@ export function PhotoImportModal({ events, role, userId, circleNames, onClose, o
     const day = addDays(monday, DAY_CODES.indexOf(r.day))
     const w = words(r.title)
     const hit = weekEvents.find(e => {
-      const s = new Date(e.starts_at)
+      const s = wall(e.starts_at)
       if (!sameDay(s, day)) return false
       const sameStart = `${String(s.getHours()).padStart(2, '0')}:${String(s.getMinutes()).padStart(2, '0')}` === r.start
       return [...words(e.title)].some(x => w.has(x)) || (sameStart && w.size === 0)
@@ -142,7 +143,7 @@ export function PhotoImportModal({ events, role, userId, circleNames, onClose, o
       if (ends && ends <= starts) ends = null
       return {
         title: r.title.trim(), description: r.host ? `With ${r.host}.` : null, location: r.location?.trim() || null,
-        starts_at: starts.toISOString(), ends_at: ends?.toISOString() ?? null, all_day: false,
+        starts_at: fromWall(starts).toISOString(), ends_at: ends ? fromWall(ends).toISOString() : null, all_day: false,
         kind, is_public: isPublic, created_by: userId,
       }
     })
@@ -163,7 +164,7 @@ export function PhotoImportModal({ events, role, userId, circleNames, onClose, o
       } catch { /* the event is posted; Google just missed this one */ }
     }
     setBusy(null); setProgress('')
-    onAdded(added, `Added ${added.length} event${added.length === 1 ? '' : 's'}${inGoogle ? `, ${inGoogle === added.length ? 'and' : `${inGoogle} of them`} to Google Calendar` : ''}`)
+    onAdded(added, `Added ${plural(added.length, 'event')}${inGoogle ? `, ${inGoogle === added.length ? 'and' : `${inGoogle} of them`} to Google Calendar` : ''}`)
   }
 
   const kinds = EVENT_KINDS.filter(k => k !== 'task' && canCreateKind(k, role))
@@ -243,7 +244,7 @@ export function PhotoImportModal({ events, role, userId, circleNames, onClose, o
           {error && <p style={{ fontSize: 13, color: 'var(--danger, #dc2626)', margin: 0 }}>{error}</p>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button onClick={add} disabled={!!busy || !ticked} style={{ ...primaryBtn, opacity: busy || !ticked ? 0.6 : 1 }}>
-              {busy === 'add' ? 'Adding…' : `Add ${ticked} event${ticked === 1 ? '' : 's'}`}
+              {busy === 'add' ? 'Adding…' : `Add ${plural(ticked, 'event')}`}
             </button>
             <button onClick={() => { setRows(null); setError('') }} disabled={!!busy} style={{ ...primaryBtn, background: 'var(--surface)', color: 'var(--ink-2)', border: '1px solid var(--rule)' }}>
               Back to the photo

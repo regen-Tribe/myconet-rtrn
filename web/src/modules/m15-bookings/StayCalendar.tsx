@@ -10,12 +10,13 @@ import { useMemo, useState } from 'react'
 import { Icon } from '@/core/components/v4'
 import { localDateInput } from './lib/inventory'
 import './stay-calendar.css'
+import { fmtDate } from '@/core/lib/format'
 
 export interface TakenStay { starts_at: string; ends_at: string; mine?: boolean }
 
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
 const dateOf = (key: string) => new Date(`${key}T00:00`)
-const longDay = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+const longDay = (d: Date) => fmtDate(d, 'long')
 
 /** Every night each stay holds, as local "YYYY-MM-DD" keys (the date of the evening). */
 function takenNights(stays: TakenStay[], from: Date): { taken: Set<string>; mine: Set<string> } {
@@ -78,8 +79,8 @@ export function StayCalendar({ stays, today, checkIn, checkOut, onChange }: {
     const lead = (first.getDay() + 6) % 7 // Monday first
     return (
       <div className={`stay-cal__month${n ? ' stay-cal__month--second' : ''}`} key={n}>
-        <div className="stay-cal__title">{first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</div>
-        <div className="stay-cal__grid" role="grid" aria-label={first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}>
+        <div className="stay-cal__title">{fmtDate(first, 'monthLongYear')}</div>
+        <div className="stay-cal__grid" role="grid" aria-label={fmtDate(first, 'monthLongYear')}>
           {WEEKDAYS.map(w => <span key={w} className="stay-cal__wd" aria-hidden="true">{w}</span>)}
           {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />)}
           {Array.from({ length: days }, (_, i) => {

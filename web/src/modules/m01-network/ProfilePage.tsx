@@ -11,6 +11,7 @@ import { AvatarCropper } from '@/core/components/AvatarCropper'
 import { uploadAvatarBlob } from '@/core/lib/avatar'
 import { modLabel } from '@/core/lib/module-label'
 import { SIGNED_IN_PROFILE_COLUMNS, profileDetailsOf } from '@/core/lib/public-profile'
+import { fmtDate } from '@/core/lib/format'
 
 const OCEAN_LABELS = [
   { key: 'openness',          label: 'Openness' },
@@ -113,7 +114,7 @@ export default function NetworkProfilePage() {
         supabase.from('user_requests').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
       ])
 
-      setProfile(p.data ? { ...(p.data as Record<string, any>), ...(await profileDetailsOf(supabase, user.id)) } as any : null)
+      setProfile(p.data ? { ...(p.data), ...(await profileDetailsOf(supabase, user.id)) } as any : null)
       setAvatarUrl(p.data?.avatar_url ?? null)
       setBio(b.data)
       setOffers(o.data ?? [])
@@ -504,9 +505,9 @@ export default function NetworkProfilePage() {
                     <div style={{ fontFamily: 'var(--display)', fontSize: 14, fontWeight: 600, color: 'var(--ink)', marginBottom: 3 }}>{t.location}</div>
                     {(t.startDate || t.endDate) && (
                       <div style={{ fontSize: 12.5, color: 'var(--ink-4)', marginBottom: t.notes ? 4 : 0 }}>
-                        {t.startDate && new Date(t.startDate).toLocaleDateString('en', { month: 'short', year: 'numeric' })}
+                        {t.startDate && fmtDate(t.startDate, 'monthYear')}
                         {t.startDate && t.endDate && ' – '}
-                        {t.endDate && new Date(t.endDate).toLocaleDateString('en', { month: 'short', year: 'numeric' })}
+                        {t.endDate && fmtDate(t.endDate, 'monthYear')}
                       </div>
                     )}
                     {t.notes && <p style={{ fontSize: 13, color: 'var(--ink-3)', margin: 0 }}>{t.notes}</p>}

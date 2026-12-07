@@ -39,7 +39,7 @@ export default async function MeetingPage({ params }: { params: Promise<{ id: st
   return (
     <MeetingDetail
       meeting={meeting}
-      teams={hasTeams && isOpsAdmin(profile?.role ?? '') ? (taskOptions?.teams ?? (((await supabase.from('org_units').select('id, name, circle').eq('kind', 'team').order('sort_order')).data ?? []) as { id: string; name: string; circle: string }[])) : null}
+      teams={hasTeams && isOpsAdmin(profile?.role ?? '') ? (taskOptions?.teams ?? (((await supabase.from('org_units').select('id, name, circle').eq('kind', 'team').order('sort_order')).data ?? []))) : null}
       tasks={tasks}
       taskOptions={taskOptions}
       decider={{ role, leadCircles }}

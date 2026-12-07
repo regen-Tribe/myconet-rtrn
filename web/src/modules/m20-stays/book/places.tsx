@@ -15,6 +15,7 @@ import { PhotoStrip } from '@/core/components/PhotoStrip'
 import { STAY_RULES, estimateStay, fmtMoney, ratesFor } from '@/modules/m15-bookings/lib/pricing'
 import { addMonth, freeFor, freeStretches, included, monthNights, shareOf, type KindInfo } from './kinds'
 import { Thumb } from './Thumb'
+import { fmtDate } from '@/core/lib/format'
 
 const firstLine = (s: string | null) => (s ? s.split(/(?<=[.!?])\s|\n/)[0].trim() : '')
 /**
@@ -146,10 +147,8 @@ export function NotFree({ kind, kinds, checkIn, checkOut, adults, nothingFree, w
   )
 }
 
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const dayMonth = (d: string) => `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7)) - 1]}`
+const dayMonth = (d: string) => fmtDate(d.slice(0, 10))
 
-const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 /** How far ahead the month arrows go: this month and the next eleven */
 const AHEAD = 11
 
@@ -175,7 +174,7 @@ function Availability({ k, today }: { k: KindInfo; today: string }) {
   // open (the QA pass, 29 Nov)
   const before = month === addMonth(now, 1) ? monthNights(k.rooms, now, today).nights : []
   const stretches = freeStretches([...before, ...nights], dayMonth)
-  const name = `${MONTH[Number(month.slice(5, 7)) - 1]}${month.slice(0, 4) === today.slice(0, 4) ? '' : ` ${month.slice(0, 4)}`}`
+  const name = fmtDate(`${month.slice(0, 7)}-01`, month.slice(0, 4) === today.slice(0, 4) ? 'monthLong' : 'monthLongYear')
   return (
     <div className="pl-av">
       <div className="pl-av__head">

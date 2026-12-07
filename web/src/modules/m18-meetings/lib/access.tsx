@@ -1,13 +1,14 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import type { SupabaseClient, User } from '@supabase/supabase-js'
+import type { User } from '@supabase/supabase-js'
 import { createClient } from '@/core/lib/supabase/server'
 import { isJoiningOrAbove } from '@/core/lib/roles'
 import { moduleOn } from '@/core/lib/modules'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { PageHeader } from '@/core/components/v4'
+import type { Db } from '@/core/types/database'
 
-type Access = { locked: false; supabase: SupabaseClient; user: User } | { locked: true; signedIn: boolean }
+type Access = { locked: false; supabase: Db; user: User } | { locked: true; signedIn: boolean }
 
 /**
  * Meetings pages: the module must be on, and the person a joining member or above. Before that, the design

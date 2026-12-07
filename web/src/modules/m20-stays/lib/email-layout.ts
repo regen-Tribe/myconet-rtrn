@@ -13,6 +13,7 @@
  */
 import { emailImageUrl } from './email-images'
 import type { StayMessage } from './messages'
+import { esc } from '@/core/lib/format'
 
 const BRAND_MARK = process.env.NEXT_PUBLIC_BRAND_MARK || ''
 
@@ -22,7 +23,6 @@ const C = {
 }
 const FONT = `-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`
 
-const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
 function button(label: string, url: string) {
   // A table cell with a background: Outlook draws it as a square button, everyone else as a pill

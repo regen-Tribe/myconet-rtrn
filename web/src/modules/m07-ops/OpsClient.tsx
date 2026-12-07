@@ -1,18 +1,33 @@
 'use client'
-import { CircleSeal } from '@/core/components/v4/CircleSeal'
-
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/core/lib/supabase/client'
 import { useCircles } from '@/core/components/CirclesProvider'
 import { PROJECT_KANBAN_COLUMNS } from '@/core/lib/project-status'
+import { canMoveProject, projectEditBlock, type CircleDirectory, type PermissionNotice } from '@/core/lib/ops-permissions'
+import { DeliverablesTab } from './DeliverablesTab'
+import { UpdatesTab } from './UpdatesTab'
+import { CirclesTab } from './CirclesTab'
+import { PermissionNoticeModal } from './PermissionNoticeModal'
+import { isTaskOverdue, taskDate } from '@/core/lib/tasks'
+import type { Project, Deliverable, ProjectUpdate, SubscriberProfile, AgentSuggestion, PmAction } from './types'
+import { ToDecidePanel } from './DecisionList'
+import type { DecisionRow } from './lib/decisions'
+import { TaskModal, onTaskChange, type TaskPerson, type TaskProjectOption, type TaskTeamOption } from './TaskModal'
+import { tagSuggestions } from './TagPicker'
+import { ProjectModal } from './ProjectModal'
+import { Button, Count, PageHeader, InlineIcon, Icon } from '@/core/components/v4'
+import { CircleFilter, parseCircleParam, setCircleParam } from '@/core/components/v4/CircleFilter'
+import { rememberSectionUrl } from '@/core/lib/section-return'
+import './ops-v4.css'
+import { type Person, V4ProjectCard, V4TaskCard } from './BoardCards'
 
 // The main board's columns: the Kanban ones, then Paused (v4.33.6), so paused and merged projects can be seen and
 // dragged back. Projects only: a task can't be paused, so tasks can't be dropped there.
 // Focus mode (Protopia's board review, 28 Nov: "only shows to do, in progress, to review and done instead of all status
 // columns"): the columns where work happens. A switch on the board, off by default; the full board stays as it is.
 const FOCUS_COLUMNS = ['backlog', 'in_progress', 'review', 'done']
+
 // Done stays the last column, on the far right (v4.127.0: Oscar, "we should be able to see the done column on the far
 // right of the ops board"), so Paused sits just before it.
 const BOARD_COLUMNS: { key: string; label: string; color: string }[] = [
@@ -20,24 +35,6 @@ const BOARD_COLUMNS: { key: string; label: string; color: string }[] = [
   { key: 'paused', label: 'Paused', color: '#a1a1aa' },
   ...PROJECT_KANBAN_COLUMNS.filter(c => c.key === 'done'),
 ]
-import { canMoveProject, projectEditBlock, type CircleDirectory, type PermissionNotice } from '@/core/lib/ops-permissions'
-import { DeliverablesTab } from './DeliverablesTab'
-import { UpdatesTab } from './UpdatesTab'
-import { CirclesTab } from './CirclesTab'
-import { PermissionNoticeModal } from './PermissionNoticeModal'
-import { fmtTaskWhen, isTaskOverdue, taskDate } from '@/core/lib/tasks'
-import { DraftSwipe } from './DraftSwipe'
-import type { Project, Deliverable, ProjectUpdate, SubscriberProfile, AgentSuggestion, PmAction } from './types'
-import { ToDecidePanel } from './DecisionList'
-import type { DecisionRow } from './lib/decisions'
-import { TaskModal, onTaskChange, type TaskPerson, type TaskProjectOption, type TaskTeamOption } from './TaskModal'
-import { PriorityPicker } from './Priority'
-import { TagPills, tagSuggestions } from './TagPicker'
-import { ProjectModal } from './ProjectModal'
-import { Button, Count, PageHeader, InlineIcon, Icon } from '@/core/components/v4'
-import { CircleFilter, parseCircleParam, setCircleParam } from '@/core/components/v4/CircleFilter'
-import { rememberSectionUrl } from '@/core/lib/section-return'
-import './ops-v4.css'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -81,120 +78,6 @@ interface OpsClientProps {
 }
 
 type OpsTab = 'board' | 'tasks' | 'updates' | 'circles'
-
-// ─── v4 cards (Task board, v4.62.0) ──────────────────────────────────────────
-// On screen a project is a "task" and its deliverables are its "subtasks" (LEXICON, 20 Nov); a deliverable with no
-// project is a task of its own. Same drag rules as the cards above.
-
-type Person = { id?: string | null; name: string }
-
-function initials(name: string) {
-  const parts = name.replace(/[^\p{L}\s]/gu, '').trim().split(/\s+/).filter(Boolean)
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?'
-}
-
-function Avatars({ people, max = 3 }: { people: Person[]; max?: number }) {
-  if (!people.length) return null
-  return (
-    <span className="ops4-avs" title={people.map(p => p.name).join(', ')}>
-      {people.slice(0, max).map((p, i) => <span key={(p.id ?? p.name) + i} className="ops4-av">{initials(p.name)}</span>)}
-      {people.length > max && <span className="ops4-av ops4-av--more">+{people.length - max}</span>}
-    </span>
-  )
-}
-
-function dragProps(id: string, canMove: boolean, onDragStart?: (id: string) => void, onDragEnd?: () => void, onBlockedDrag?: () => void) {
-  return {
-    draggable: canMove || !!onBlockedDrag,
-    onDragStart: (e: React.DragEvent) => {
-      if (!canMove) { e.preventDefault(); onBlockedDrag?.(); return }
-      e.dataTransfer.effectAllowed = 'move'
-      e.dataTransfer.setData('text/plain', id)
-      onDragStart?.(id)
-    },
-    onDragEnd: canMove ? () => onDragEnd?.() : undefined,
-    title: canMove ? undefined : "You can't move this card. Drag it to see why",
-  }
-}
-
-function V4ProjectCard({ project, subtaskCount, doneCount, canMove, people, watchers, teamName, onOpen, onDragStart, onDragEnd, onBlockedDrag, isDragging }: {
-  project: Project; subtaskCount: number; doneCount: number; canMove: boolean
-  /** Opens the task's window over the board; a ⌘/Ctrl-click or middle click still opens its full page */
-  onOpen?: () => void
-  /** The lead first, then whoever has a subtask */
-  people: Person[]
-  watchers: SubscriberProfile[]
-  teamName?: string | null
-  onDragStart?: (id: string) => void; onDragEnd?: () => void; onBlockedDrag?: () => void; isDragging?: boolean
-}) {
-  const circles = useCircles()
-  const meta = project.circle && circles.has(project.circle) ? circles.meta(project.circle) : null
-  const deadline = project.deadline ? new Date(project.deadline + 'T00:00:00') : null
-  const today = new Date(); today.setHours(0, 0, 0, 0)
-  const late = !!deadline && deadline < today && project.status !== 'done'
-  const pct = subtaskCount ? Math.round((doneCount / subtaskCount) * 100) : 0
-  const isIdea = project.status === 'pending'
-  const watchNames = watchers.map(s => s.first_name ?? s.username ?? 'Member')
-  return (
-    <Link href={`/operations/${project.id}`} className="ops4-link"
-      onClick={e => { if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); onOpen() }}>
-      <div className={`ops-card ops4-card${isDragging ? ' is-dragging' : ''}${canMove ? ' can-move' : ''}`} {...dragProps(project.id, canMove, onDragStart, onDragEnd, onBlockedDrag)}>
-        <b className="ops4-title">{project.title}</b>
-        {(meta || teamName) && (
-          <div className="ops4-circ">
-            {meta && <CircleSeal slug={project.circle} size={16} />}
-            {meta?.label}{teamName ? `${meta ? ' · ' : ''}${teamName}` : ''}
-          </div>
-        )}
-        {!!project.tags?.length && <div className="ops4-tags"><TagPills tags={project.tags} /></div>}
-        {!isIdea && subtaskCount > 0 && (
-          <div className="ops4-prog" role="img" aria-label={`${doneCount} of ${subtaskCount} subtasks done`}><i style={{ width: `${pct}%` }} /></div>
-        )}
-        <div className="ops4-foot">
-          <small>
-            {subtaskCount === 0 ? (isIdea ? 'Task idea' : 'No subtasks yet') : `${doneCount}/${subtaskCount} subtasks`}
-            {deadline && <span className={late ? 'ops4-late' : undefined}> · {late ? 'late · ' : ''}{deadline.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>}
-            {watchNames.length > 0 && <span className="ops4-watch" title={`Watching: ${watchNames.join(', ')}`}> · {watchNames.length} watching</span>}
-          </small>
-          <Avatars people={people} />
-        </div>
-      </div>
-    </Link>
-  )
-}
-
-function V4TaskCard({ task, canMove, onOpen, projectTitle, onDragStart, onDragEnd, onBlockedDrag, isDragging, onApproved, onDeclined }: {
-  task: Deliverable; canMove: boolean; onOpen: () => void
-  /** In the Subtasks view: the task it belongs to */
-  projectTitle?: string | null
-  onApproved?: () => void; onDeclined?: () => void
-  onDragStart?: (id: string) => void; onDragEnd?: () => void; onBlockedDrag?: () => void; isDragging?: boolean
-}) {
-  const circles = useCircles()
-  const meta = task.circle && circles.has(task.circle) ? circles.meta(task.circle) : null
-  const late = isTaskOverdue(task.due_date, task.due_time, task.status)
-  const who = task.user_profiles?.first_name ?? task.assignee_username ?? (!task.assignee_id ? task.assignee_name : null) ?? null
-  return (
-    <div role="button" tabIndex={0} aria-label={task.title} onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen() }} className="ops4-link">
-      <div className={`ops-card ops4-card ops4-card--task${isDragging ? ' is-dragging' : ''}${canMove ? ' can-move' : ''}`} style={{ ['--c' as string]: meta?.color ?? 'var(--ink-4)' }}
-        {...dragProps(`task:${task.id}`, canMove, onDragStart, onDragEnd, onBlockedDrag)}>
-        <span className="ops4-kind">{projectTitle ? `Subtask · ${projectTitle}` : 'Task of its own'}</span>
-        <b className="ops4-title">
-          {task.needs_review && <DraftSwipe taskId={task.id} canDecide={canMove} onApproved={onApproved} onDeclined={onDeclined} />}{task.title}
-        </b>
-        {!!task.tags?.length && <div className="ops4-tags"><TagPills tags={task.tags} /></div>}
-        <div className="ops4-foot">
-          <small>
-            <PriorityPicker taskId={task.id} priority={task.priority} canEdit={canMove} />
-            {meta && !projectTitle ? <>{meta.label}</> : null}
-            {task.due_date && <span className={late ? 'ops4-late' : undefined}>{meta && !projectTitle ? ' · ' : ''}{late ? 'late · ' : ''}{fmtTaskWhen(task.due_date, task.due_time)}</span>}
-          </small>
-          {who && <Avatars people={[{ id: task.assignee_id, name: who }]} />}
-        </div>
-      </div>
-    </div>
-  )
-}
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 

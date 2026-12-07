@@ -2,6 +2,7 @@ import { PageHeader, Icon, type IconName } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/server'
 import Link from 'next/link'
 import { moduleOn } from '@/core/lib/modules'
+import { fmtDate } from '@/core/lib/format'
 
 const CATALOG = [
   {
@@ -122,7 +123,7 @@ export default async function ContributionsPage() {
                 </div>
                 {unlocked && date && (
                   <div style={{ marginTop: 6, fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--ink-4)' }}>
-                    Earned {new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    Earned {fmtDate(date, 'year')}
                   </div>
                 )}
               </div>

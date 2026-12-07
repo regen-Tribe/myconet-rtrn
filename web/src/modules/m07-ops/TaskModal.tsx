@@ -17,6 +17,7 @@ import { PrioritySlider, PRIORITIES, type Priority } from './Priority'
 import type { Deliverable, SubscriberProfile } from './types'
 import { PersonPicker, PersonAvatar } from './PersonPicker'
 import { TagPicker, TagPills, STARTER_TAGS } from './TagPicker'
+import { fmtDate } from '@/core/lib/format'
 
 // ─── A task changed in a window: the page hears it at once ──────────────────
 // A task window can open from the board, the List, the Drafts panel or a task's page, and each keeps its own copy of
@@ -481,7 +482,7 @@ export function TaskModal({ task, canManage, userId, people, projects: projectsI
             // Signed in only: visitors don't see who has a task (decision #73)
             const by = addedByText(task, people)
             if (!by) return null
-            const when = task.created_at ? new Date(task.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : null
+            const when = task.created_at ? fmtDate(task.created_at, 'year') : null
             const person = task.source !== 'meeting' && task.source !== 'agent' ? people.find(p => p.id === task.created_by) : undefined
             return (
               <div className="tm-added" style={{ marginBottom: 16 }}>

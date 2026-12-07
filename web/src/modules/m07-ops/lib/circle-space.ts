@@ -8,8 +8,8 @@
  * A new folder also gets a line in the second brain's README map. Called by the board review, which the
  * circles trigger asks for when a circle is created, renamed, retired or moved to another folder.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { readFile, saveNote } from '@/modules/m18-meetings/lib/second-brain'
+import type { Db } from '@/core/types/database'
 
 const START = '<!-- myconet:circle start · kept up to date by MyCoNet: write above or below this part, not inside -->'
 const END = '<!-- myconet:circle end -->'
@@ -22,7 +22,7 @@ const rel = (folder: string, path: string) => `<${'../'.repeat(folder.split('/')
 
 export const circleFolder = (c: Pick<CircleRow, 'slug' | 'brain_folder'>) => (c.brain_folder || c.slug).replace(/^\/+|\/+$/g, '')
 
-export async function updateCircleSpace(admin: SupabaseClient, c: CircleRow, opts: {
+export async function updateCircleSpace(admin: Db, c: CircleRow, opts: {
   purpose: string | null; leads: string[]; projects: { title: string; open: number; url: string }[]; paths: Set<string>
   /** Who's in the circle, and its teams with their people (v4.35.0) */
   members?: string[]; teams?: { name: string; people: string[]; projects?: string[] }[]

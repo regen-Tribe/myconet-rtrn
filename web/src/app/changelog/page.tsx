@@ -1,8 +1,62 @@
-import Link from 'next/link'
+import { ChangelogView } from './ChangelogView'
 
 // MyCoNet core release notes. A community's own history before v4.0.0 is in its instance/log.md.
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
+  {
+    version: 'v4.173.1',
+    date: '2026-12-07',
+    title: 'Database types know profile_details()',
+    items: ['Nothing changes on screen.'],
+  },
+  {
+    version: 'v4.173.0',
+    date: '2026-12-07',
+    title: 'Before joining, the database keeps people\'s place and kinds private (decision #71)',
+    items: ['Before a steward accepts someone, they no longer reach other people\'s city, country or kinds of people, nor (where people don\'t choose who sees each part) their bios and requests. What people offer is open to everyone.'],
+  },
+  {
+    version: 'v4.172.4',
+    date: '2026-12-07',
+    title: 'Edit profile, in sections',
+    items: ['Nothing changes on screen. Edit profile is now built from one part per section, so it\'s easier to work on.'],
+  },
+  {
+    version: 'v4.172.3',
+    date: '2026-12-07',
+    title: 'The biggest files, in parts',
+    items: ['Nothing changes on screen. The Blueprint, Edit profile and the task board are now built from smaller parts, so they\'re easier to work on.'],
+  },
+  {
+    version: 'v4.172.2',
+    date: '2026-12-07',
+    title: 'The calendar shows the community\'s time, wherever you are',
+    items: ['The calendar shows every time on the community\'s own clock, so 18:00 dinner reads 18:00 from anywhere. If your clock differs, the page says whose time it is.'],
+  },
+  {
+    version: 'v4.172.1',
+    date: '2026-12-06',
+    title: 'Your stay\'s private page fits the screen',
+    items: ['On a phone, your stay\'s page keeps its button on screen, just above the menu. On a computer, the page starts right under the five steps.'],
+  },
+  {
+    version: 'v4.172.0',
+    date: '2026-12-06',
+    title: 'Database types: every query knows its columns; One date format, and shared helpers',
+    items: ['Saving an offer without a category no longer fails without a word (Edit profile, Offers).', 'Dates read the same on every page and in emails, day first: "5 Dec", "Fri 5 Dec", "5 Dec 2026" when the year matters.', 'Times use the 24-hour clock ("14:30"), and a week or a stay reads "5–12 Dec 2026".', 'A deadline no longer shows as the day before for people west of the community.'],
+  },
+  {
+    version: 'v4.171.0',
+    date: '2026-12-06',
+    title: 'One date format, and shared helpers',
+    items: ['Dates read the same on every page and in emails, day first: "5 Dec", "Fri 5 Dec", "5 Dec 2026" when the year matters.', 'Times use the 24-hour clock ("14:30"), and a week or a stay reads "5–12 Dec 2026".', 'A deadline no longer shows as the day before for people west of the community.'],
+  },
+  {
+    version: 'v4.170.1',
+    date: '2026-12-06',
+    title: 'Phone fixes: Members\' Discover tab, the calendar bar on small phones, no zoom on forms',
+    items: ['On a phone, Members\' Discover tab (and My offers, My requests, My profile) shows clearly as the view you\'re on.', 'On the smallest phones the calendar\'s Filter button fits on the screen again.', 'Tapping a field in Change password and older forms no longer zooms the page on an iPhone.'],
+  },
   {
     version: 'v4.170.0',
     date: '2026-12-06',
@@ -1832,102 +1886,5 @@ const ENTRIES = [
 ]
 
 export default function ChangelogPage() {
-  return (
-    <div style={{ maxWidth: 740, margin: '0 auto', padding: '56px 24px 80px' }}>
-      <div style={{ marginBottom: 48 }}>
-        <div style={{
-          display: 'inline-block', fontSize: 11, fontWeight: 600,
-          letterSpacing: '0.1em', textTransform: 'uppercase',
-          color: 'var(--accent)', background: 'var(--accent-soft)',
-          padding: '3px 10px', borderRadius: 20, marginBottom: 16,
-        }}>
-          Release notes
-        </div>
-        <h1 style={{
-          fontFamily: 'var(--display)', fontSize: 40, lineHeight: 1.1,
-          letterSpacing: '-0.02em', marginBottom: 12,
-        }}>
-          Changelog
-        </h1>
-        <p style={{ color: 'var(--ink-2)', fontSize: 15, lineHeight: 1.6 }}>
-          What's new in MyCoNet, release by release.
-        </p>
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
-        {ENTRIES.map((entry, i) => (
-          <div key={entry.version} className="changelog-timeline" style={{
-            display: 'grid',
-            gridTemplateColumns: '100px 1fr',
-            gap: '0 28px',
-            paddingBottom: 40,
-          }}>
-            {/* Left column — version + date */}
-            <div className="changelog-meta" style={{ paddingTop: 3 }}>
-              <div style={{
-                fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 700,
-                color: 'var(--accent)', letterSpacing: '0.04em',
-              }}>
-                {entry.version}
-              </div>
-              <div style={{
-                fontFamily: 'var(--mono)', fontSize: 10.5, color: 'var(--ink-4)',
-                marginTop: 4, letterSpacing: '0.02em',
-              }}>
-                {entry.date}
-              </div>
-            </div>
-
-            {/* Right column — content */}
-            <div style={{
-              borderLeft: '1px solid var(--rule)',
-              paddingLeft: 28,
-              position: 'relative',
-            }}>
-              {/* Timeline dot */}
-              <div style={{
-                position: 'absolute', left: -5, top: 6,
-                width: 9, height: 9, borderRadius: '50%',
-                background: i === 0 ? 'var(--accent)' : 'var(--rule)',
-                border: '1.5px solid var(--surface)',
-                boxShadow: `0 0 0 1.5px ${i === 0 ? 'var(--accent)' : 'var(--rule)'}`,
-              }} />
-
-              <div style={{
-                fontFamily: 'var(--display)', fontSize: 20, marginBottom: 12,
-                color: 'var(--ink)',
-              }}>
-                {entry.title}
-              </div>
-
-              <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {entry.items.map((item, j) => (
-                  <li key={j} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                    <span style={{ color: 'var(--ink-4)', flexShrink: 0, marginTop: 2, fontSize: 12 }}>—</span>
-                    <span style={{ color: 'var(--ink-2)', fontSize: 14, lineHeight: 1.65 }}>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{
-        borderTop: '1px solid var(--rule)', paddingTop: 32, marginTop: 8,
-        display: 'flex', alignItems: 'center', gap: 16,
-      }}>
-        <Link href="/" style={{
-          fontSize: 13, color: 'var(--ink-3)', fontWeight: 500,
-          display: 'flex', alignItems: 'center', gap: 6,
-        }}>
-          ← Back to home
-        </Link>
-        <span style={{ color: 'var(--rule)', fontSize: 12 }}>|</span>
-        <Link href="/blueprint" style={{ fontSize: 13, color: 'var(--ink-3)', fontWeight: 500 }}>
-          Open Blueprint Wizard
-        </Link>
-      </div>
-    </div>
-  )
+  return <ChangelogView entries={ENTRIES} />
 }

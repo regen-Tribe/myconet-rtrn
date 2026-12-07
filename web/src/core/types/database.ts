@@ -1,135 +1,24 @@
-export type UserStatus = 'looking' | 'open' | 'building' | 'traveling' | 'settled'
-export type UserVisibility = 'public' | 'community' | 'private'
-export type ConnectionStatus = 'pending' | 'connected' | 'declined' | 'blocked'
-export type CommunityPhase = 'spark' | 'prove' | 'build' | 'live'
-export type CommunityVisibility = 'public' | 'unlisted' | 'private'
-export type MemberRole = 'co_creator' | 'member' | 'guest' | 'follower'
-export type MemberStatus = 'pending' | 'active' | 'inactive'
-export type OfferCategory = 'skills' | 'resources' | 'funding' | 'space' | 'labor' | 'expertise'
-export type RequestCategory = 'community' | 'connection' | 'skill' | 'resource' | 'opportunity'
+/**
+ * The database's types. `supabase.ts` beside this file is generated from the schema (`npm run db:types`, after a core
+ * migration lands): don't edit it by hand. Import from here:
+ *
+ *   import type { Db, Tables, TablesInsert, TablesUpdate } from '@/core/types/database'
+ *   Tables<'projects'>            a row of projects, every column with its type
+ *   TablesInsert<'deliverables'>  what an insert takes (columns with a default may be left out)
+ *   TablesUpdate<'stays'>         what an update takes
+ *
+ * A text column with a check constraint (a stay's stage, a task's status) is `string` here: keep its own union where
+ * the code needs one and cast at the read (`r.status as QuestionRow['status']`). A jsonb column is `Json`: say its shape
+ * where it's read (`row.answers as StayAnswers`).
+ */
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from './supabase'
+export type { Database, Json, Tables, TablesInsert, TablesUpdate } from './supabase'
 
-export interface UserProfile {
-  id: string
-  username: string
-  display_name: string | null
-  pronouns: string | null
-  avatar_url: string | null
-  bio: string | null
-  current_location: string | null
-  status: UserStatus
-  visibility: UserVisibility
-  website_url: string | null
-  instagram_handle: string | null
-  user_types: string[] | null
-  created_at: string
-  updated_at: string
-}
+/** A Supabase client that knows the schema: what core/lib/supabase's createClient and createServiceClient return.
+ *  Take a `Db`, not a bare `SupabaseClient`, so a query's rows have their columns' types and need no cast */
+export type Db = SupabaseClient<Database>
 
-export interface UserBio {
-  user_id: string
-  archetypes: string[]
-  values_list: string[]
-  life_principles: string | null
-  ocean_openness: number
-  ocean_conscientiousness: number
-  ocean_extraversion: number
-  ocean_agreeableness: number
-  ocean_neuroticism: number
-  short_term_goal: string | null
-  long_term_goal: string | null
-  life_vision: string | null
-  current_project: string | null
-  creative_mediums: string[]
-  skills: string[]
-  interests: string[]
-  ideal_community_vibe: string | null
-  deal_breakers: string | null
-  open_to_travel: boolean
-  travel_style: string | null
-  mbti: string | null
-  favorite_color: string | null
-  favorite_animal: string | null
-  updated_at: string
-}
-
-export interface UserOffer {
-  id: string
-  user_id: string
-  category: OfferCategory
-  title: string
-  description: string | null
-  tags: string[] | null
-  created_at: string
-}
-
-export interface UserRequest {
-  id: string
-  user_id: string
-  category: RequestCategory
-  title: string
-  description: string | null
-  tags: string[] | null
-  created_at: string
-}
-
-export interface UserTravelPlan {
-  id: string
-  user_id: string
-  location: string
-  date_from: string | null
-  date_to: string | null
-  description: string | null
-  is_public: boolean
-  created_at: string
-}
-
-export interface UserCommunityPrefs {
-  user_id: string
-  governance_style: string[] | null
-  economic_model: string[] | null
-  lifestyle: string[] | null
-  ecology_priority: string[] | null
-  geography_preference: string[] | null
-  size_preference: string | null
-  phase_interest: string[] | null
-  updated_at: string
-}
-
-export interface Community {
-  id: string
-  slug: string
-  name: string
-  tagline: string | null
-  description: string | null
-  location: string | null
-  phase: CommunityPhase
-  visibility: CommunityVisibility
-  cover_image_url: string | null
-  wizard_values: Record<string, unknown> | null
-  flagged_fields: Record<string, unknown> | null
-  created_by: string | null
-  created_at: string
-  updated_at: string
-}
-
-export interface Blueprint {
-  id: string
-  user_id: string
-  community_id: string | null
-  title: string
-  answers: Record<string, unknown>
-  flags: Record<string, boolean>
-  current_step: string | null
-  created_at: string
-  updated_at: string
-}
-
-export interface UserConnection {
-  id: string
-  from_user_id: string
-  to_user_id: string
-  status: ConnectionStatus
-  intro_message: string | null
-  created_at: string
-  updated_at: string
-}
+/** A client without the schema, only for code whose tables and columns are data, not code: the assistant's Do and its
+ *  undo (`modules/assistant/lib/do-*`). Write `(db as UntypedDb).from(table)` there and nowhere else */
+export type UntypedDb = SupabaseClient

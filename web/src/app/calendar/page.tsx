@@ -68,8 +68,8 @@ export default async function EventsPage({ searchParams }: {
       supabase.from('projects').select('id, title, circle').order('title'),
       supabase.from('proposals').select('id, title').order('created_at', { ascending: false }).limit(50),
     ])
-    projects = (projRes.data ?? []) as LinkOption[]
-    proposals = (propRes.data ?? []) as LinkOption[]
+    projects = (projRes.data ?? [])
+    proposals = (propRes.data ?? [])
   }
 
   // Admins and the circle that hosts the calendar can add events from a photo of the board

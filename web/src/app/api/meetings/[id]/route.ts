@@ -4,6 +4,7 @@ import { createServiceClient } from '@/core/lib/supabase/service'
 import { isOpsAdmin } from '@/core/lib/roles'
 import { moduleOn } from '@/core/lib/modules'
 import { processMeeting } from '@/modules/m18-meetings/lib/pipeline'
+import type { TablesUpdate } from '@/core/types/database'
 
 // A meeting's lead actions (admins, circle leads, project leads: the people who manage the board):
 //   { action: 'settings', circle?, team_id?, visibility?, process? }  set the circle / Circle only; marks a direct
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const run = (email: 'auto' | 'again') => processMeeting(admin, id, { requestedBy: user.id, timeoutMs: 120_000, email })
 
   if (body.action === 'settings') {
-    const changes: Record<string, unknown> = {}
+    const changes: TablesUpdate<'meeting_transcripts'> = {}
     if (body.circle !== undefined) {
       // No circle → it can't be Circle only
       if (body.circle === null || body.circle === '') { changes.circle = null; changes.circle_source = null; changes.visibility = 'community' }

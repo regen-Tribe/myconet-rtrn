@@ -1,3 +1,5 @@
+import { fmtDate } from '@/core/lib/format'
+
 /**
  * Board tasks (deliverables) with a date and an optional time.
  *
@@ -24,8 +26,8 @@ export function toTimeInput(dueTime: string | null | undefined): string {
 export function fmtTaskWhen(dueDate: string | null | undefined, dueTime?: string | null): string {
   if (!dueDate) return '—'
   const when = taskDate(dueDate, dueTime)
-  const day = when.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-  return dueTime ? `${day} · ${when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : day
+  const day = fmtDate(when, 'weekday')
+  return dueTime ? `${day} · ${fmtDate(when, 'time')}` : day
 }
 
 /** Past due: past the time if there is one, else past the whole day. */

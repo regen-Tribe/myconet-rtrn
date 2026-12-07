@@ -10,7 +10,8 @@ export interface EditableTask {
   project_id: string | null
   assignee_id: string | null
   assignee_name?: string | null
-  priority?: string | null
+  /** none · low · medium · high; never null */
+  priority?: string
   due_date: string | null
   due_time?: string | null
   needs_review?: boolean

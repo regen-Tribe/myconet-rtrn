@@ -4,13 +4,13 @@
  * team), and the community's places (to name a shared place as the guest chose it, "Female dorm, any bed"). Never
  * throws: what it can't read stays empty and the email says less.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { toStayPrices } from '@/modules/m15-bookings/lib/pricing'
 import { stayPrice } from './work-trade'
 import { chosenLabel } from '../book/kinds'
 import { sourceLabel } from './show'
 import type { Stage } from './stages'
 import type { StayAnswers } from './types'
+import type { Db } from '@/core/types/database'
 
 export interface StayFacts {
   ref: string | null
@@ -48,7 +48,7 @@ export const NO_FACTS: StayFacts = {
 type Row = Record<string, unknown>
 const full = (p: Row) => [p.first_name, p.last_name].filter(Boolean).join(' ')
 
-export async function loadStayFacts(service: SupabaseClient, stayId: string): Promise<StayFacts> {
+export async function loadStayFacts(service: Db, stayId: string): Promise<StayFacts> {
   try {
     const { data: s } = await service.from('stays')
       .select('*, item:booking_items(name, photo_url, tags, capacity, stay_prices), stay_people(*, stay_contacts(phone))')

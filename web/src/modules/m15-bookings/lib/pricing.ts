@@ -1,3 +1,5 @@
+import { plural } from '@/core/lib/format'
+
 /**
  * What a stay costs: each place's rates (`booking_items.stay_prices`) and the community's rules on top
  * (instance config "stays" → NEXT_PUBLIC_STAY_RULES). The total is always an estimate: whoever approves
@@ -101,7 +103,6 @@ export interface StayEstimate {
   total: number
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /**
  * Whole months at the monthly rate, then whole weeks at the weekly rate, then single nights.

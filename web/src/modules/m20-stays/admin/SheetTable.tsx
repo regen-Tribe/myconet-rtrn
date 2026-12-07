@@ -24,6 +24,7 @@ import { showPhone } from '../book/PhoneField'
 import { STAY_SETTINGS } from '../lib/config'
 import { workTradeLength } from '../lib/work-trade'
 import type { ContactRow } from './contacts-server'
+import { fmtDate } from '@/core/lib/format'
 
 export type Col = 'code' | 'type' | 'arrival' | 'departure' | 'days' | 'nights' | 'total' | 'paid' | 'toBePaid' | 'room' | 'roomType'
   | 'gender' | 'source' | 'email' | 'phone' | 'payMethod' | 'status' | 'action' | 'nextStep' | 'hours' | 'food'
@@ -137,7 +138,7 @@ const WIDTH: Record<Col | 'name', number> = {
   hours: 116, food: 88,
 }
 export type GroupBy = '' | 'status' | 'type' | 'month'
-const monthOf = (d: string | null | undefined) => (d ? new Date(`${d.slice(0, 7)}-01T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'No dates')
+const monthOf = (d: string | null | undefined) => (d ? fmtDate(`${d.slice(0, 7)}-01T12:00:00Z`, 'monthLongYear', { timeZone: 'UTC' }) : 'No dates')
 
 /**
  * Contacts as a grid, like Airtable (Sonia, 28 Nov: "the database should also look much nicer like airtable"): sticky

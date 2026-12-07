@@ -10,10 +10,10 @@
  *     into a circle they don't lead, or out of every circle
  */
 
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { CircleSet, CircleSlug } from './circles'
 import { loadCircles } from './circles-server'
 import { ROLE_LABELS } from './roles'
+import type { Db } from '@/core/types/database'
 
 export type PersonRef = { id: string; name: string; username: string | null }
 export type CircleLeads = Record<CircleSlug, PersonRef[]>
@@ -100,7 +100,7 @@ export function circleChangeBlock(
   }
 }
 
-export async function fetchCircleDirectory(supabase: SupabaseClient): Promise<CircleDirectory> {
+export async function fetchCircleDirectory(supabase: Db): Promise<CircleDirectory> {
   const [{ data }, circles] = await Promise.all([
     supabase.rpc('public_circle_directory'),
     loadCircles(supabase),

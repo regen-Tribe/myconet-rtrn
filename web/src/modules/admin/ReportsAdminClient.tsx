@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Button, Chip, ChipRow, EmptyState, PageHeader, Tag } from '@/core/components/v4'
 import AdminTabs from '@/modules/admin/AdminTabs'
+import { fmtDate } from '@/core/lib/format'
 
 /**
  * Admin › Reports: the bugs and feature requests people send with Report a bug (the menu under their name in the
@@ -73,7 +74,7 @@ export default function ReportsAdminClient({ initial }: { initial: ReportRow[] }
                 <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--ink)' }}>{r.message}</p>
                 <div style={{ fontSize: 12, color: 'var(--ink-3)', lineHeight: 1.6 }}>
                   {r.from ? <Link href={`/u/${r.from.username}`} style={{ color: 'inherit' }}>{r.from.name}</Link> : 'Someone whose account is gone'}
-                  {' · '}{new Date(r.created_at).toLocaleString()}
+                  {' · '}{fmtDate(r.created_at, 'yearTime')}
                   {r.page && <> · <Link href={r.page} style={{ color: 'inherit', fontFamily: 'var(--mono)' }}>{r.page}</Link></>}
                 </div>
                 {r.browser && <div style={{ fontSize: 11, color: 'var(--ink-4)', overflowWrap: 'anywhere' }}>{r.browser}</div>}

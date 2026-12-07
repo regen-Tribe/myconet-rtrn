@@ -585,3 +585,21 @@
 .rs-note--doc p > svg { flex: none; margin-top: 3px; }
 .rs-note--doc ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-weight: 400; }
 .sb-wise2 { display: grid; gap: 8px; }
+
+/* The private page on a phone or tablet, signed in (Sonia, 6 Dec: "optimized for screen size better"). The step's button
+   stays on screen, just above the tab bar, instead of at the end of a page a screen and a half long; the assistant's
+   button moves up out of its way. */
+@media (max-width: 1023px) {
+  .sx-main--shell .rs .sb-bar { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -10px 16px -10px rgba(17, 19, 23, .18); }
+  /* The shell's main keeps room at its end for the assistant's button; here the bar does, and the room would lift the
+     pinned bar off the tab bar (sticky counts from inside that padding: seen at 375, the bar floated mid-screen) */
+  .app-shell-layout main:has(.sx-main--shell .rs .sb-bar) { padding-bottom: var(--tabbar-h, 0px); }
+  body:has(.sx-main--shell .rs .sb-bar) .assistant-dot { bottom: calc(84px + var(--tabbar-h, 0px)) !important; }
+}
+/* With the steps on top (and no mark or "Step 4 of 5" under them: StayStatus), a computer shows the title and the stay's
+   details right under the steps, instead of in the middle of the screen with a band of empty page above them (seen at
+   1280: the bar cut off Keep me posted) */
+@media (min-width: 1024px) {
+  .sb--split.rs:has(.rs-track) { grid-template-rows: auto auto auto 1fr auto auto; }
+  .rs:has(.rs-track) .sb-content { padding-top: 4px; }
+}

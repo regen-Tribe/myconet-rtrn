@@ -16,6 +16,7 @@ import { tagLabel } from './lib/tag-labels'
 import { estimateStay, fmtMoney, fromPrice, ratesFor } from './lib/pricing'
 import { PhotoEdit, SPACE_PURPOSE, SPACE_TITLE, SpaceBar, SpaceNote, type FilterGroup, type SpaceView } from './SpaceReview'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
+import { fmtDate, fmtDateRange } from '@/core/lib/format'
 
 /**
  * Amenities & tools and Admin › Bookings in the v4 look (Sonia's prototype, 19 Nov). Same data, rules and
@@ -577,7 +578,6 @@ function BookingsCalendar({ vm }: { vm: BookingsV4Model }) {
     const idx = end ? Math.ceil(t / DAY) : Math.floor(t / DAY)
     return Math.min(DAYS, Math.max(0, idx)) + 1
   }
-  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-GB', o)
   const now = vm.now
   const staying = inWindow.filter(b => vm.itemById.get(b.item_id)?.category === 'accommodation' && new Date(b.starts_at) <= now && new Date(b.ends_at) > now)
   // Tools and spaces: what's in use today (the rooms' "staying tonight" means nothing there)
@@ -590,7 +590,7 @@ function BookingsCalendar({ vm }: { vm: BookingsV4Model }) {
   return (
     <>
       <div className="v4-sec">
-        <h2>{fmt(days[first], { day: 'numeric', month: 'short' })} – {fmt(days[last], { day: 'numeric', month: 'short' })} · {vm.scope === 'resources' ? `${inUse.length} booked today` : `${staying.length} staying tonight`}</h2>
+        <h2>{fmtDateRange(days[first], days[last], { year: false })} · {vm.scope === 'resources' ? `${inUse.length} booked today` : `${staying.length} staying tonight`}</h2>
         <span className="v4-ph__actions">
           <Button size="sm" variant="secondary" icon="left" disabled={first === 0} onClick={() => goTo(first - 7)}>Earlier</Button>
           {!onToday && <Button size="sm" variant="secondary" onClick={() => goTo(DAYS_BACK)}>Today</Button>}
@@ -606,7 +606,7 @@ function BookingsCalendar({ vm }: { vm: BookingsV4Model }) {
             <div className="v4-cal__days">
               {days.map(d => (
                 <span key={d.toISOString()} className={`v4-cal__day${d.getTime() === today.getTime() ? ' v4-cal__day--today' : ''}${[0, 6].includes(d.getDay()) ? ' v4-cal__day--we' : ''}${d.getDate() === 1 ? ' v4-cal__day--month' : ''}`}>
-                  <small>{d.getDate() === 1 ? fmt(d, { month: 'short' }) : fmt(d, { weekday: 'short' })}</small><b>{d.getDate()}</b>
+                  <small>{fmtDate(d, d.getDate() === 1 ? 'month' : 'dow')}</small><b>{d.getDate()}</b>
                 </span>
               ))}
             </div>

@@ -11,9 +11,10 @@ import { CircleFilter, parseCircleParam } from '@/core/components/v4/CircleFilte
 import './meetings-v4.css'
 import { withoutDate } from './lib/title'
 import { MeetingsBar } from './MeetingsReview'
+import { fmtDate, plural } from '@/core/lib/format'
 
 const fmtDay = (iso: string) =>
-  (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? taskDate(iso) : new Date(iso)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+  fmtDate((/^\d{4}-\d{2}-\d{2}$/.test(iso) ? taskDate(iso) : new Date(iso)), 'weekdayYear')
 
 /** All meetings, newest first, with circle filters (My circles, All, one circle), search and "Needs review" */
 export default function MeetingsList({ meetings, taskCounts, myCircles, canManage, decider, initialCircle, initialQuery }: {
@@ -125,7 +126,7 @@ function groupLabel(d: Date, now = new Date()) {
   const weeks = Math.round((monday(now) - monday(d)) / (7 * 86_400_000))
   if (weeks <= 0) return 'This week'
   if (weeks === 1) return 'Last week'
-  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  return fmtDate(d, 'monthLongYear')
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -161,7 +162,7 @@ function V4Rows({ shown, taskCounts, canConfirm }: { shown: MeetingListItem[]; t
               )
               const facts = [
                 m.status === 'done' ? `${m.action_items.length} action item${m.action_items.length === 1 ? '' : 's'}` : null,
-                t ? `${t.total} task${t.total === 1 ? '' : 's'} on the board` : null,
+                t ? `${plural(t.total, 'task')} on the board` : null,
                 m.attendees.length ? `${m.attendees.length} ${m.attendees.length === 1 ? 'person' : 'people'}` : null,
               ].filter(Boolean).join(' · ')
               const point = m.summary ? firstPoint(m.summary) : ''
@@ -170,9 +171,9 @@ function V4Rows({ shown, taskCounts, canConfirm }: { shown: MeetingListItem[]; t
                   title={m.attendees.length ? m.attendees.join(', ') : undefined}>
                   <span className="v4-row__lead">
                     <span className="mt4-date" aria-label={fmtDay(m.meeting_date ?? m.created_at)}>
-                      <small>{d.toLocaleDateString('en-US', { month: 'short' })}</small>
+                      <small>{fmtDate(d, 'month')}</small>
                       <b>{d.getDate()}</b>
-                      <small>{d.toLocaleDateString('en-US', { weekday: 'short' })}</small>
+                      <small>{fmtDate(d, 'dow')}</small>
                     </span>
                   </span>
                   <span className="v4-row__main">

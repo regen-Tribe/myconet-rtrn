@@ -14,7 +14,7 @@ import type { Deliverable, ProjectSummary } from './types'
 import { NameTag } from './NameTag'
 import { PriorityBadge } from './Priority'
 import { emitTaskChange, taskHref, type TaskProjectOption, type TaskTeamOption } from './TaskModal'
-import { partOfChoices, placeChange } from './lib/task-edit'
+import { partOfChoices, placeChange, type TaskChange } from './lib/task-edit'
 
 const STATUS_PILL: Record<string, { label: string; color: string; bg: string }> = {
   later:       { label: 'Later',       color: 'var(--ink-3)', bg: 'transparent' },
@@ -64,7 +64,7 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
   const deliverables = draftsOnly ? rows.filter(d => d.needs_review || kept.has(d.id)) : rows
 
   /** Changing a task confirms it: it's no longer a draft (v4.84.0) */
-  async function change(d: Deliverable, changes: Partial<Deliverable>) {
+  async function change(d: Deliverable, changes: TaskChange) {
     setBusy(d.id); setError(null)
     // RLS rejects silently (0 rows, no error), so ask for the row back; the database may adjust circle and subcircle
     const { data, error: e } = await createClient().from('deliverables').update({ ...changes, needs_review: false }).eq('id', d.id).select('status, circle, team_id, project_id, needs_review')
@@ -73,7 +73,7 @@ export function DeliverablesTab({ deliverables: all, projects, draftsOnly = fals
     keep(d.id)
     setPatch(prev => ({ ...prev, [d.id]: { ...prev[d.id], ...data[0] } }))
     // The board (and any other list of this task) moves the card at once
-    emitTaskChange({ kind: 'saved', task: { ...d, ...patch[d.id], ...data[0] } as Deliverable })
+    emitTaskChange({ kind: 'saved', task: { ...d, ...patch[d.id], ...data[0] } })
   }
   // The same rules as the task pop-up (lib/task-edit.ts), shared with the project manager and the meetings page
   const pickCircle = (d: Deliverable, c: string) => change(d, placeChange(d, 'circle', c, projectOptions, teams))

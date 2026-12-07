@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import Link from 'next/link'
 import { PageHeader } from '@/core/components/v4'
 import { profileColumns, loadBios } from '@/core/lib/public-profile'
@@ -10,6 +9,8 @@ import { LISTED } from '@/core/lib/listed'
 import { MEMBER_TIERS } from '@/core/lib/instance'
 import { loadMyTier, loadOnSite, loadTierCounts, seesPeople } from '@/core/lib/tiers'
 import { OnSiteNow, TierNumbers } from '@/core/components/tiers/Tiers'
+import { fmtDate } from '@/core/lib/format'
+import type { Db } from '@/core/types/database'
 
 type Activity = { id: string; who: string; act: string; href: string; ts: number }
 
@@ -19,7 +20,7 @@ type Activity = { id: string; who: string; act: string; href: string; ts: number
  * cards (with your match % on each) you can search and filter by circle.
  */
 export default async function MembersV4({ supabase, userId, memberCount, activity, matchScores }: {
-  supabase: SupabaseClient
+  supabase: Db
   userId: string | null
   memberCount: number
   activity: Activity[]
@@ -143,5 +144,5 @@ function ago(ts: number) {
   if (d < 1) return 'today'
   if (d === 1) return 'yesterday'
   if (d < 7) return `${d} days ago`
-  return new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  return fmtDate(ts, 'day')
 }

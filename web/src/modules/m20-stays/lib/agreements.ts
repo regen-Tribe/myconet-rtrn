@@ -22,6 +22,7 @@ import { vatSay } from './money'
 import { workTradeOf, type StayPrice } from './work-trade'
 import { fullName, money } from './show'
 import type { StayPersonRow, StayRow } from './types'
+import { fmtDate } from '@/core/lib/format'
 
 export interface AgreementSection { title: string; md: string }
 export interface AgreementPart { title: string; sections: AgreementSection[] }
@@ -114,12 +115,9 @@ export function versionLabel(x: Agreements): string {
   return (parts.length ? parts.join(' · ') : STAY_SETTINGS?.agreements.version || 'draft').slice(0, 40)
 }
 
-const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** "5 Jan 2027": a contract names the year */
 function longDay(d: string | null | undefined): string {
-  if (!d) return ''
-  const [y, m, dd] = d.slice(0, 10).split('-').map(Number)
-  return y && m && dd ? `${dd} ${MONTH[m - 1]} ${y}` : ''
+  return fmtDate(d?.slice(0, 10), 'year', { empty: '' })
 }
 
 type Person = Pick<StayPersonRow, 'first_name' | 'last_name' | 'is_booker' | 'is_child' | 'age' | 'email'>

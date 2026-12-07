@@ -4,13 +4,13 @@
  * (lead in org_unit_members on one of the circle's units). Every save is a commit in the second brain, so it can
  * be seen and undone there, and a row in agent_actions.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { isAdmin, isCircleLead } from '@/core/lib/roles'
 import type { GuideVisibility } from './guides'
+import type { Db } from '@/core/types/database'
 
 export interface GuideViewer { id: string; role: string; name: string; isLead: boolean; inCircle: boolean }
 
-export async function guideViewer(supabase: SupabaseClient, userId: string, circle: string): Promise<GuideViewer> {
+export async function guideViewer(supabase: Db, userId: string, circle: string): Promise<GuideViewer> {
   const [{ data: profile }, { data: units }] = await Promise.all([
     supabase.from('user_profiles').select('role, lead_circles, first_name, last_name, username').eq('id', userId).maybeSingle(),
     supabase.from('org_units').select('id').eq('circle', circle),

@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { BOOKED, type Stage } from '../lib/stages'
 import { addDays, fullName, money, partyName } from '../lib/show'
 import { balanceDue, nights } from '../lib/deal'
@@ -8,6 +7,7 @@ import type { LooseBooking } from './SheetViews'
 import type { ContactRow } from './contacts-server'
 import type { Ctx } from './ContactsTable'
 import { ComingGoingList } from './ComingGoingList'
+import type { Db } from '@/core/types/database'
 
 /**
  * Bookings › Arriving & leaving (decision #125; was "Arrivals" for both lists): who comes and goes in the next seven
@@ -46,7 +46,7 @@ export interface DayRow {
 type Food = Record<string, { diet: string[]; diet_other: string | null; allergies: string | null }>
 
 /** Phones and arrival details for the people on these stays (admins and the hospitality lead may read them) */
-export async function loadDayContacts(supabase: SupabaseClient, personIds: string[]) {
+export async function loadDayContacts(supabase: Db, personIds: string[]) {
   if (!personIds.length) return new Map<string, { phone: string | null; time: string | null }>()
   const { data } = await supabase.from('stay_contacts').select('person_id, phone, arrival').in('person_id', personIds)
   return new Map(((data ?? []) as { person_id: string; phone: string | null; arrival: Record<string, unknown> | null }[])

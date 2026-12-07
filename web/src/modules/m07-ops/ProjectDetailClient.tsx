@@ -26,6 +26,7 @@ import { PermissionNoticeModal } from './PermissionNoticeModal'
 import { LinkedEventsList } from '@/modules/m14-events/LinkedEventsList'
 import type { CalendarEvent } from '@/modules/m14-events/types'
 import { circleChangeBlock, projectEditBlock, type CircleDirectory, type PermissionNotice } from '@/core/lib/ops-permissions'
+import { fmtDate, plural } from '@/core/lib/format'
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
@@ -322,7 +323,7 @@ export default function ProjectDetailClient({
   }
 
   async function postUpdate() {
-    if (!updateText.trim()) return
+    if (!updateText.trim() || !userId) return
     setPostingUpdate(true)
     await supabase.from('project_updates').insert({
       project_id: project.id,
@@ -534,7 +535,7 @@ export default function ProjectDetailClient({
             <div style={{ fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--ink-4)', marginBottom: 14, display: 'flex', justifyContent: 'space-between' }}>
               <span>
                 Subtasks · {deliverables.length}
-                {canManage && pendingProposals.length > 0 && ` · ${pendingProposals.length} offer${pendingProposals.length === 1 ? '' : 's'} to help`}
+                {canManage && pendingProposals.length > 0 && ` · ${plural(pendingProposals.length, 'offer')} to help`}
               </span>
             </div>
 
@@ -756,7 +757,7 @@ export default function ProjectDetailClient({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
                 {updates.map((u, i) => {
                   const author = u.user_profiles?.first_name ?? u.user_profiles?.username ?? 'Team'
-                  const date = new Date(u.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+                  const date = fmtDate(u.created_at, 'day')
                   return (
                       // Review: no rail line (#37); when and who in meta text, the newest marked in ink
                       <div key={u.id} className={`pj5-update${i === 0 ? ' is-new' : ''}`}>

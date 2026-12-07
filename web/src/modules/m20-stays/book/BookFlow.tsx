@@ -22,6 +22,7 @@ import { PhoneField, showPhone } from './PhoneField'
 import { SummaryCard, type SummaryRow } from './SummaryCard'
 import { PhotoPick } from './PhotoPick'
 import '../book.css'
+import { fmtDate } from '@/core/lib/format'
 
 export interface Person { firstName: string; lastName: string; email: string; isChild: boolean; age: string }
 export interface BookValues {
@@ -69,7 +70,7 @@ function nextMonths(today: string): { key: string; label: string }[] {
   return Array.from({ length: 6 }, (_, k) => {
     const d = new Date(Date.UTC(y, m - 1 + k + 1, 1))
     const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
-    const label = d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }) + (d.getUTCFullYear() !== y ? ` ${d.getUTCFullYear()}` : '')
+    const label = fmtDate(d, d.getUTCFullYear() !== y ? 'monthYear' : 'month', { timeZone: 'UTC' })
     return { key, label }
   })
 }

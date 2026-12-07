@@ -1,3 +1,5 @@
+import type { Db, UntypedDb } from '@/core/types/database'
+
 /**
  * Ask / Do, general changes — server only. "The agent can do anything on MyCoNet this person may do":
  * besides the board's own changes (do-actions.ts), the agent can change any field in this catalog, and
@@ -7,7 +9,6 @@
  * The confirm card shows each field before → after (read on the server); Undo puts the old values
  * back, again as the person. Grow the catalog to reach more of MyCoNet (events, bookings, governance).
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 
 export type FieldType =
   | { t: 'text'; max: number } | { t: 'enum'; values: string[] } | { t: 'bool' } | { t: 'date' } | { t: 'time' }
@@ -96,7 +97,7 @@ export interface Refs {
   tasks: { id: string; title: string }[]
 }
 
-export async function loadRefs(admin: SupabaseClient, board: { projects: { id: string; title: string }[]; tasks: { id: string; title: string }[] }): Promise<Refs> {
+export async function loadRefs(admin: Db, board: { projects: { id: string; title: string }[]; tasks: { id: string; title: string }[] }): Promise<Refs> {
   const [u, c, o, m] = await Promise.all([
     admin.from('user_profiles').select('id, first_name, last_name, username, role, lead_circles'),
     admin.from('circles').select('slug, name').is('archived_at', null).order('sort_order'),
@@ -105,9 +106,9 @@ export async function loadRefs(admin: SupabaseClient, board: { projects: { id: s
   ])
   return {
     people: (u.data ?? []).map(p => ({ id: p.id as string, name: [p.first_name, p.last_name].filter(Boolean).join(' ') || (p.username as string) || 'Member', role: (p.role as string) ?? 'explorer', lead_circles: (p.lead_circles ?? []) as string[] })),
-    circles: (c.data ?? []) as Refs['circles'],
-    units: (o.data ?? []) as Refs['units'],
-    members: (m.data ?? []) as Refs['members'],
+    circles: (c.data ?? []),
+    units: (o.data ?? []),
+    members: (m.data ?? []),
     projects: board.projects, tasks: board.tasks,
   }
 }
@@ -187,10 +188,10 @@ export function resolveGeneral(raw: Record<string, unknown>, r: Refs, P: (ref: u
 type Before = Record<string, unknown>
 
 /** The row as it is, for the card and for undo */
-async function current(admin: SupabaseClient, def: TableDef, key: string): Promise<Before | null> {
+async function current(admin: Db, def: TableDef, key: string): Promise<Before | null> {
   const cols = [def.key, def.name, ...Object.entries(def.fields).map(([f, x]) => x.column ?? f)].filter((c, i, a) => a.indexOf(c) === i)
   if (def.table === 'user_profiles') cols.push('last_name', 'username')
-  const { data } = await admin.from(def.table).select(cols.join(', ')).eq(def.key, key).maybeSingle()
+  const { data } = await (admin as UntypedDb).from(def.table).select(cols.join(', ')).eq(def.key, key).maybeSingle()
   return (data as Before | null) ?? null
 }
 
@@ -210,7 +211,7 @@ function toColumns(def: TableDef, before: Before, set: Record<string, unknown>):
   return out
 }
 
-export async function describeGeneral(admin: SupabaseClient, a: GeneralAction, r: Refs): Promise<string | null> {
+export async function describeGeneral(admin: Db, a: GeneralAction, r: Refs): Promise<string | null> {
   const person = (id: unknown) => r.people.find(p => p.id === id)?.name ?? (id ? 'someone' : 'nobody')
   const circle = (s: unknown) => r.circles.find(c => c.slug === s)?.name ?? (s ? String(s) : 'none')
   const unitName = (id: string) => { const u = r.units.find(x => x.id === id); return u ? `${u.kind === 'circle' ? 'the' : 'the subcircle'} ${u.name}${u.kind === 'circle' ? ' circle' : ''}` : 'a unit' }
@@ -245,7 +246,7 @@ export async function describeGeneral(admin: SupabaseClient, a: GeneralAction, r
 export interface GeneralRow { table: string; match: Record<string, unknown>; before: Before | null; inserted?: boolean }
 
 /** Makes a general change with the person's own session; the database decides */
-export async function executeGeneral(admin: SupabaseClient, mine: SupabaseClient, a: GeneralAction): Promise<{ rows: GeneralRow[]; error?: string }> {
+export async function executeGeneral(admin: Db, mine: Db, a: GeneralAction): Promise<{ rows: GeneralRow[]; error?: string }> {
   if (a.kind === 'add_member') {
     const { data, error } = await mine.from('org_unit_members').insert({ unit_id: a.unit, user_id: a.person, role: a.role, title: a.title }).select('unit_id')
     if (error) return { rows: [], error: error.code === '23505' ? 'They’re already in it.' : error.message }
@@ -267,19 +268,19 @@ export async function executeGeneral(admin: SupabaseClient, mine: SupabaseClient
   if (def.table === 'deliverables' && before.needs_review === true && !('needs_review' in changes) && Object.keys(changes).length) changes.needs_review = false
   const prev: Before = Object.fromEntries(Object.keys(changes).map(c => [c, before[c] ?? null]))
   // RLS refuses silently (no rows back), so ask for the row
-  const { data, error } = await mine.from(def.table).update(changes).eq(def.key, a.key).select(def.key)
+  const { data, error } = await (mine as UntypedDb).from(def.table).update(changes).eq(def.key, a.key).select(def.key)
   if (error) return { rows: [], error: error.code === '42501' ? 'You’re not allowed to change that.' : error.message }
   if (!data?.length) return { rows: [], error: 'You’re not allowed to change that.' }
   return { rows: [{ table: def.table, match: { [def.key]: a.key }, before: prev }] }
 }
 
 /** Puts a general change back, again with the person's own session */
-export async function undoGeneral(mine: SupabaseClient, rows: GeneralRow[]) {
+export async function undoGeneral(mine: Db, rows: GeneralRow[]) {
   for (const r of [...rows].reverse()) {
     let q
-    if (r.inserted) q = mine.from(r.table).delete()
-    else if (r.table === 'org_unit_members' && r.before) { const { error } = await mine.from(r.table).insert(r.before); if (error) throw new Error(error.message); continue }
-    else q = mine.from(r.table).update(r.before ?? {})
+    if (r.inserted) q = (mine as UntypedDb).from(r.table).delete()
+    else if (r.table === 'org_unit_members' && r.before) { const { error } = await (mine as UntypedDb).from(r.table).insert(r.before); if (error) throw new Error(error.message); continue }
+    else q = (mine as UntypedDb).from(r.table).update(r.before ?? {})
     for (const [k, v] of Object.entries(r.match)) q = q.eq(k, v as string)
     const { error } = await q
     if (error) throw new Error(error.message)

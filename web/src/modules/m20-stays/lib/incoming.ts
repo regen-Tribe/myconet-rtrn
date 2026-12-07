@@ -5,12 +5,12 @@
  * the money on it. Nothing here marks a payment checked: an admin's Checked decides. An email with no stay waits as
  * "money with no stay found" until an admin matches it (matchIncoming) or sets it aside.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { appUrl, sendStayMessage } from './mail'
 import { toTeam } from './messages'
 import { logStay } from './server'
 import { money, partyName } from './show'
 import type { StayPaymentRow, StayPersonRow, StayRow } from './types'
+import type { Db } from '@/core/types/database'
 
 export interface IncomingFacts {
   messageId: string
@@ -74,7 +74,7 @@ const WAITING: StayRow['stage'][] = ['confirmed', 'deposit_paid', 'arriving', 'o
  * names nobody. Several stays fit: the amount decides (deposit, whole stay or the rest). Still unclear, or none:
  * null, and the team matches it by hand.
  */
-async function findByName(service: SupabaseClient, f: IncomingFacts): Promise<StayRow | null> {
+async function findByName(service: Db, f: IncomingFacts): Promise<StayRow | null> {
   if (!f.reference && !f.sender) return null
   const { data: stays } = await service.from('stays').select('*').in('stage', WAITING)
   if (!stays?.length) return null
@@ -100,7 +100,7 @@ async function findByName(service: SupabaseClient, f: IncomingFacts): Promise<St
  * Records the money on the stay: a guest's "I paid" that Wise hasn't confirmed yet gets what Wise saw; otherwise a
  * new payment with source "wise-email". Never checked. Returns the payment's id.
  */
-async function recordOnStay(service: SupabaseClient, f: IncomingFacts, stay: StayRow, by: string | null, byName = false): Promise<string | null> {
+async function recordOnStay(service: Db, f: IncomingFacts, stay: StayRow, by: string | null, byName = false): Promise<string | null> {
   const seen = { amount: f.amount, currency: f.currency, sender: f.sender, reference: f.reference, received_at: f.receivedAt, message_id: f.messageId }
   const { data: pays } = await service.from('stay_payments').select('*').eq('stay_id', stay.id).order('created_at')
   const list = (pays ?? []) as StayPaymentRow[]
@@ -132,7 +132,7 @@ async function recordOnStay(service: SupabaseClient, f: IncomingFacts, stay: Sta
 export type IncomingResult = 'matched' | 'unmatched' | 'duplicate' | 'error'
 
 /** One email from the reader: kept once, matched by the stay's reference, or else by the guest's name (findByName) */
-export async function takeIncoming(service: SupabaseClient, f: IncomingFacts, prefix: string): Promise<IncomingResult> {
+export async function takeIncoming(service: Db, f: IncomingFacts, prefix: string): Promise<IncomingResult> {
   const { data: row, error } = await service.from('stay_incoming_payments').insert({
     message_id: f.messageId, received_at: f.receivedAt, amount: f.amount, currency: f.currency, sender: f.sender, reference: f.reference, subject: f.subject,
   }).select('id').single()
@@ -147,7 +147,7 @@ export async function takeIncoming(service: SupabaseClient, f: IncomingFacts, pr
 }
 
 /** An admin matches money with no stay found to a stay (by its reference) */
-export async function matchIncoming(service: SupabaseClient, incomingId: string, ref: string, adminId: string): Promise<string | null> {
+export async function matchIncoming(service: Db, incomingId: string, ref: string, adminId: string): Promise<string | null> {
   const { data: row } = await service.from('stay_incoming_payments').select('*').eq('id', incomingId).maybeSingle()
   if (!row) return 'No such payment.'
   if (row.stay_id) return 'It is matched already.'
