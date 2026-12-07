@@ -24,6 +24,6 @@ export default async function AdminQuestionsPage() {
     : { data: [] }
   const names = Object.fromEntries((people ?? []).map(p => [p.id, { name: p.first_name || p.username, username: p.username }]))
 
-  const questions: QuestionRow[] = (rows ?? []).map(r => ({ ...r, asker: r.user_id ? names[r.user_id] ?? null : null }))
+  const questions: QuestionRow[] = (rows ?? []).map(r => ({ ...r, status: r.status as QuestionRow['status'], asker: r.user_id ? names[r.user_id] ?? null : null }))
   return <QuestionsAdminClient initial={questions} />
 }

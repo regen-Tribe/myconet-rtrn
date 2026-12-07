@@ -7,8 +7,9 @@
  * lead (or creator) that project; anyone their own task's status and date; new circles admins and
  * circle leads.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { CIRCLE_COLORS, emojiFor, slugFor } from '@/modules/m04-blueprint/lib/circle-setup'
+import { plural } from '@/core/lib/format'
+import type { Db, UntypedDb } from '@/core/types/database'
 
 export type DoKind =
   | 'create_circle' | 'merge_projects' | 'rename_project' | 'create_project' | 'move_tasks'
@@ -34,7 +35,7 @@ export interface Me { id: string; role: string; leadCircles: string[] }
 
 export const TASK_STATUSES = ['later', 'pending', 'backlog', 'in_progress', 'review', 'done']
 
-export async function loadBoard(admin: SupabaseClient): Promise<Board> {
+export async function loadBoard(admin: Db): Promise<Board> {
   const [p, t, u, c] = await Promise.all([
     admin.from('projects').select('id, title, description, circle, status, is_chores, lead_user_id, created_by').neq('status', 'paused'),
     admin.from('deliverables').select('id, title, project_id, circle, assignee_id, due_date, due_time, status, needs_review').order('created_at').limit(400),
@@ -42,10 +43,10 @@ export async function loadBoard(admin: SupabaseClient): Promise<Board> {
     admin.from('circles').select('slug, name').is('archived_at', null).order('sort_order'),
   ])
   return {
-    projects: (p.data ?? []) as Board['projects'],
-    tasks: (t.data ?? []) as Board['tasks'],
+    projects: (p.data ?? []),
+    tasks: (t.data ?? []),
     people: (u.data ?? []).map(x => ({ id: x.id as string, name: [x.first_name, x.last_name].filter(Boolean).join(' ') || (x.username as string) || 'Member' })),
-    circles: (c.data ?? []) as Board['circles'],
+    circles: (c.data ?? []),
   }
 }
 
@@ -66,7 +67,7 @@ export function describe(a: DoAction, b: Board): string | null {
       const from = P(a.project), into = P(a.into)
       if (!from || !into || from.id === into.id) return null
       const n = b.tasks.filter(t => t.project_id === from.id).length
-      return `Merge ${q(from.title)} (${n} task${n === 1 ? '' : 's'}) into ${q(into.title)}${a.title && a.title !== into.title ? `, renamed ${q(a.title)}` : ''}; ${q(from.title)} is then deleted`
+      return `Merge ${q(from.title)} (${plural(n, 'task')}) into ${q(into.title)}${a.title && a.title !== into.title ? `, renamed ${q(a.title)}` : ''}; ${q(from.title)} is then deleted`
     }
     case 'rename_project': { const p = P(a.project); return p && a.title ? `Rename the task ${q(p.title)} to ${q(a.title)}` : null }
     case 'create_project':
@@ -127,7 +128,7 @@ export function blocked(a: DoAction, b: Board, me: Me): string | null {
 type Row = { table: 'deliverables' | 'projects' | 'circles' | 'project_updates' | 'collaboration_agreements' | 'events' | 'places'; id: string; before: Record<string, unknown> }
 
 /** Makes the change and updates the board in memory to match (so one read serves several changes); returns what to log so it can be undone */
-export async function execute(admin: SupabaseClient, a: DoAction, b: Board, me: Me): Promise<{ rows: Row[]; created: Row[]; removed: Row[]; error?: string }> {
+export async function execute(admin: Db, a: DoAction, b: Board, me: Me): Promise<{ rows: Row[]; created: Row[]; removed: Row[]; error?: string }> {
   // removed: rows deleted whole (a merged-away task), put back first on Undo
   const rows: Row[] = [], created: Row[] = [], removed: Row[] = []
   const P = (id?: string | null) => b.projects.find(p => p.id === id)
@@ -135,7 +136,7 @@ export async function execute(admin: SupabaseClient, a: DoAction, b: Board, me: 
   const upd = async (table: Row['table'], id: string, before: Record<string, unknown>, changes: Record<string, unknown>) => {
     // Changing a draft confirms it (v4.84.0: Oscar, "when user changes any of those, it is no longer a draft"); undo makes it a draft again
     if (table === 'deliverables' && T(id)?.needs_review && !('needs_review' in changes)) { changes = { ...changes, needs_review: false }; before = { ...before, needs_review: true } }
-    const { error } = await admin.from(table).update(changes).eq('id', id)
+    const { error } = await (admin as UntypedDb).from(table).update(changes).eq('id', id)
     if (error) throw new Error(error.message)
     rows.push({ table, id, before })
     const item = table === 'projects' ? b.projects.find(x => x.id === id) : table === 'deliverables' ? b.tasks.find(x => x.id === id) : null
@@ -196,9 +197,9 @@ export async function execute(admin: SupabaseClient, a: DoAction, b: Board, me: 
           title: a.title!.slice(0, 300), description: a.description ?? null, circle: a.circle, status: 'backlog', created_by: me.id, lead_user_id: me.id,
         }).select('id').single()
         if (error || !data) throw new Error(error?.message ?? 'Task not created')
-        created.push({ table: 'projects', id: data.id as string, before: {} })
-        b.projects.push({ id: data.id as string, title: a.title!, description: a.description ?? null, circle: a.circle!, status: 'backlog', is_chores: false, lead_user_id: me.id, created_by: me.id })
-        await moveAll(a.tasks ?? [], data.id as string)
+        created.push({ table: 'projects', id: data.id, before: {} })
+        b.projects.push({ id: data.id, title: a.title!, description: a.description ?? null, circle: a.circle!, status: 'backlog', is_chores: false, lead_user_id: me.id, created_by: me.id })
+        await moveAll(a.tasks ?? [], data.id)
         break
       }
       case 'move_tasks': {
@@ -231,14 +232,14 @@ export async function execute(admin: SupabaseClient, a: DoAction, b: Board, me: 
 }
 
 /** Puts back what a Do change changed (agent_actions.detail.rows / created) */
-export async function undoRows(admin: SupabaseClient, detail: { rows?: Row[]; created?: Row[]; removed?: Row[] }) {
+export async function undoRows(admin: Db, detail: { rows?: Row[]; created?: Row[]; removed?: Row[] }) {
   // A deleted task first, so its subtasks, updates and agreements can point back to it
   for (const r of detail.removed ?? []) {
-    const { error } = await admin.from(r.table).insert(r.before)
+    const { error } = await (admin as UntypedDb).from(r.table).insert(r.before)
     if (error) throw new Error(error.message)
   }
   for (const r of [...(detail.rows ?? [])].reverse()) {
-    const { error } = await admin.from(r.table).update(r.before).eq('id', r.id)
+    const { error } = await (admin as UntypedDb).from(r.table).update(r.before).eq('id', r.id)
     if (error) throw new Error(error.message)
   }
   for (const c of detail.created ?? []) {

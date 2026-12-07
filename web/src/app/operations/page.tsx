@@ -64,7 +64,7 @@ export default async function OpsPage({ searchParams }: { searchParams: Promise<
     circle: d.circle as string | null,
     needs_review: !!d.needs_review,
     status: (d.status as string) ?? 'backlog',
-    progress: d.progress as number | null,
+    progress: d.progress,
     tags: (d.tags ?? []) as string[],
     created_at: (d.created_at ?? null) as string | null,
     assignee_username: d.user_profiles?.username ?? null,

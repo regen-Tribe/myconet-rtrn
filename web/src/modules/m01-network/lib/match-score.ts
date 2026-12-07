@@ -1,6 +1,7 @@
 // Pure match-scoring logic. No DB calls.
 import { PILL_GROUPS, groupOfPill } from '@/core/lib/skills-interests'
 import { homesOf } from '@/core/lib/homes'
+import { fmtDate } from '@/core/lib/format'
 // `city` and `country` come from user_profiles; callers merge them onto Bio before passing in.
 
 export type Bio = {
@@ -206,7 +207,7 @@ export function computeMatch(mine: Bio, theirs: Bio): MatchResult {
         if (mStart && mEnd && tStart && tEnd && !isNaN(+mStart) && !isNaN(+mEnd) && !isNaN(+tStart) && !isNaN(+tEnd)) {
           const overlaps = mStart <= tEnd && tStart <= mEnd
           if (overlaps) {
-            const month = (mStart > tStart ? mStart : tStart).toLocaleDateString('en-US', { month: 'short' })
+            const month = fmtDate((mStart > tStart ? mStart : tStart), 'month')
             if (10 > bestPts) { bestPts = 10; bestReason = `Both in ${dest} at the same time (${month})` }
             continue
           }

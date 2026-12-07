@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
 import Link from 'next/link'
 import { modLabel } from '@/core/lib/module-label'
+import { fmtDate } from '@/core/lib/format'
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
   pending:   { label: 'Proposed',  color: '#f59e0b' },
@@ -119,7 +120,7 @@ export default function AgreementsAdminClient({ agreements: initial }: Props) {
             const meta = STATUS_META[a.status] ?? STATUS_META.pending
             const actions = NEXT_ACTIONS[a.status] ?? []
             const isOpen = expanded === a.id
-            const date = new Date(a.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+            const date = fmtDate(a.created_at, 'year')
             const name = a.first_name ?? a.username ?? 'Member'
 
             return (

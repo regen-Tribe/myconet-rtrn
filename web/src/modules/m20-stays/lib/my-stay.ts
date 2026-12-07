@@ -3,12 +3,13 @@
  * should have a button to 'stay with us'"): the Dashboard and the menu show Your stay when there is one, else Stay
  * with us. Read with the person's own session: RLS (private.my_stay) lets them read only the stays they're on. Server only.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { balanceDue } from './deal'
 import { dates, money, todayKey } from './show'
 import { stayPos, type StayPos } from './journey'
 import { OPEN, type Stage } from './stages'
+import { fmtDate, fmtDateRange } from '@/core/lib/format'
+import type { Db } from '@/core/types/database'
 
 export { STAY_STEPS, stayPos, type StayPos, type Turn } from './journey'
 
@@ -56,7 +57,7 @@ async function dueFor(stay: { id: string; total_amount: number | null }): Promis
   }
 }
 
-export async function loadMyStay(supabase: SupabaseClient, userId: string): Promise<MyStay | null> {
+export async function loadMyStay(supabase: Db, userId: string): Promise<MyStay | null> {
   const [{ data: people }, { data: booked }] = await Promise.all([
     supabase.from('stay_people').select('id, stay_id, is_booker').eq('profile_id', userId).limit(30),
     supabase.from('stays').select('id').eq('booker_id', userId).limit(30),
@@ -160,11 +161,9 @@ export function stayButton(s: Pick<MyStay, 'stage' | 'holdUntil' | 'due' | 'wait
   if (s.stage === 'confirmed' && !s.waiting) return { line, status, action: s.holdUntil ? `Finish booking by ${shortDay(s.holdUntil)}` : 'Finish your booking', tone: 'act', pos }
   return { line, status, action: null, tone: pos?.turn === 'us' ? 'wait' : 'good', pos }
 }
-const shortDay = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: process.env.NEXT_PUBLIC_COMMUNITY_TIME_ZONE || 'UTC' })
+const shortDay = (d: string) => fmtDate(d, 'day', { timeZone: process.env.NEXT_PUBLIC_COMMUNITY_TIME_ZONE || 'UTC' })
 
 /** "10–24 Jan", or "28 Jan – 3 Feb": short enough for a button in the menu */
 function shortDates(a: string, b: string | null): string {
-  const f = (d: string, month: boolean) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', month ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { day: 'numeric', timeZone: 'UTC' })
-  if (!b) return `from ${f(a, true)}`
-  return a.slice(0, 7) === b.slice(0, 7) ? `${f(a, false)}–${f(b, true)}` : `${f(a, true)} – ${f(b, true)}`
+  return b ? fmtDateRange(a, b, { year: false }) : `from ${fmtDate(a)}`
 }

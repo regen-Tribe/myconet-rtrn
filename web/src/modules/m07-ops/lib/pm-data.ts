@@ -1,12 +1,12 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import type { AgentSuggestion, PmAction, SuggestionSource } from '../types'
+import type { Db } from '@/core/types/database'
 
 /**
  * The project manager's open suggestions (the person's own session) and its own changes of the last two
  * weeks (agent_actions is admin-only to read, so these few fields come through the server).
  */
-export async function loadProjectManager(supabase: SupabaseClient): Promise<{ suggestions: AgentSuggestion[]; actions: PmAction[] }> {
+export async function loadProjectManager(supabase: Db): Promise<{ suggestions: AgentSuggestion[]; actions: PmAction[] }> {
   const since = new Date(Date.now() - 14 * 86400_000).toISOString()
   const [{ data: sugs }, { data: acts }] = await Promise.all([
     supabase.from('agent_suggestions').select('id, circle, kind, payload, reason, created_at').eq('status', 'open').order('created_at'),
@@ -36,7 +36,7 @@ const taskIds = (s: AgentSuggestion) => {
  * (Fireflies' speaker on that action item), or who added it by hand. Read with the person's own session, so a
  * meeting they may not open shows without its title.
  */
-async function withSources(supabase: SupabaseClient, suggestions: AgentSuggestion[]): Promise<AgentSuggestion[]> {
+async function withSources(supabase: Db, suggestions: AgentSuggestion[]): Promise<AgentSuggestion[]> {
   const ids = [...new Set(suggestions.flatMap(taskIds))].slice(0, 300)
   if (!ids.length) return suggestions
   const [{ data: tasks }, { data: links }] = await Promise.all([
@@ -46,7 +46,7 @@ async function withSources(supabase: SupabaseClient, suggestions: AgentSuggestio
     supabase.from('meeting_action_links').select('deliverable_id, meeting_id, item_index, item_text, person_name').in('deliverable_id', ids),
   ])
   const rows = (tasks ?? []) as unknown as {
-    id: string; title: string; status: string; needs_review: boolean; notes: string | null; due_date: string | null; due_time: string | null; priority: string | null
+    id: string; title: string; status: string; needs_review: boolean; notes: string | null; due_date: string | null; due_time: string | null; priority: string
     circle: string | null; team_id: string | null; project_id: string | null
     assignee_id: string | null; assignee_name: string | null; source_meeting_id: string | null; source_item: string | null
     created_by: string | null; created_at: string | null; projects: { title: string; is_chores: boolean } | null
@@ -87,7 +87,7 @@ async function withSources(supabase: SupabaseClient, suggestions: AgentSuggestio
 }
 
 /** Open suggestions per circle, for the circles' "Project manager" buttons */
-export async function suggestionCountsByCircle(supabase: SupabaseClient): Promise<Record<string, number>> {
+export async function suggestionCountsByCircle(supabase: Db): Promise<Record<string, number>> {
   const { data } = await supabase.from('agent_suggestions').select('circle').eq('status', 'open')
   const out: Record<string, number> = {}
   for (const s of data ?? []) out[s.circle as string] = (out[s.circle as string] ?? 0) + 1

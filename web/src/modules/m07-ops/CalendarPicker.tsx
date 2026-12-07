@@ -1,6 +1,7 @@
 'use client'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { Icon } from '@/core/components/v4'
+import { fmtDate } from '@/core/lib/format'
 
 const DAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 const MONTH_NAMES = [
@@ -88,7 +89,7 @@ export function CalendarPicker({
   }
 
   const displayLabel = selectedDate
-    ? selectedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    ? fmtDate(selectedDate, 'year')
     : null
 
   return (

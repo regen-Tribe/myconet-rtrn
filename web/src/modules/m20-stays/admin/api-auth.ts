@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/core/lib/supabase/server'
 import { STAYS_ON } from '../lib/config'
 import { stayAccess } from '../lib/server'
 import type { StayAccess } from '../lib/types'
+import type { Db } from '@/core/types/database'
 
 /** For Admin › Stays' routes: the module is on and the caller is signed in and on the team (or an admin, with `admin`) */
-export async function staysTeamApi(opts: { admin?: boolean } = {}): Promise<{ mine: SupabaseClient; userId: string; access: StayAccess } | NextResponse> {
+export async function staysTeamApi(opts: { admin?: boolean } = {}): Promise<{ mine: Db; userId: string; access: StayAccess } | NextResponse> {
   if (!STAYS_ON) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const mine = await createClient()
   const { data: { user } } = await mine.auth.getUser()

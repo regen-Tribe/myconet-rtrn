@@ -18,7 +18,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -34,3 +34,8 @@ jobs:
       - name: Icons
         working-directory: web
         run: npm run icon-check
+
+      # The shared helpers' tests (core/lib/*.test.ts; node --test, Node reads TypeScript itself)
+      - name: Tests
+        working-directory: web
+        run: npm test

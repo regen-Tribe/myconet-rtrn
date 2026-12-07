@@ -79,7 +79,7 @@ export async function renderBookings(scope: BookingScope, sp: BookingsSearchPara
     : { data: [], error: null }
   const guests = new Map(((guestsRes.error ? [] : guestsRes.data) ?? []).map(g => [g.id as string, g.guests as number]))
   const pins = new Map(((pinsRes.error ? [] : pinsRes.data) ?? []).map(p => [p.id as string, p as { map_x: number; map_y: number }]))
-  const siteMapUrl = mapRes.error ? null : ((mapRes.data as { site_map_url: string | null } | null)?.site_map_url ?? null)
+  const siteMapUrl = mapRes.error ? null : ((mapRes.data)?.site_map_url ?? null)
   // Each item belongs to the place its pin sits in (the Map page, v4.70.0): the card shows that place's photo
   const places = ((placesRes.error ? [] : placesRes.data) ?? []) as { slug: string; name: string; photo_url: string | null; map_x: number; map_y: number }[]
   const placeAt = (x: number | null | undefined, y: number | null | undefined) => {

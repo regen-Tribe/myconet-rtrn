@@ -5,13 +5,14 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useCircles } from '@/core/components/CirclesProvider'
 import type { CalendarEvent, EventRsvp, RsvpStatus } from './types'
-import { fmtEventWhen, toLocalInput } from './lib/calendar'
+import { fmtEventWhen, fromWall, toLocalInput } from './lib/calendar'
 import { KIND_META } from './lib/permissions'
 import { categoryColor, eventColor } from './CalendarViews'
 import { ModalShell } from '@/core/components/ModalShell'
 import { EventComments } from './EventComments'
 import { CircleSeal } from '@/core/components/v4/CircleSeal'
 import { kindTagStyle } from './CalendarReview'
+import { fmtDate } from '@/core/lib/format'
 
 const sectionLabel: React.CSSProperties = {
   fontFamily: 'var(--mono)', fontSize: 10, letterSpacing: '0.1em', textTransform: 'uppercase',
@@ -101,8 +102,8 @@ export function EventDetailModal({
 
   async function saveTimes() {
     if (!timeDraft || !onSaveTimes) return
-    // Times are in the viewer's own time zone; all-day dates are stored at noon UTC, like synced ones
-    const toIso = (v: string) => (v ? new Date(event.all_day ? `${v}T12:00:00Z` : v).toISOString() : null)
+    // Times are the community's, wherever the viewer is; all-day dates are stored at noon UTC, like synced ones
+    const toIso = (v: string) => (v ? (event.all_day ? new Date(`${v}T12:00:00Z`) : fromWall(v)).toISOString() : null)
     const start = toIso(timeDraft.start)
     const end = toIso(timeDraft.end)
     if (!start) { setTimeError('Pick a start.'); return }
@@ -184,7 +185,7 @@ export function EventDetailModal({
           )}
           {event.times_set_at && !timeDraft && (
             <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-              Time changed by {event.times_author?.first_name ?? event.times_author?.username ?? 'a member'} on {new Date(event.times_set_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+              Time changed by {event.times_author?.first_name ?? event.times_author?.username ?? 'a member'} on {fmtDate(event.times_set_at, 'day')}
             </div>
           )}
           {event.location && <div style={{ overflowWrap: 'anywhere' }}><InlineIcon name="pin" />{event.location}</div>}

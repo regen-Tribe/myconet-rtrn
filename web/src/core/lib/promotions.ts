@@ -1,4 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Db } from '@/core/types/database'
+
 
 /**
  * Promotes a joining user to member if they qualify via either path:
@@ -10,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * Returns the new role ('member' if promoted, original role otherwise).
  */
 export async function promoteToMemberIfEligible(
-  supabase: SupabaseClient,
+  supabase: Db,
   _userId: string,
   currentRole: string,
 ): Promise<string> {

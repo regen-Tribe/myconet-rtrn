@@ -3,10 +3,10 @@
  * service-role client (core/lib/supabase/service.ts), which skips the database's rules, so each caller checks who
  * is asking first (an admin, the signed-in booker, or the holder of a private link).
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { hashToken, looksLikeToken, newToken } from './tokens'
 import type { StayAccess, StayEventKind, StayPersonRow, StayRow } from './types'
+import type { Db } from '@/core/types/database'
 
 const cleanEmail = (e: string) => e.trim().toLowerCase()
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -20,7 +20,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  * stay, or the booker who proved their own email names a companion): an email typed into a public form must never
  * join someone else's profile.
  */
-export async function ensurePlaceholder(admin: SupabaseClient, person: { email: string; firstName: string; lastName?: string | null }):
+export async function ensurePlaceholder(admin: Db, person: { email: string; firstName: string; lastName?: string | null }):
   Promise<{ id: string; created: boolean; placeholder: boolean }> {
   const email = cleanEmail(person.email)
   if (!EMAIL.test(email)) throw new Error('Not an email address')
@@ -47,15 +47,15 @@ export async function ensurePlaceholder(admin: SupabaseClient, person: { email: 
   return { id: data.user.id, created: true, placeholder: true }
 }
 
-export async function profileByEmail(admin: SupabaseClient, email: string): Promise<{ id: string; placeholder: boolean } | null> {
+export async function profileByEmail(admin: Db, email: string): Promise<{ id: string; placeholder: boolean } | null> {
   const { data, error } = await admin.rpc('stays_profile_by_email', { p_email: email })
   if (error) throw new Error(`Could not look up the email (${error.message})`)
-  const row = (data as { id: string; placeholder: boolean }[] | null)?.[0]
+  const row = (data)?.[0]
   return row ? { id: row.id, placeholder: row.placeholder } : null
 }
 
 /** One line in a stay's log. `by` is null for the guest or the system. Never throws: a log line must not stop a booking */
-export async function logStay(admin: SupabaseClient, stayId: string, kind: StayEventKind, opts: { by?: string | null; body?: string; data?: Record<string, unknown> } = {}) {
+export async function logStay(admin: Db, stayId: string, kind: StayEventKind, opts: { by?: string | null; body?: string; data?: Record<string, unknown> } = {}) {
   const { error } = await admin.from('stay_events').insert({
     stay_id: stayId, kind, by: opts.by ?? null, body: opts.body?.slice(0, 2000) ?? null, data: opts.data ?? {},
   })
@@ -68,7 +68,7 @@ export async function logStay(admin: SupabaseClient, stayId: string, kind: StayE
  * opened from their own Dashboard); an email sets it once it's really sent (mail.ts › sendStayMessage). Admin's "Sent,
  * not opened yet" showed for emails that never went out (QA, 29 Nov)
  */
-export async function issueLink(admin: SupabaseClient, personId: string, opts: { handed?: boolean } = {}): Promise<string> {
+export async function issueLink(admin: Db, personId: string, opts: { handed?: boolean } = {}): Promise<string> {
   const token = newToken()
   const { error } = await admin.from('stay_links').insert({ hash: await hashToken(token), person_id: personId })
   if (error) throw new Error(`Could not make a private link (${error.message})`)
@@ -77,7 +77,7 @@ export async function issueLink(admin: SupabaseClient, personId: string, opts: {
 }
 
 /** The person and stay a private-link token opens, or null. Marks the first opening (that confirms the email) */
-export async function openByToken(admin: SupabaseClient, token: string): Promise<{ person: StayPersonRow; stay: StayRow; firstOpen: boolean } | null> {
+export async function openByToken(admin: Db, token: string): Promise<{ person: StayPersonRow; stay: StayRow; firstOpen: boolean } | null> {
   if (!looksLikeToken(token)) return null
   const hash = await hashToken(token)
   const { data: link } = await admin.from('stay_links').select('person_id').eq('hash', hash).maybeSingle()
@@ -105,7 +105,7 @@ export async function openByToken(admin: SupabaseClient, token: string): Promise
  * placeholder with the same email, their account, or a new placeholder) and make the companions' placeholders.
  * Returns the booker's profile id.
  */
-export async function claimOnFirstOpen(admin: SupabaseClient, stay: StayRow, person: StayPersonRow): Promise<string | null> {
+export async function claimOnFirstOpen(admin: Db, stay: StayRow, person: StayPersonRow): Promise<string | null> {
   if (!person.email) return person.profile_id
   let profileId = person.profile_id
   if (!profileId) {
@@ -142,7 +142,7 @@ export async function claimOnFirstOpen(admin: SupabaseClient, stay: StayRow, per
 }
 
 /** Is this signed-in person an admin, or the hospitality lead? (The database checks the same in its rules.) */
-export async function stayAccess(supabase: SupabaseClient, userId: string | null): Promise<StayAccess> {
+export async function stayAccess(supabase: Db, userId: string | null): Promise<StayAccess> {
   if (!userId) return { admin: false, host: false }
   const { data: me } = await supabase.from('user_profiles').select('role, lead_circles, first_name').eq('id', userId).maybeSingle()
   if (!me) return { admin: false, host: false }

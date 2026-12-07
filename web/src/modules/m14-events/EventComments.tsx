@@ -5,9 +5,10 @@ import Link from 'next/link'
 import { createClient } from '@/core/lib/supabase/client'
 import type { EventComment } from './types'
 import { COMMENT_SELECT, toComment } from './lib/queries'
+import { fmtDate } from '@/core/lib/format'
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  fmtDate(iso, 'dayTime')
 
 /** The comment thread under an event: signed-in people read it, full members write. */
 export function EventComments({ eventId, userId, canComment, isAdmin, labelStyle }: {

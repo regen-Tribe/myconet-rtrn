@@ -1,9 +1,72 @@
 /**
- * Date math for the calendar views. Everything works in the viewer's local
- * time zone, so call these only after mount (the server renders in UTC).
+ * Date math for the calendar views. The calendar shows the community's own time
+ * (`timeZone` in instance/config.jsonc) to every viewer, wherever they are: an
+ * event's instant goes through `wall()` before any day or hour is read from it,
+ * and a typed time goes back through `fromWall()`. Day objects (grid cells, the
+ * anchor, `now`) are wall-clock Dates whose local fields read the community's
+ * date and time. Call these only after mount (the server renders in UTC).
  */
 
 import type { CalendarEvent } from '../types'
+import { fmtDate, fmtDateRange } from '@/core/lib/format'
+
+/** The community's time zone, e.g. "America/Costa_Rica". */
+export const COMMUNITY_TZ = process.env.NEXT_PUBLIC_COMMUNITY_TIME_ZONE || 'UTC'
+
+let wallFmt: Intl.DateTimeFormat | null = null
+function wallParts(t: number): number[] {
+  wallFmt ??= new Intl.DateTimeFormat('en-US', {
+    timeZone: COMMUNITY_TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+  })
+  const p: Record<string, number> = {}
+  for (const x of wallFmt.formatToParts(t)) if (x.type !== 'literal') p[x.type] = Number(x.value)
+  return [p.year, p.month - 1, p.day, p.hour, p.minute, p.second]
+}
+
+/**
+ * The community's wall-clock time at an instant, as a Date whose local fields read it.
+ * One gap: a time that doesn't exist on the viewer's own clock (the hour skipped the
+ * night their clock goes forward) reads an hour later for them.
+ */
+export function wall(v: string | number | Date): Date {
+  const t = new Date(v).getTime()
+  const [y, mo, d, h, mi, s] = wallParts(t)
+  return new Date(y, mo, d, h, mi, s, ((t % 1000) + 1000) % 1000)
+}
+
+/** "Costa Rica" for "America/Costa_Rica": the place whose clock the calendar shows. */
+export function communityPlace(): string {
+  return (COMMUNITY_TZ.split('/').pop() ?? COMMUNITY_TZ).replace(/_/g, ' ')
+}
+
+/** True when the viewer's own clock reads differently from the community's right now. */
+export function viewerClockDiffers(): boolean {
+  return Math.abs(wallNow().getTime() - Date.now()) >= 60_000
+}
+
+/** Now, on the community's clock. */
+export function wallNow(): Date {
+  return wall(Date.now())
+}
+
+/** "2026-12-07T18:00" (or a wall-clock Date) read as the community's time → the real instant. */
+export function fromWall(v: string | Date): Date {
+  let y: number, mo: number, d: number, h = 0, mi = 0
+  if (typeof v === 'string') {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(v)
+    if (!m) return new Date(NaN)
+    ;[y, mo, d] = [+m[1], +m[2] - 1, +m[3]]
+    if (m[4]) [h, mi] = [+m[4], +m[5]]
+  } else {
+    ;[y, mo, d, h, mi] = [v.getFullYear(), v.getMonth(), v.getDate(), v.getHours(), v.getMinutes()]
+  }
+  const guess = Date.UTC(y, mo, d, h, mi)
+  const offset = (t: number) => { const [a, b, c, e, f, g] = wallParts(t); return Date.UTC(a, b, c, e, f, g) - Math.floor(t / 1000) * 1000 }
+  let t = guess - offset(guess)
+  const second = offset(t)
+  if (guess - second !== t) t = guess - second
+  return new Date(t)
+}
 
 export const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 /** Weeks run Monday to Sunday */
@@ -49,14 +112,19 @@ export function weekDays(anchor: Date): Date[] {
   return Array.from({ length: 7 }, (_, i) => addDays(start, i))
 }
 
-function eventEnd(e: CalendarEvent): Date {
-  return e.ends_at ? new Date(e.ends_at) : new Date(e.starts_at)
+/** When an event starts and ends, on the community's clock. */
+export function eventStart(e: CalendarEvent): Date {
+  return wall(e.starts_at)
 }
 
-/** Every local day an event touches (multi-day events appear on each day). */
+function eventEnd(e: CalendarEvent): Date {
+  return wall(e.ends_at ?? e.starts_at)
+}
+
+/** Every community day an event touches (multi-day events appear on each day). */
 export function eventDayKeys(e: CalendarEvent): string[] {
   const keys: string[] = []
-  let d = startOfDay(new Date(e.starts_at))
+  let d = startOfDay(eventStart(e))
   const last = startOfDay(eventEnd(e))
   // Cap so a bad end date can't spin forever
   for (let i = 0; d <= last && i < 62; i++, d = addDays(d, 1)) keys.push(dayKey(d))
@@ -82,37 +150,34 @@ export function compareEvents(a: CalendarEvent, b: CalendarEvent): number {
   return new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()
 }
 
+/** `now` is a wall-clock Date (`wallNow()`). */
 export function isPast(e: CalendarEvent, now: Date): boolean {
   return eventEnd(e) < (e.all_day ? startOfDay(now) : now)
 }
 
 export function fmtTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  return fmtDate(iso, 'time', { timeZone: COMMUNITY_TZ })
 }
 
 export function fmtDayLong(d: Date): string {
-  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+  return fmtDate(d, 'long')
 }
 
 export function fmtMonthTitle(d: Date): string {
-  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  return fmtDate(d, 'monthLongYear')
 }
 
 export function fmtWeekTitle(anchor: Date): string {
   const days = weekDays(anchor)
   const a = days[0], b = days[6]
-  const sameMonth = a.getMonth() === b.getMonth()
-  const left = a.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  // { day, year } alone prints "2026 (day: 22)" in some browsers, so the same-month end is written by hand
-  const right = sameMonth ? `${b.getDate()}, ${b.getFullYear()}` : b.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-  return `${left} – ${right}`
+  return fmtDateRange(a, b)
 }
 
-/** "Thu, Nov 5 · 6:00 PM – 8:00 PM", "All day · Thu, Nov 5", or a multi-day range. */
+/** "Thu 5 Nov · 18:00 – 20:00", "Thu 5 Nov · All day", or a multi-day range. */
 export function fmtEventWhen(e: CalendarEvent): string {
-  const start = new Date(e.starts_at)
-  const end = e.ends_at ? new Date(e.ends_at) : null
-  const day = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  const start = eventStart(e)
+  const end = e.ends_at ? wall(e.ends_at) : null
+  const day = (d: Date) => fmtDate(d, 'weekday')
   if (e.all_day) {
     return end && !sameDay(start, end) ? `${day(start)} – ${day(end)} · All day` : `${day(start)} · All day`
   }
@@ -121,15 +186,18 @@ export function fmtEventWhen(e: CalendarEvent): string {
   return `${day(start)} ${fmtTime(e.starts_at)} – ${day(end)} ${fmtTime(e.ends_at!)}`
 }
 
-/** ISO → value for <input type="datetime-local"> in local time. */
+/** ISO → value for <input type="datetime-local"> on the community's clock (back with `fromWall`). */
 export function toLocalInput(iso: string | null): string {
-  if (!iso) return ''
-  const d = new Date(iso)
+  return iso ? wallInput(wall(iso)) : ''
+}
+
+/** A wall-clock Date → value for <input type="datetime-local">. */
+export function wallInput(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${dayKey(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-/** ISO → value for <input type="date"> in local time. */
+/** ISO → value for <input type="date"> on the community's clock. */
 export function toLocalDateInput(iso: string | null): string {
-  return iso ? dayKey(new Date(iso)) : ''
+  return iso ? dayKey(wall(iso)) : ''
 }

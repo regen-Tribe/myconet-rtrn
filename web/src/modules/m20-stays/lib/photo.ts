@@ -1,10 +1,11 @@
+import type { Db } from '@/core/types/database'
+
 /**
  * The booker's photo (booking, step 7; Sonia, 28 Nov: "add an option to add a photo"). Sent as a small JPEG or WebP the
  * browser already squared and shrank (about 800px); checked here again (type, size and the file's own first bytes),
  * then kept privately with the stay (the stay-photos bucket, the team reads by signed link), or, for someone signed in
  * without a profile photo, as their avatar. Migration 20270114000100_stay_photos.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 
 const MAX = 1_500_000
 
@@ -22,7 +23,7 @@ export function readPhoto(v: unknown): { ok: true; bytes: Uint8Array; type: 'ima
 }
 
 /** Keep it with the stay (private); returns the path, or null when it couldn't be kept (the request still goes through) */
-export async function keepStayPhoto(service: SupabaseClient, stayId: string, personId: string, p: { bytes: Uint8Array; type: string }): Promise<string | null> {
+export async function keepStayPhoto(service: Db, stayId: string, personId: string, p: { bytes: Uint8Array; type: string }): Promise<string | null> {
   const path = `${stayId}/${personId}.${p.type === 'image/webp' ? 'webp' : 'jpg'}`
   const { error } = await service.storage.from('stay-photos').upload(path, p.bytes, { contentType: p.type, upsert: true })
   if (error) { console.error('stay photo', error.message); return null }
@@ -32,7 +33,7 @@ export async function keepStayPhoto(service: SupabaseClient, stayId: string, per
 }
 
 /** As someone's profile photo (the avatars bucket and avatar_url, as Edit profile does) */
-export async function setAvatar(service: SupabaseClient, userId: string, p: { bytes: Uint8Array; type: string }): Promise<boolean> {
+export async function setAvatar(service: Db, userId: string, p: { bytes: Uint8Array; type: string }): Promise<boolean> {
   const path = `${userId}/avatar.jpg`
   const { error } = await service.storage.from('avatars').upload(path, p.bytes, { contentType: p.type, upsert: true })
   if (error) { console.error('avatar', error.message); return false }
@@ -45,11 +46,11 @@ export async function setAvatar(service: SupabaseClient, userId: string, p: { by
  * Signed links (an hour) to the photos of these people, for the team's screens. Read on its own so the screens still
  * work before the migration is applied (no column: no photos)
  */
-export async function photoLinks(supabase: SupabaseClient, personIds: string[]): Promise<Record<string, string>> {
+export async function photoLinks(supabase: Db, personIds: string[]): Promise<Record<string, string>> {
   if (!personIds.length) return {}
   const { data, error } = await supabase.from('stay_people').select('id, photo_path').in('id', personIds).not('photo_path', 'is', null)
   if (error || !data?.length) return {}
-  const rows = data as { id: string; photo_path: string }[]
+  const rows = data
   const { data: signed } = await supabase.storage.from('stay-photos').createSignedUrls(rows.map(r => r.photo_path), 3600)
   const out: Record<string, string> = {}
   rows.forEach((r, i) => { const u = signed?.[i]?.signedUrl; if (u) out[r.id] = u })

@@ -6,6 +6,7 @@ import { modLabel } from '@/core/lib/module-label'
 import Link from 'next/link'
 import { valueList } from '@/core/lib/skills-interests'
 import type { ApplicantProfile } from './applications-server'
+import { fmtDate } from '@/core/lib/format'
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
   pending:   { label: 'Pending',    color: '#f59e0b' },
@@ -157,7 +158,7 @@ export default function JoinAdminClient({ applications: initial, questions, canD
           {displayApps.map(app => {
             const meta = STATUS_META[app.status] ?? STATUS_META.pending
             const isOpen = expanded === app.id
-            const submittedDate = new Date(app.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+            const submittedDate = fmtDate(app.created_at, 'year')
 
             return (
               <div key={app.id} style={{

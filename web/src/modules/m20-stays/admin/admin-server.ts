@@ -1,6 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
 import { photoLinks } from '../lib/photo'
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/core/lib/supabase/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { STAYS_ON } from '../lib/config'
@@ -9,6 +8,7 @@ import { todayKey } from '../lib/show'
 import type { Stage } from '../lib/stages'
 import type { StayAccess, StayChargeRow, StayEventRow, StayPaymentRow, StayPersonRow, StayRow } from '../lib/types'
 import type { Unmatched } from './UnmatchedMoney'
+import type { Db } from '@/core/types/database'
 
 export interface StaffRow { stay_id: string; next_step: string | null; next_step_on: string | null; guest_type?: string | null; role?: string | null }
 export interface RoomRow { id: string; name: string; tags?: string[]; is_active?: boolean; photo_url?: string | null; stay_prices?: unknown }
@@ -34,7 +34,7 @@ export interface StaysData {
  * Admin › Stays: the module must be on, the person signed in, and an admin or the hospitality lead.
  * Anyone else signed in sees one line saying who the page is for (decision #79), never someone's data.
  */
-export async function requireStaysTeam(): Promise<{ supabase: SupabaseClient; userId: string; access: StayAccess } | { locked: true }> {
+export async function requireStaysTeam(): Promise<{ supabase: Db; userId: string; access: StayAccess } | { locked: true }> {
   if (!STAYS_ON) notFound()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -45,7 +45,7 @@ export async function requireStaysTeam(): Promise<{ supabase: SupabaseClient; us
 }
 
 /** Every stay the team can see, with the people, next steps, payments and rooms (the database decides what's readable) */
-export async function loadStays(supabase: SupabaseClient): Promise<StaysData> {
+export async function loadStays(supabase: Db): Promise<StaysData> {
   const [stays, people, staff, payments, rooms, unmatched, charges] = await Promise.all([
     supabase.from('stays').select('*').order('created_at', { ascending: false }).limit(2000),
     supabase.from('stay_people').select('id, stay_id, profile_id, is_booker, first_name, last_name, email, is_child, age, link_sent_at, link_opened_at, sort_order').order('sort_order'),
@@ -65,18 +65,18 @@ export async function loadStays(supabase: SupabaseClient): Promise<StaysData> {
   return {
     photos,
     stays: (stays.data ?? []) as StayRow[],
-    people: (people.data ?? []) as StayPersonRow[],
-    staff: (staff.data ?? []) as StaffRow[],
+    people: (people.data ?? []),
+    staff: (staff.data ?? []),
     payments: (payments.data ?? []) as StayPaymentRow[],
     charges: (charges.data ?? []) as StayChargeRow[],
-    rooms: (rooms.data ?? []) as RoomRow[],
+    rooms: (rooms.data ?? []),
     profiles: await withAccounts((profiles ?? []) as Omit<ProfileLite, 'account'>[]),
-    unmatched: (unmatched.data ?? []) as Unmatched[],
+    unmatched: (unmatched.data ?? []),
   }
 }
 
 /** One stay with everything the team may read about it: contacts, the log, other stays by the same person */
-export async function loadStay(supabase: SupabaseClient, id: string) {
+export async function loadStay(supabase: Db, id: string) {
   const { data: stay } = await supabase.from('stays').select('*').eq('id', id).maybeSingle()
   if (!stay) return null
   const [people, staff, payments, events, rooms, charges] = await Promise.all([
@@ -114,13 +114,13 @@ export async function loadStay(supabase: SupabaseClient, id: string) {
     // Who wrote each log line
     authorIds.length ? supabase.from('user_profiles').select('id, first_name, username').in('id', authorIds) : none,
     // Other stays on the same place and nights (lib/clash.ts decides which really clash: a shared room doesn't)
-    placed ? supabase.from('stays').select('id, ref, item_id, check_in, check_out, stage, booking_id').eq('item_id', stay.item_id)
-      .lt('check_in', stay.check_out).gt('check_out', stay.check_in).neq('id', id) : none,
+    placed ? supabase.from('stays').select('id, ref, item_id, check_in, check_out, stage, booking_id').eq('item_id', stay.item_id!)
+      .lt('check_in', stay.check_out!).gt('check_out', stay.check_in!).neq('id', id) : none,
     // Room bookings that already hold this room on some of these nights (not the stay's own): Confirm would be refused
     // by the calendar (bookings_no_overlap), so the page says so before Confirm (a live test)
     (async () => {
       if (!placed) return { ids: [] as string[], refs: [] as string[] }
-      const { data: holding } = await supabase.from('bookings').select('id').eq('item_id', stay.item_id).in('status', ['pending', 'confirmed'])
+      const { data: holding } = await supabase.from('bookings').select('id').eq('item_id', stay.item_id!).in('status', ['pending', 'confirmed'])
         .lt('starts_at', `${stay.check_out}T00:00:00Z`).gt('ends_at', `${stay.check_in}T00:00:00Z`)
       const ids = (holding ?? []).map(b => b.id as string).filter(b => b !== stay.booking_id)
       if (!ids.length) return { ids, refs: [] }
@@ -133,12 +133,12 @@ export async function loadStay(supabase: SupabaseClient, id: string) {
     /** The room is booked by someone else on some of these nights: the stays that hold it (empty refs: a booking made in Bookings) */
     bedTaken: taken.ids.length ? { refs: taken.refs } : null,
     stay: stay as StayRow,
-    people: (people.data ?? []) as StayPersonRow[],
-    staff: (staff.data ?? null) as StaffRow | null,
+    people: (people.data ?? []),
+    staff: (staff.data ?? null),
     payments: (payments.data ?? []) as StayPaymentRow[],
     charges: (charges.data ?? []) as StayChargeRow[],
     events: (events.data ?? []) as StayEventRow[],
-    rooms: (rooms.data ?? []) as RoomRow[],
+    rooms: (rooms.data ?? []),
     contacts: (contacts ?? []) as { person_id: string; phone: string | null; arrival: Record<string, unknown>; media: Record<string, unknown> }[],
     emergency: (emergency ?? []) as { person_id: string; name: string | null; phone: string | null; relation: string | null }[],
     otherStays: (otherStays ?? []) as Pick<StayRow, 'id' | 'ref' | 'check_in' | 'check_out' | 'stage'>[],
@@ -152,7 +152,7 @@ export async function loadStay(supabase: SupabaseClient, id: string) {
 export type StayDetail = NonNullable<Awaited<ReturnType<typeof loadStay>>>
 
 /** Diet and allergies for the kitchen's list, from the profile (step 2's user_food). Empty until that table exists */
-export async function loadFood(supabase: SupabaseClient, profileIds: string[]): Promise<{ ready: boolean; food: Record<string, { diet: string[]; diet_other: string | null; allergies: string | null }> }> {
+export async function loadFood(supabase: Db, profileIds: string[]): Promise<{ ready: boolean; food: Record<string, { diet: string[]; diet_other: string | null; allergies: string | null }> }> {
   if (!profileIds.length) return { ready: true, food: {} }
   const { data, error } = await supabase.from('user_food').select('user_id, diet, diet_other, allergies').in('user_id', profileIds)
   if (error) return { ready: false, food: {} }

@@ -22,7 +22,7 @@ core/
 │   │   └── server.ts   Server Supabase client (use in Server Components / route handlers)
 │   ├── roles.ts          Role authority helpers — isFullMember, isCircleAdmin, isOpsAdmin, isAdmin, etc.
 │   ├── promotions.ts     Member promotion logic — promoteToMemberIfEligible()
-│   ├── format.ts         Shared display helpers — fmtDate, formatDeadline, colorForId, initialForName
+│   ├── format.ts         Shared helpers, tested (format.test.ts): fmtDate and fmtDateRange (the one date format), plural, initials, esc, colorForId
 │   ├── circles.ts        The community's circles (from the `circles` table): CircleSet helpers
 │   ├── circles-server.ts loadCircles(supabase), cached per request
 │   ├── bell.ts           loadBell(): the bell's items, read from the pages' own tables (nothing stored)
@@ -30,7 +30,8 @@ core/
 │   ├── project-status.ts M07 Kanban model — PROJECT_KANBAN_COLUMNS, PROJECT_STATUS_META, isActiveProject, isOpenForProposals
 │   └── utils.ts          Tailwind class merge helper (cn)
 └── types/
-    └── database.ts     TypeScript types generated from the Supabase schema
+    ├── database.ts     Db (the typed client), Tables<'x'>, TablesInsert, TablesUpdate: import from here
+    └── supabase.ts     GENERATED from the schema by `npm run db:types`: don't edit
 ```
 
 ## Import alias
@@ -40,10 +41,11 @@ Everything under `core/` is available via `@/core/`:
 ```ts
 import { createClient } from '@/core/lib/supabase/server'
 import { Button } from '@/core/components/ui/button'
-import type { Database } from '@/core/types/database'
+import type { Db, Tables, TablesInsert } from '@/core/types/database'   // Db: a client that knows the schema
 import { isFullMember, isCircleAdmin, isOpsAdmin } from '@/core/lib/roles'
 import { promoteToMemberIfEligible } from '@/core/lib/promotions'
-import { fmtDate, formatDeadline, colorForId, initialForName } from '@/core/lib/format'
+import { fmtDate, fmtDateRange, plural, initials, esc } from '@/core/lib/format'
+// fmtDate(iso) → "5 Dec"; fmtDate(iso, 'weekday') → "Fri 5 Dec"; fmtDate(iso, 'year') → "5 Dec 2026"; fmtDate(iso, 'time') → "14:30"
 import { useCircles } from '@/core/components/CirclesProvider'   // client: circles.list / .meta(slug) / .has(slug)
 import { loadCircles } from '@/core/lib/circles-server'          // server
 import { PROJECT_KANBAN_COLUMNS, PROJECT_STATUS_META, isActiveProject } from '@/core/lib/project-status'
@@ -55,6 +57,18 @@ import { PROJECT_KANBAN_COLUMNS, PROJECT_STATUS_META, isActiveProject } from '@/
 |------|-------------|
 | `core/lib/supabase/server.ts` | Server Components, route handlers (`async` functions without `'use client'`) |
 | `core/lib/supabase/client.ts` | Client Components (`'use client'` files, `useEffect`, event handlers) |
+| `core/lib/supabase/service.ts` | Server only, service role (bypasses RLS): webhooks, writes the person may not make |
+
+All three know the schema, so a query's rows come back with their columns' types. A helper that takes a client takes a
+`Db` (`@/core/types/database`), not a bare `SupabaseClient`, and needs no cast on what it reads.
+
+## Database types
+
+`core/types/supabase.ts` is generated from the database: after a core migration is applied, run
+`SUPABASE_ACCESS_TOKEN=… npm run db:types` from `web/` (it reads the project from `instance/config.jsonc`; `-- <ref>`
+for another) and commit the file with the change. `scripts/db-types.mjs` adds three things to what the Supabase CLI
+writes: function arguments may be null, `Json` takes any object (a jsonb column holds the app's own shapes), and a
+header. Every community has core's schema, so one file serves all of them.
 
 ## Role helpers (`core/lib/roles.ts`)
 

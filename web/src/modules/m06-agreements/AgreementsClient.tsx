@@ -2,7 +2,7 @@
 import { Button, Icon, InlineIcon, PageHeader, StatusPill as V4Pill } from '@/core/components/v4'
 import { useState } from 'react'
 import { createClient } from '@/core/lib/supabase/client'
-import { formatDeadline } from '@/core/lib/format'
+import { formatDeadline, fmtDate } from '@/core/lib/format'
 import { moduleOn } from '@/core/lib/modules'
 import NewProjectModal from './NewProjectModal'
 import { FormField, FocusInput, FocusTextarea } from './AgreementFormFields'
@@ -330,7 +330,7 @@ export default function AgreementsClient({
                     <span className="v4-row__lead"><span className="v4-tile v4-tile--yellow"><Icon name="handshake" /></span></span>
                     <span className="v4-row__main">
                       <b>{proj?.title ?? 'Task'}: {a.work_description}</b>
-                      <small>You offer{a.expected_reward ? ` · in return: ${a.expected_reward}` : ''} · {new Date(a.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small>
+                      <small>You offer{a.expected_reward ? ` · in return: ${a.expected_reward}` : ''} · {fmtDate(a.created_at, 'day')}</small>
                     </span>
                     <span className="v4-row__trail"><V4Pill status={st} label={label} /></span>
                   </div>

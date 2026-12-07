@@ -5,6 +5,7 @@ import { undoRows } from '@/modules/assistant/lib/do-actions'
 import { undoGeneral } from '@/modules/assistant/lib/do-catalog'
 import { undoEvent } from '@/modules/assistant/lib/do-events'
 import { createClient } from '@/core/lib/supabase/server'
+import type { TablesUpdate } from '@/core/types/database'
 
 // Undo one of the agent's changes ({ action: 'undo' }): a circle's leads or an admin; a Do change also
 // by the person who asked for it.
@@ -27,6 +28,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const mine = String(a.action).startsWith('do_') && a.requested_by === me.user.id
   if (!mine && !me.canDecide(d.circle ?? null)) return NextResponse.json({ error: 'Only this circle’s leads and admins can undo it.' }, { status: 403 })
 
+  const target = a.target_id ?? '' // every pm_ action names its task
+
   if (String(a.action).startsWith('do_')) {
     // A general change is undone as the person, like it was made
     try {
@@ -40,7 +43,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   if (a.action === 'pm_move') {
     // Back to its project, and its circle when the move changed it (v4.38.3)
-    await admin.from('deliverables').update({ project_id: d.from, ...(d.from_circle !== undefined ? { circle: d.from_circle } : {}) }).eq('id', a.target_id).eq('project_id', d.to)
+    await admin.from('deliverables').update({ project_id: d.from, ...(d.from_circle !== undefined ? { circle: d.from_circle } : {}) }).eq('id', target).eq('project_id', d.to)
     if (d.new_project) {
       const { count } = await admin.from('deliverables').select('id', { count: 'exact', head: true }).eq('project_id', d.new_project)
       if (!count) await admin.from('projects').delete().eq('id', d.new_project)
@@ -52,10 +55,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       await admin.from('meeting_action_links').update({ deliverable_id: d.dropped.id }).eq('meeting_id', l.meeting_id).eq('item_key', l.item_key)
     }
     if (d.filled && Object.keys(d.filled).length) {
-      await admin.from('deliverables').update(Object.fromEntries(Object.keys(d.filled).map(k => [k, null]))).eq('id', a.target_id)
+      await admin.from('deliverables').update(Object.fromEntries(Object.keys(d.filled).map(k => [k, null])) as TablesUpdate<'deliverables'>).eq('id', target)
     }
   } else if (a.action === 'pm_assign') {
-    await admin.from('deliverables').update({ assignee_id: d.from ?? null }).eq('id', a.target_id)
+    await admin.from('deliverables').update({ assignee_id: d.from ?? null }).eq('id', target)
   } else {
     return NextResponse.json({ error: 'This change can’t be undone here.' }, { status: 409 })
   }

@@ -15,6 +15,7 @@ import { PersonPanel } from './PersonPanel'
 import { stc } from './status-ui'
 import '../sheets.css'
 import '../status.css'
+import { fmtDate } from '@/core/lib/format'
 
 export interface CalSeg { key: string; itemId: string; from: string; to: string; request: boolean; name: string; title: string; status: Status; stayId: string | null; rowKey: string | null }
 
@@ -115,7 +116,7 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
               const w = new Date(`${d}T12:00:00Z`).getUTCDay()
               const startsMonth = i > 0 && d.endsWith('-01')
               return <span key={d} className={`mg-day${w === 0 || w === 6 ? ' we' : ''}${d === today ? ' now' : ''}${startsMonth ? ' m1' : ''}`} style={{ gridColumn: i + 2 }}>
-                {startsMonth && <em>{new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}</em>}
+                {startsMonth && <em>{fmtDate(`${d}T12:00:00Z`, 'month', { timeZone: 'UTC' })}</em>}
                 <small>{'SMTWTFS'[w]}</small>{Number(d.slice(8))}
               </span>
             })}

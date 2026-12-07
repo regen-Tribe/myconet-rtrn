@@ -12,6 +12,7 @@
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { NO_FACTS, type StayFacts } from './email-facts'
 import { dates, day, dayAt, money, startMonth, waHello, whatsappLink } from './show'
+import { fmtDate, fmtDateRange, plural } from '@/core/lib/format'
 
 export interface CardRow { label: string; value: string; url?: string; strong?: boolean }
 export interface StayCard { title?: string; photo?: string | null; status?: { label: string; tone?: 'good' | 'bad' }; rows: CardRow[]; note?: string }
@@ -40,20 +41,16 @@ export const PORTAL = `${COMMUNITY_NAME} Portal`
 
 type S = { check_in: string | null; check_out: string | null }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const month = (d: string | null) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }) : 'the dates you asked for')
+const month = (d: string | null) => (d ? fmtDate(d, 'monthLong') : 'the dates you asked for')
 
 /** For subjects: "14–31 Dec", "28 Dec – 4 Jan", with the year when it isn't this year */
 export function shortRange(a: string | null, b: string | null, now = new Date()): string {
   if (!a || !b) return dates(a, b, now)
-  const [ya, ma, da] = a.split('-').map(Number), [yb, mb, db] = b.split('-').map(Number)
-  const year = yb !== now.getFullYear() ? ` ${yb}` : ''
-  return ya === yb && ma === mb ? `${da}–${db} ${MONTHS[mb - 1]}${year}` : `${da} ${MONTHS[ma - 1]} – ${db} ${MONTHS[mb - 1]}${year}`
+  return fmtDateRange(a, b, { year: Number(b.slice(0, 4)) !== now.getFullYear() })
 }
 
 const withRef = (subject: string, f: StayFacts) => (f.ref ? `${subject} · ${f.ref}` : subject)
 const whole = (n: number | null, cur: string) => (n === null ? '' : money(Math.round(n), cur))
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 /** The stay's dates: the facts', or what the route passed when the facts couldn't be read */
 const when = (f: StayFacts, s?: S) => (f.checkIn || f.checkOut ? f : { checkIn: s?.check_in ?? null, checkOut: s?.check_out ?? null })
 const hi = (f: StayFacts) => (f.booker?.first ? `, ${f.booker.first}` : '')

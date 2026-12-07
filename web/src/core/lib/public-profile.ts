@@ -1,6 +1,6 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { SECTION_VISIBILITY } from './instance'
 import { canonicalPill, pillStats, type PillStats } from './skills-interests'
+import type { Db } from '@/core/types/database'
 
 /**
  * What logged-out visitors may read about a person (the database grants only these
@@ -36,7 +36,7 @@ export function socialLinks(p: { website_url?: string | null; instagram?: string
 
 /**
  * City, country and kinds of people open at joining member (decision #71; migration
- * 20261226000000_newcomer_access.sql). No signed-in query may name them, nor ask for `*`:
+ * 20270124000000_newcomer_profile_details.sql; with the eyes per section, as the person's About eye allows). No signed-in query may name them, nor ask for `*`:
  * read them with `loadProfileDetails`, which returns only what the person may see
  * (everyone's for joining members and up, your own for anyone, nothing for visitors).
  */
@@ -44,28 +44,29 @@ export type ProfileDetails = { city: string | null; country: string | null; user
 
 const NO_DETAILS: ProfileDetails = { city: null, country: null, user_types: null }
 
-export async function loadProfileDetails(supabase: SupabaseClient, ids: (string | null | undefined)[]): Promise<Map<string, ProfileDetails>> {
+export async function loadProfileDetails(supabase: Db, ids: (string | null | undefined)[]): Promise<Map<string, ProfileDetails>> {
   const want = [...new Set(ids.filter((x): x is string => !!x))]
   if (!want.length) return new Map()
   const { data, error } = await supabase.rpc('profile_details', { p_ids: want })
-  let rows = (data ?? []) as ({ id: string } & ProfileDetails)[]
-  // Before the migration is applied the function doesn't exist yet and the columns are still readable
-  if (error?.code === 'PGRST202') {
-    const old = await supabase.from('user_profiles').select('id, city, country, user_types').in('id', want)
-    rows = (old.data ?? []) as typeof rows
+  let rows: (ProfileDetails & { id: string })[] = data ?? []
+  if (error) {
+    // A community that hasn't applied the migration yet: the columns are still granted, read them as before.
+    // Once it's applied this read is refused, so it never widens what profile_details() gives.
+    const direct = await supabase.from('user_profiles').select('id, city, country, user_types').in('id', want)
+    rows = direct.data ?? []
   }
   return new Map(rows.map(r => [r.id, { city: r.city ?? null, country: r.country ?? null, user_types: r.user_types ?? null }]))
 }
 
 /** Adds each row's city, country and kinds of people, or nulls where the reader may not see them. */
-export async function withProfileDetails<T extends { id: string }>(supabase: SupabaseClient, rows: T[] | null | undefined): Promise<(T & ProfileDetails)[]> {
+export async function withProfileDetails<T extends { id: string }>(supabase: Db, rows: T[] | null | undefined): Promise<(T & ProfileDetails)[]> {
   const list = rows ?? []
   const details = await loadProfileDetails(supabase, list.map(r => r.id))
   return list.map(r => ({ ...r, ...(details.get(r.id) ?? NO_DETAILS) }))
 }
 
 /** One person's details, e.g. your own: `{ city, country, user_types }`, nulls when hidden. */
-export async function profileDetailsOf(supabase: SupabaseClient, id: string | null | undefined): Promise<ProfileDetails> {
+export async function profileDetailsOf(supabase: Db, id: string | null | undefined): Promise<ProfileDetails> {
   if (!id) return NO_DETAILS
   return (await loadProfileDetails(supabase, [id])).get(id) ?? NO_DETAILS
 }
@@ -97,12 +98,12 @@ export function defaultVisibility(growthVisibility?: string | null): Visibility 
 }
 
 /** Your own choices (only you may read them), or the defaults */
-export async function loadMyVisibility(supabase: SupabaseClient, userId: string, growthVisibility?: string | null): Promise<Visibility> {
+export async function loadMyVisibility(supabase: Db, userId: string, growthVisibility?: string | null): Promise<Visibility> {
   const { data } = await supabase.from('profile_visibility').select('about, skills, offers, personality, growth, travel, links').eq('user_id', userId).maybeSingle()
   return { ...defaultVisibility(growthVisibility), ...((data ?? {}) as Partial<Visibility>) }
 }
 
-export async function saveMyVisibility(supabase: SupabaseClient, userId: string, v: Visibility) {
+export async function saveMyVisibility(supabase: Db, userId: string, v: Visibility) {
   return supabase.from('profile_visibility').upsert({ user_id: userId, ...v }, { onConflict: 'user_id' })
 }
 
@@ -117,7 +118,7 @@ export type ProfileSections = {
 }
 
 /** profile_sections() for these people (null = everyone). Null when the function isn't there yet (migration not applied). */
-export async function loadProfileSections(supabase: SupabaseClient, ids: string[] | null): Promise<ProfileSections[] | null> {
+export async function loadProfileSections(supabase: Db, ids: string[] | null): Promise<ProfileSections[] | null> {
   if (ids && !ids.length) return []
   const { data, error } = await supabase.rpc('profile_sections', { p_ids: ids })
   if (error) return null
@@ -131,7 +132,7 @@ const BIO_KEYS = ['values_principles', 'what_creating', 'skills', 'interests', '
  * read only your own bio directly, so everyone else's comes through profile_sections(); without it (or before the
  * migration is applied), straight from the table as before. ids null = everyone.
  */
-export async function loadBios(supabase: SupabaseClient, ids: string[] | null): Promise<Record<string, any>[]> {
+export async function loadBios(supabase: Db, ids: string[] | null): Promise<Record<string, any>[]> {
   if (SECTION_VISIBILITY) {
     const rows = await loadProfileSections(supabase, ids)
     if (rows) {
@@ -142,17 +143,17 @@ export async function loadBios(supabase: SupabaseClient, ids: string[] | null): 
   }
   const q = supabase.from('user_bio').select('*')
   const { data } = ids ? await q.in('user_id', ids) : await q
-  return (data ?? []) as Record<string, any>[]
+  return (data ?? [])
 }
 
 /** How many people picked each pill, and each two together (the flame and suggestions, decision #95): counts only */
-export async function loadPillStats(supabase: SupabaseClient): Promise<PillStats> {
+export async function loadPillStats(supabase: Db): Promise<PillStats> {
   if (SECTION_VISIBILITY) {
     const { data, error } = await supabase.rpc('pill_counts')
     if (!error) {
       const count: Record<string, number> = {}
       const together: Record<string, Record<string, number>> = {}
-      for (const r of (data ?? []) as { pill: string; with_pill: string | null; people: number }[]) {
+      for (const r of (data ?? [])) {
         const a = canonicalPill(r.pill)
         if (!a) continue
         if (r.with_pill == null) { count[a] = (count[a] ?? 0) + r.people; continue }
@@ -163,5 +164,5 @@ export async function loadPillStats(supabase: SupabaseClient): Promise<PillStats
     }
   }
   const { data } = await supabase.from('user_bio').select('skills, interests')
-  return pillStats(((data ?? []) as { skills: string[] | null; interests: string[] | null }[]).flatMap(x => [x.skills, x.interests]))
+  return pillStats(((data ?? [])).flatMap(x => [x.skills, x.interests]))
 }

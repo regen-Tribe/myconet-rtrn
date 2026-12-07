@@ -53,7 +53,7 @@ export default async function NetworkDashboard() {
       supabase.from('user_bio').select('*').eq('user_id', user.id).maybeSingle(),
     ])
 
-    joined = isJoiningOrAbove((profileRes.data as { role?: string } | null)?.role ?? 'explorer')
+    joined = isJoiningOrAbove((profileRes.data)?.role ?? 'explorer')
     const allProfiles = await withProfileDetails(supabase, allProfilesRes.data)
     const profile = profileRes.data ? { ...profileRes.data, ...(await profileDetailsOf(supabase, user.id)) } : null
 

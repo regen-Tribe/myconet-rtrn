@@ -41,9 +41,9 @@ export interface Deliverable {
   assignee_id: string | null
   /** Someone not on MyCoNet yet: only a name tag, no account (v4.32.0). Empty when assignee_id is set */
   assignee_name?: string | null
-  /** none · low · medium · high (v4.32.0) */
-  priority?: string | null
-  progress: number | null
+  /** none · low · medium · high (v4.32.0); never null, 'none' by default */
+  priority?: string
+  progress: number
   assignee_username?: string | null
   from_agreement_id?: string | null
   /** Local time of day ("19:00:00"), only with a due_date */
@@ -51,7 +51,7 @@ export interface Deliverable {
   /** Defaults to the project's circle */
   circle?: string | null
   /** Who added it: a person, the agent, or a meeting's action items */
-  source?: 'person' | 'agent' | 'meeting'
+  source?: string // 'person' | 'agent' | 'meeting'
   /** A draft (e.g. from a meeting) waiting for a lead to confirm */
   needs_review?: boolean
   /** The meeting it came from, and what was said */
@@ -59,7 +59,7 @@ export interface Deliverable {
   source_item?: string | null
   user_profiles?: { first_name: string | null; username: string | null } | null
   /** A few words to group work across circles, e.g. Shopping list, Research (v4.155) */
-  tags?: string[] | null
+  tags?: string[]
   created_at?: string | null
 }
 
@@ -137,7 +137,7 @@ export interface SuggestionSource {
   added_by: string | null
   added_at: string | null
   /** The raw fields, for editing it right in the panel (v4.105.0) */
-  edit: { circle: string | null; team_id: string | null; project_id: string | null; assignee_id: string | null; assignee_name: string | null; priority: string | null; due_date: string | null; due_time: string | null }
+  edit: { circle: string | null; team_id: string | null; project_id: string | null; assignee_id: string | null; assignee_name: string | null; priority: string; due_date: string | null; due_time: string | null }
 }
 
 /** A change the project manager made itself (agent_actions pm_*), undoable by the circle's leads */

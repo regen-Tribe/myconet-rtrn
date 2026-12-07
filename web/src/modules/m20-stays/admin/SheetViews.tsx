@@ -16,6 +16,7 @@ import { addDays, dates, fullName, money } from '../lib/show'
 import type { StayPersonRow, StayRow } from '../lib/types'
 import type { StaysData } from './admin-server'
 import '../sheets.css'
+import { fmtDate } from '@/core/lib/format'
 
 /** A room booking with no stay (made in Rooms, or brought in from the sheet before the import) */
 export interface LooseBooking { id: string; item_id: string; starts_at: string; ends_at: string; status: string; name: string }
@@ -30,7 +31,7 @@ export function monthKey(d: string) { return d.slice(0, 7) }
 export function monthStart(m: string) { return `${m}-01` }
 export function nextMonth(m: string) { const [y, mo] = m.split('-').map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}` }
 export function prevMonth(m: string) { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}` }
-const monthName = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const monthName = (m: string) => fmtDate(`${m}-01T12:00:00Z`, 'monthLongYear', { timeZone: 'UTC' })
 const daysIn = (m: string) => { const out: string[] = []; for (let d = monthStart(m); monthKey(d) === m; d = addDays(d, 1)) out.push(d); return out }
 
 function segments(data: StaysData, peopleOf: Map<string, StayPersonRow[]>, loose: LooseBooking[]): Seg[] {

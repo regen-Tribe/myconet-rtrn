@@ -13,6 +13,7 @@
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { sendTeamNotice } from './mail'
 import { toTeamNotice } from './messages'
+import { fmtDate } from '@/core/lib/format'
 
 const DAY_MS = 24 * 3600_000
 const db = () => createServiceClient().from('stay_agreement_copies')
@@ -69,9 +70,6 @@ export async function savedCopy(path: string, why: string, o: { title: string; n
   }
 }
 
-const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 function longDay(d: string | null): string {
-  if (!d) return 'an earlier read'
-  const x = new Date(d)
-  return `${x.getUTCDate()} ${MONTH[x.getUTCMonth()]} ${x.getUTCFullYear()}`
+  return fmtDate(d, 'year', { timeZone: 'UTC', empty: 'an earlier read' })
 }

@@ -1,5 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { COMMUNITY_NAME } from './instance'
+import type { Db } from '@/core/types/database'
 
 /**
  * The questions a community that hosts people asks ("hostingQuestions": true; core/lib/instance.ts ›
@@ -102,13 +102,13 @@ const ideasOf = (v: unknown): Idea[] =>
  * One person's answers (your own, or someone's a host may read). `ready` is false when the tables aren't in
  * this community's database yet (the migration hasn't been applied): the answers are empty and can't be saved.
  */
-export async function loadHostingAnswers(supabase: SupabaseClient, userId: string): Promise<{ answers: HostingAnswers; ready: boolean }> {
+export async function loadHostingAnswers(supabase: Db, userId: string): Promise<{ answers: HostingAnswers; ready: boolean }> {
   const [intake, food] = await Promise.all([
     supabase.from('user_intake').select('what_brings_you, daily_work, exchange_experience, ideas, keep_posted').eq('user_id', userId).maybeSingle(),
     supabase.from('user_food').select('diet, diet_other, allergies').eq('user_id', userId).maybeSingle(),
   ])
-  const i = intake.data as Record<string, unknown> | null
-  const f = food.data as Record<string, unknown> | null
+  const i = intake.data
+  const f = food.data
   const known = (v: unknown): v is Diet => DIETS.some(d => d.id === v)
   return {
     ready: !intake.error && !food.error,
@@ -126,7 +126,7 @@ export async function loadHostingAnswers(supabase: SupabaseClient, userId: strin
 }
 
 /** Saves your own answers. Returns what went wrong, in words for the screen, or null. */
-export async function saveHostingAnswers(supabase: SupabaseClient, userId: string, a: HostingAnswers, was: { keep_posted: boolean }): Promise<string | null> {
+export async function saveHostingAnswers(supabase: Db, userId: string, a: HostingAnswers, was: { keep_posted: boolean }): Promise<string | null> {
   const ideas = a.ideas.filter(i => i.title.trim()).map(i => ({ id: i.id, title: i.title.trim().slice(0, 120), ...(i.project_id ? { project_id: i.project_id } : {}) }))
   const intake = await supabase.from('user_intake').upsert({
     user_id: userId,
@@ -150,7 +150,7 @@ export async function saveHostingAnswers(supabase: SupabaseClient, userId: strin
 
 /** The four facts for the completion checks, for server pages (the menu's next step, your own profile).
  *  Null when the tables aren't in the database yet: then the checks don't count. */
-export async function loadHostingFacts(supabase: SupabaseClient, userId: string): Promise<HostingFacts | null> {
+export async function loadHostingFacts(supabase: Db, userId: string): Promise<HostingFacts | null> {
   const { answers, ready } = await loadHostingAnswers(supabase, userId)
   return ready ? hostingFacts(answers) : null
 }

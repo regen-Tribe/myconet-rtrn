@@ -9,6 +9,7 @@ import type { CalendarFeed, EventKind, FeedRule } from './types'
 import { EVENT_KINDS, KIND_META } from './lib/permissions'
 import { FEED_SELECT } from './lib/queries'
 import { DAILY_CATEGORIES, FEED_DAYS_AHEAD, normalizeFeedUrl } from './lib/feed-url'
+import { fmtDate } from '@/core/lib/format'
 
 /**
  * Admins link outside calendars (Google Calendar or any iCal feed). Their events show on
@@ -98,7 +99,7 @@ export function CalendarFeedsModal({ initial, onClose }: { initial: CalendarFeed
                 <div style={{ fontSize: 14, fontWeight: 700 }}><InlineIcon name="link" />{f.name}{!f.enabled && <span style={{ fontSize: 11, color: 'var(--ink-3)', fontWeight: 600 }}> · paused</span>}</div>
                 <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 3 }}>
                   {busy === f.id ? 'Syncing…' : f.last_error ? <span style={{ color: '#b91c1c' }}><InlineIcon name="alert" />{f.last_error}</span>
-                    : f.last_synced_at ? `${f.last_count ?? 0} events · synced ${new Date(f.last_synced_at).toLocaleString()}` : 'Not synced yet'}
+                    : f.last_synced_at ? `${f.last_count ?? 0} events · synced ${fmtDate(f.last_synced_at, 'yearTime')}` : 'Not synced yet'}
                 </div>
               </div>
               {confirmRemove === f.id ? (
@@ -188,7 +189,7 @@ function PhotoAccess() {
   const [error, setError] = useState('')
   useEffect(() => {
     supabase.from('circles').select('slug, name, hosts_events').is('archived_at', null).order('sort_order')
-      .then(({ data }) => setCircles((data ?? []) as { slug: string; name: string; hosts_events: boolean }[]))
+      .then(({ data }) => setCircles((data ?? [])))
   }, [supabase])
   if (!circles) return null
   const current = circles.find(c => c.hosts_events)?.slug ?? ''

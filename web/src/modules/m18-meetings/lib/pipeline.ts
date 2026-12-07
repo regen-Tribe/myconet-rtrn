@@ -14,16 +14,17 @@
  * Running it again adds only tasks that aren't there yet (meeting_action_links), rewrites the note,
  * and emails again only when asked.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { fmtTaskWhen } from '@/core/lib/tasks'
 import { one } from '@/core/lib/rows'
 import type { ActionItem, MeetingVisibility } from '../types'
 import { draftTasks, localDay, meetingName, withoutDate } from './draft-tasks'
-import { itemKey, matchPerson, displayName, type PersonProfile } from './people'
+import { itemKey, matchPerson, displayName } from './people'
 import { buildNote, buildTranscript, deleteFile, legacyNotePaths, listPaths, notePath, NOTES_VERSION, saveNote, secondBrainOn, transcriptPath } from './second-brain'
 import type { FirefliesNotes } from './fireflies'
 import { requestBoardReview } from '@/modules/m07-ops/lib/board-review'
 import { buildNotesEmail, notesEmailOn, notesRecipients, sendEmails } from './notes-email'
+import { fmtDate } from '@/core/lib/format'
+import type { Db } from '@/core/types/database'
 
 const ACTOR = 'meeting-pipeline'
 const OPEN_PROJECT = ['pending', 'backlog', 'in_progress', 'review']
@@ -43,7 +44,7 @@ export interface PipelineResult {
 
 
 export async function processMeeting(
-  admin: SupabaseClient, meetingId: string,
+  admin: Db, meetingId: string,
   opts: { requestedBy: string | null; timeoutMs: number; email: 'auto' | 'again' },
 ): Promise<PipelineResult> {
   const now = new Date()
@@ -84,7 +85,7 @@ export async function processMeeting(
     const circleName = (slug: string | null) => circles.find(c => c.slug === slug)?.name ?? slug ?? ''
     const projects = (projRes.data ?? []).filter(p => !p.is_chores)
       .map(p => ({ id: p.id as string, title: p.title as string, description: p.description as string | null, circle: p.circle as string | null }))
-    const people = (peopleRes.data ?? []) as PersonProfile[]
+    const people = (peopleRes.data ?? [])
     const openTasks = (taskRes.data ?? []).map((t: any) => ({ title: t.title as string, circle: t.circle as string | null, project_title: one(t.projects)?.title ?? null }))
 
     // 1. The agent reads the meeting
@@ -238,7 +239,7 @@ export async function processMeeting(
       if (!emails.length) {
         email = { sent: 0, error: leadCount ? 'The leads have no email on their accounts' : 'No circle lead with an account yet' }
       } else {
-        const when = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(m.meeting_date ?? m.created_at))
+        const when = fmtDate(m.meeting_date ?? m.created_at, 'weekdayYear', { timeZone })
         const mail = buildNotesEmail({
           id: meetingId, title, when,
           circleName: meetingCircle ? circleName(meetingCircle) : null,

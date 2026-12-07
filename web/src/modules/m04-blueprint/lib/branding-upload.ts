@@ -1,4 +1,5 @@
 import { createClient } from '@/core/lib/supabase/client'
+import type { TablesInsert } from '@/core/types/database'
 
 /**
  * Saves the community's logo or banner: uploads the image to the public
@@ -16,7 +17,7 @@ const pathOf = (url: string | null) => url?.split('/object/public/branding/')[1]
 
 async function saveUrl(kind: ImageKind, url: string | null) {
   const { error } = await createClient().from('community_settings')
-    .upsert({ id: true, [`${kind}_url`]: url }, { onConflict: 'id' })
+    .upsert({ id: true, [`${kind}_url`]: url } as TablesInsert<'community_settings'>, { onConflict: 'id' })
   if (error) throw new Error(error.message)
 }
 

@@ -31,7 +31,12 @@ The wizard structure is derived from four research-backed frameworks. Each step 
 | File | Purpose |
 |------|---------|
 | `AboutV4.tsx` | About {community} in the v4 look: banner, facts, chapters from the answers (`CHAPTERS`), the rest folded under "The whole Blueprint" |
-| `BlueprintClient.tsx` | Full wizard UI — pillar tabs, step fields, AI scan, scoring panels |
+| `BlueprintClient.tsx` | The wizard: its state, saving, the pillar tabs and side panels; it puts the parts below together |
+| `WizardViews.tsx` | The wizard's screens: Welcome, a step (`StepView`), a gate (`GateView`), the Dashboard |
+| `WizardFields.tsx` | A step's inputs: text field, score slider, checklist, guide button, field status, breadcrumb |
+| `WizardCharts.tsx` | Pillar bars and radar, the spiral timeline |
+| `ImportModal.tsx` | Fill from a document or website: the AI scan, which answers to take, logo and banner from a PDF |
+| `ProjectDocument.tsx` | The Blueprint as one document: to read, print, or download as Markdown |
 | `BrandingStep.tsx` | Setup step "Look & feel": logo and banner image (`community_settings`, `branding` bucket). Admins only |
 | `lib/site-text.ts` | Server side of the website import (`/api/site-text`): `startSite` reads the home page and lists the site's pages (its links plus robots.txt/sitemap.xml, following sitemap indexes); `readPages` reads a batch of up to 8 (Cloudflare limits fetches per request). Public addresses only (no local names, IP literals or odd ports; redirects re-checked) |
 | `lib/site-crawl.ts` | Browser side: keeps asking for batches, adding the links each finds, until the whole site is read (cap 300 pages, 1.2M characters, 450 addresses tried or 5 minutes; most useful pages first), with Stop here. Returns `[Page n]` text |

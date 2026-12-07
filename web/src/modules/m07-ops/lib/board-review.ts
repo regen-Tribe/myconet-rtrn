@@ -14,10 +14,10 @@
  * its README (circle-space.ts), which this keeps up to date too.
  * One circle per request: a Worker may make only 50 outside calls per request.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { deleteFile, listPaths, saveNote, secondBrainOn } from '@/modules/m18-meetings/lib/second-brain'
 import { updateCircleSpace, type CircleRow } from './circle-space'
 import { matchPerson, displayName, type PersonProfile } from '@/modules/m18-meetings/lib/people'
+import type { Db, TablesInsert, TablesUpdate } from '@/core/types/database'
 
 const MODEL = 'MiniMax-M3.1-Flash'
 const ACTOR = 'project-manager'
@@ -34,7 +34,7 @@ export interface ReviewResult {
 }
 
 /** A circle's board changed (new tasks from a meeting): review it on the next sweep */
-export async function requestBoardReview(admin: SupabaseClient, circles: string[]) {
+export async function requestBoardReview(admin: Db, circles: string[]) {
   const list = [...new Set(circles.filter(Boolean))]
   if (!list.length) return
   await admin.from('board_reviews').upsert(list.map(circle => ({ circle, requested_at: new Date().toISOString(), attempts: 0 })), { onConflict: 'circle' })
@@ -89,9 +89,9 @@ Open tasks (id · [where] title · who · due · status):
 ${taskLines}`
 }
 
-export async function reviewCircle(admin: SupabaseClient, circle: string, opts: { timeoutMs: number }): Promise<ReviewResult> {
+export async function reviewCircle(admin: Db, circle: string, opts: { timeoutMs: number }): Promise<ReviewResult> {
   const errors: string[] = []
-  const log = (rows: object[]) => rows.length ? admin.from('agent_actions').insert(rows).then(({ error }) => { if (error) errors.push(`log: ${error.message}`) }) : Promise.resolve()
+  const log = (rows: TablesInsert<'agent_actions'>[]) => rows.length ? admin.from('agent_actions').insert(rows).then(({ error }) => { if (error) errors.push(`log: ${error.message}`) }) : Promise.resolve()
   const [circleRes, projRes, taskRes, peopleRes, sugRes] = await Promise.all([
     admin.from('circles').select('slug, name, emoji, archived_at, brain_folder, leads_to_assign').eq('slug', circle).maybeSingle(),
     admin.from('projects').select('id, title, description, is_chores, status, team_id').eq('circle', circle).in('status', ['pending', 'backlog', 'in_progress', 'review']),
@@ -195,7 +195,7 @@ export async function reviewCircle(admin: SupabaseClient, circle: string, opts: 
 
   // ── Duplicates: both the agent's own drafts → merge now; otherwise a suggestion ──
   let merged = 0
-  const mergeLog: object[] = []
+  const mergeLog: TablesInsert<'agent_actions'>[] = []
   for (const d of Array.isArray(raw.duplicates) ? raw.duplicates as Record<string, unknown>[] : []) {
     const keep = T(d.keep), drop = T(d.drop)
     if (!keep || !drop || keep.id === drop.id || gone.has(keep.id) || gone.has(drop.id)) continue
@@ -212,7 +212,7 @@ export async function reviewCircle(admin: SupabaseClient, circle: string, opts: 
 
   // ── Into a project: a board task or a draft, when very sure → now; otherwise a suggestion ──
   let moved = 0
-  const moveLog: object[] = []
+  const moveLog: TablesInsert<'agent_actions'>[] = []
   const movesByProject = new Map<string, Task[]>()
   for (const m of Array.isArray(raw.moves) ? raw.moves as Record<string, unknown>[] : []) {
     const t = T(m.task), p = P(m.project)
@@ -267,10 +267,10 @@ export async function reviewCircle(admin: SupabaseClient, circle: string, opts: 
  * Merge drop into keep: keep takes drop's person / date when it has none, drop's meeting links point
  * to keep (so a re-run doesn't add it again), then drop is deleted. Returns what's needed to undo.
  */
-export async function mergeTasks(admin: SupabaseClient, keep: { id: string; assignee_id: string | null; assignee_name?: string | null; due_date: string | null }, drop: { id: string }) {
+export async function mergeTasks(admin: Db, keep: { id: string; assignee_id: string | null; assignee_name?: string | null; due_date: string | null }, drop: { id: string }) {
   const { data: full } = await admin.from('deliverables').select('*').eq('id', drop.id).maybeSingle()
   if (!full) return { error: 'task already gone' }
-  const fill: Record<string, unknown> = {}
+  const fill: TablesUpdate<'deliverables'> = {}
   if (!keep.assignee_id && full.assignee_id) fill.assignee_id = full.assignee_id
   else if (!keep.assignee_id && !keep.assignee_name && full.assignee_name) fill.assignee_name = full.assignee_name
   if (!keep.due_date && full.due_date) { fill.due_date = full.due_date; fill.due_time = full.due_time }

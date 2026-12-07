@@ -15,6 +15,7 @@ import { Loader2 } from '@/core/components/v4/lucide-compat'
 import MembersViews from './MembersViews'
 import { Button as V4Button, Icon as V4Icon, IconTile, PageHeader, Tag } from '@/core/components/v4'
 import './members-v4.css'
+import type { Tables } from '@/core/types/database'
 
 const CATEGORIES = [
   'Housing','Transport','Skills','Resources','Community',
@@ -28,10 +29,7 @@ const URGENCY_OPTIONS = [
   { value: 'urgent', label: 'Urgent' },
 ]
 
-interface Request {
-  id: string; request_text: string; category: string | null
-  urgency: string | null; is_active: boolean; created_at: string
-}
+type Request = Tables<'user_requests'>
 
 export default function SeeksPage() {
   const supabase = createClient()

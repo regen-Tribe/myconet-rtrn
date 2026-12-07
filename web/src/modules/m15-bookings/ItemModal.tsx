@@ -17,6 +17,7 @@ import { PhotoStrip } from '@/core/components/PhotoStrip'
 import { StayCalendar } from './StayCalendar'
 import { STAYS_ON } from '@/modules/m20-stays/lib/config'
 import { STAY_RULES, estimateStay, fmtMoney, ratesFor } from './lib/pricing'
+import { fmtDate, plural } from '@/core/lib/format'
 
 export function ItemModal({
   item, bookings, now, userId, role, canManage, onClose, onBook, onEdit, onToggleActive,
@@ -89,7 +90,7 @@ export function ItemModal({
     r.night !== undefined && `${fmtMoney(r.night)} a night`, r.week !== undefined && `${fmtMoney(r.week)} a week`, r.month !== undefined && `${fmtMoney(r.month)} a month`,
   ].filter(Boolean).join(' · ')
   const estimate = onCalendar && valid ? estimateStay(ratesFor(prices, guests), startsAt, endsAt) : null
-  const dayLabel = (v: string) => new Date(`${v}T00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  const dayLabel = (v: string) => fmtDate(`${v}T00:00`, 'weekday')
   const canSee = !!userId && canBook(role)
   return (
     <ModalShell title={<span className="v4-modal-title"><IconTile name={ci.icon} tone={ci.tone} />{item.name}</span>} onClose={onClose} maxWidth={560}>
@@ -130,7 +131,7 @@ export function ItemModal({
             {(two || STAY_RULES.longStay.length > 0 || STAY_RULES.notes.length > 0) && (
               <ul className="stay-notes">
                 {two && <li>For two people sharing: {rateLine(two)}</li>}
-                {STAY_RULES.longStay.length > 0 && <li>Longer stays: {STAY_RULES.longStay.map(t => `${t.percent}% off from ${t.months} month${t.months === 1 ? '' : 's'}`).join(' · ')}</li>}
+                {STAY_RULES.longStay.length > 0 && <li>Longer stays: {STAY_RULES.longStay.map(t => `${t.percent}% off from ${plural(t.months, 'month')}`).join(' · ')}</li>}
                 {STAY_RULES.notes.map(n => <li key={n}>{n}</li>)}
               </ul>
             )}

@@ -2,9 +2,9 @@
  * Writing a new stay, server only (service role): the stay, everyone on it, the booker's phone, and the first log
  * line. The caller has already checked who is asking and parsed the input (lib/input.ts).
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { StayInput } from './input'
 import { ensurePlaceholder, issueLink, logStay } from './server'
+import type { Db } from '@/core/types/database'
 
 export interface CreateStayOptions {
   enteredVia: 'link' | 'portal' | 'hand'
@@ -16,7 +16,7 @@ export interface CreateStayOptions {
 }
 
 /** Returns the stay's id and reference, and the booker's private-link token (shown once, never stored) */
-export async function createStay(service: SupabaseClient, input: StayInput, opts: CreateStayOptions): Promise<{ id: string; ref: string; token: string }> {
+export async function createStay(service: Db, input: StayInput, opts: CreateStayOptions): Promise<{ id: string; ref: string; token: string }> {
   // Profiles: only for a signed-in booker, or when an admin vouches for every email
   const profiles: (string | null)[] = []
   for (const [i, p] of input.people.entries()) {
@@ -27,6 +27,7 @@ export async function createStay(service: SupabaseClient, input: StayInput, opts
   }
 
   const { data: stay, error } = await service.from('stays').insert({
+    ref: '', // the database writes it (private.new_stay_ref)
     booker_id: profiles[0],
     created_by: opts.createdBy,
     entered_via: opts.enteredVia,

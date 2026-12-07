@@ -1,9 +1,9 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { loadProfileDetails, loadBios } from '@/core/lib/public-profile'
 import { homesLabel } from '@/core/lib/homes'
+import type { Db } from '@/core/types/database'
 
 /** The Blueprint's join questions, one per line. */
-export async function loadJoinQuestions(supabase: SupabaseClient): Promise<string[]> {
+export async function loadJoinQuestions(supabase: Db): Promise<string[]> {
   const { data: blueprints } = await supabase
     .from('blueprints')
     .select('answers, updated_at')
@@ -26,7 +26,7 @@ export interface ApplicationRow {
 }
 
 /** Every join application with the applicant's name. RLS: admins and circle leads can read them. */
-export async function loadApplications(supabase: SupabaseClient): Promise<ApplicationRow[]> {
+export async function loadApplications(supabase: Db): Promise<ApplicationRow[]> {
   const { data: apps } = await supabase
     .from('applications')
     .select('id, user_id, status, answers, admin_notes, created_at')

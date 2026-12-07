@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/core/lib/supabase/server'
 import { createServiceClient } from '@/core/lib/supabase/service'
+import type { TablesInsert } from '@/core/types/database'
 
 // Declining a draft, with an Undo that lasts (v4.130.0: Oscar, "after something is declined… leave the undo button until
 // the page is refreshed"). Declining deletes the task, as before (a declined draft stays gone: its meeting line keeps
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const { data: a } = await admin.from('agent_actions').select('id, detail, undone_at').eq('id', log)
       .eq('action', 'draft_declined').eq('requested_by', user.id).eq('target_id', id).maybeSingle()
     if (!a || a.undone_at) return NextResponse.json({ error: 'Nothing to undo.' }, { status: 409 })
-    const d = a.detail as { dropped: Record<string, unknown>; links?: { meeting_id: string; item_key: string }[]; subs?: Record<string, unknown>[] }
+    const d = a.detail as { dropped: TablesInsert<'deliverables'>; links?: { meeting_id: string; item_key: string }[]; subs?: TablesInsert<'deliverable_subscriptions'>[] }
     const { error } = await admin.from('deliverables').insert(d.dropped)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     for (const l of d.links ?? []) await admin.from('meeting_action_links').update({ deliverable_id: id }).eq('meeting_id', l.meeting_id).eq('item_key', l.item_key)

@@ -8,6 +8,7 @@ import { COMMUNITY_NAME } from '@/core/lib/instance'
 import DocumentKindPicker from '@/modules/assistant/DocumentKindPicker'
 import { addToLibrary, listLibrary, titleFromFile, type DocKind, type LibraryEntry } from '@/modules/assistant/lib/library'
 import { extractPdfText } from '@/modules/m04-blueprint/lib/pdf-text'
+import { fmtDate, plural } from '@/core/lib/format'
 
 /**
  * Setup step: the community's document library, which the portal assistant answers
@@ -70,7 +71,7 @@ export default function DocumentsStep({ canEdit, onPrev, onNext }: { canEdit: bo
       <div className="section">
         <div className="section-head">
           <div className="section-title">Documents</div>
-          <div className="section-meta-row"><span className="section-meta">{docs ? `${docs.length} document${docs.length === 1 ? '' : 's'}` : ''}</span></div>
+          <div className="section-meta-row"><span className="section-meta">{docs ? plural(docs.length, 'document') : ''}</span></div>
         </div>
         {docs && docs.length === 0 && (
           <div style={{ fontSize: 13, color: 'var(--ink-3)', border: '1px dashed var(--rule)', borderRadius: 8, padding: '12px 14px' }}>
@@ -88,7 +89,7 @@ export default function DocumentsStep({ canEdit, onPrev, onNext }: { canEdit: bo
               ) : <div style={{ fontSize: 14, fontWeight: 600 }}>{d.title}</div>}
               <div style={{ fontSize: 11.5, color: 'var(--ink-3)', marginTop: 2 }}>
                 {d.visibility === 'leads' ? 'Sensitive · admins and circle leads only' : 'Shareable · anyone using the assistant'}
-                {d.pages ? ` · ${d.pages} pages` : ''} · added {new Date(d.created_at).toLocaleDateString()}
+                {d.pages ? ` · ${d.pages} pages` : ''} · added {fmtDate(d.created_at, 'year')}
               </div>
             </div>
             {canEdit && (confirmRemove === d.id ? (

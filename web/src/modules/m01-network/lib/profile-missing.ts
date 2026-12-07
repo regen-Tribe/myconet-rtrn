@@ -72,14 +72,14 @@ export function profileMissing(f: ProfileFacts): { pct: number; missing: Profile
 /** The facts from the database rows a profile page already has */
 export function factsFromRows(
   p: { avatar_url?: string | null; first_name?: string | null; headline?: string | null; city?: string | null; user_types?: string[] | null } | null,
-  b: { values_principles?: string | null; skills?: string[] | null; goals?: string | null; places_traveling?: unknown[] | null } | null,
+  b: { values_principles?: string | null; skills?: string[] | null; goals?: string | null; places_traveling?: unknown } | null,
   offers: number, requests: number,
   hosting?: HostingFacts | null,
 ): ProfileFacts {
   return {
     avatar: !!p?.avatar_url, firstName: !!p?.first_name, headline: !!p?.headline, city: !!p?.city,
     types: (p?.user_types?.length ?? 0) > 0, values: !!b?.values_principles, skills: (b?.skills?.length ?? 0) > 0,
-    goals: !!b?.goals, offers: offers > 0, requests: requests > 0, travel: (b?.places_traveling?.length ?? 0) > 0,
+    goals: !!b?.goals, offers: offers > 0, requests: requests > 0, travel: Array.isArray(b?.places_traveling) && b.places_traveling.length > 0,
     hosting,
   }
 }

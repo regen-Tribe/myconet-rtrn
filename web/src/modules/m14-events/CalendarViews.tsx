@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react'
 import type { CalendarEvent, EventRsvp } from './types'
 import {
   DAY_LABELS, WEEK_LABELS, addDays, dayKey, fmtDayLong, fmtEventWhen, fmtTime, groupByDay, isPast,
-  monthGrid, sameDay, startOfDay, weekDays,
+  monthGrid, sameDay, startOfDay, wall, weekDays,
 } from './lib/calendar'
 import { EventCard } from './CalendarReview'
 import { InlineIcon } from '@/core/components/v4'
@@ -13,6 +13,7 @@ import { InlineIcon } from '@/core/components/v4'
 // Moved to lib/colors.ts so the design-review cards can share them; re-exported for the existing imports
 export { eventColor, categoryColor } from './lib/colors'
 import { eventColor, categoryColor } from './lib/colors'
+import { fmtDate } from '@/core/lib/format'
 
 function EventChip({ event, onOpen, showTime = true }: { event: CalendarEvent; onOpen: (id: string) => void; showTime?: boolean }) {
   const color = eventColor(event)
@@ -118,8 +119,8 @@ function placeDay(events: CalendarEvent[], day: Date): Placed[] {
   const dayStart = day.getTime()
   const dayEnd = addDays(day, 1).getTime()
   const items = events.map(e => {
-    const s = Math.max(new Date(e.starts_at).getTime(), dayStart)
-    const rawEnd = e.ends_at ? new Date(e.ends_at).getTime() : new Date(e.starts_at).getTime() + 3600_000
+    const s = Math.max(wall(e.starts_at).getTime(), dayStart)
+    const rawEnd = e.ends_at ? wall(e.ends_at).getTime() : wall(e.starts_at).getTime() + 3600_000
     const end = Math.min(Math.max(rawEnd, s + 15 * 60_000), dayEnd)
     return { event: e, s, end }
   }).sort((a, b) => a.s - b.s || b.end - a.end)
@@ -171,8 +172,8 @@ function WeekGrid({ anchor, events, now, onOpen }: {
   const byDay = groupByDay(events)
   const scroller = useRef<HTMLDivElement>(null)
   // All-day and multi-day events go in the strip at the top; the rest on the grid
-  const isBanner = (e: CalendarEvent) => e.all_day || (!!e.ends_at && new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime() >= 24 * 3600_000)
-  const firstHour = Math.min(7, ...days.flatMap(d => (byDay.get(dayKey(d)) ?? []).filter(e => !isBanner(e) && sameDay(new Date(e.starts_at), d)).map(e => new Date(e.starts_at).getHours()).filter(h => h >= 5)))
+  const isBanner = (e: CalendarEvent) => e.all_day || (!!e.ends_at && wall(e.ends_at).getTime() - wall(e.starts_at).getTime() >= 24 * 3600_000)
+  const firstHour = Math.min(7, ...days.flatMap(d => (byDay.get(dayKey(d)) ?? []).filter(e => !isBanner(e) && sameDay(wall(e.starts_at), d)).map(e => wall(e.starts_at).getHours()).filter(h => h >= 5)))
 
   // Open scrolled to the morning (or the week's earliest event)
   useEffect(() => {
@@ -228,7 +229,7 @@ function WeekGrid({ anchor, events, now, onOpen }: {
               <div key={h} style={{ height: HOUR_PX, position: 'relative' }}>
                 {h > 0 && (
                   <span style={{ position: 'absolute', top: -7, right: 6, fontSize: 10, color: 'var(--ink-4)', whiteSpace: 'nowrap' }}>
-                    {new Date(2000, 0, 1, h).toLocaleTimeString('en-US', { hour: 'numeric' })}
+                    {fmtDate(new Date(2000, 0, 1, h), 'hour')}
                   </span>
                 )}
               </div>
@@ -365,15 +366,15 @@ export function DayView({ anchor, events, rsvps, userId, now, onOpen, onPickDay 
   // Nothing today: point at the next day that has something
   const dayEnd = addDays(anchor, 1).getTime()
   const next = events
-    .filter(e => new Date(e.starts_at).getTime() >= dayEnd)
-    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())[0]
+    .filter(e => wall(e.starts_at).getTime() >= dayEnd)
+    .sort((a, b) => wall(a.starts_at).getTime() - wall(b.starts_at).getTime())[0]
   return (
     <div style={{ background: 'var(--surface)', border: '1px dashed var(--rule)', borderRadius: 10, padding: '32px 20px', textAlign: 'center', fontSize: 13, color: 'var(--ink-3)' }}>
       {sameDay(anchor, now) ? 'Nothing on today.' : 'Nothing on this day.'}
       {next && (
         <div style={{ marginTop: 10 }}>
-          <button onClick={() => onPickDay(startOfDay(new Date(next.starts_at)))} style={{ fontSize: 13, fontWeight: 600, color: 'var(--m14)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
-            Next: {next.title} · {fmtDayLong(startOfDay(new Date(next.starts_at)))} →
+          <button onClick={() => onPickDay(startOfDay(wall(next.starts_at)))} style={{ fontSize: 13, fontWeight: 600, color: 'var(--m14)', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+            Next: {next.title} · {fmtDayLong(startOfDay(wall(next.starts_at)))} →
           </button>
         </div>
       )}
@@ -391,8 +392,8 @@ export function ListView({ events, rsvps, userId, now, showPast, onOpen }: {
   // Past: everything already over, newest first, greyed out
   const today = startOfDay(now).getTime()
   const visible = events
-    .filter(e => showPast ? isPast(e, now) : !isPast(e, now) || new Date(e.starts_at).getTime() >= today)
-    .sort((a, b) => (showPast ? -1 : 1) * (new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()))
+    .filter(e => showPast ? isPast(e, now) : !isPast(e, now) || wall(e.starts_at).getTime() >= today)
+    .sort((a, b) => (showPast ? -1 : 1) * (wall(a.starts_at).getTime() - wall(b.starts_at).getTime()))
 
   if (visible.length === 0) {
     return (
@@ -405,7 +406,7 @@ export function ListView({ events, rsvps, userId, now, showPast, onOpen }: {
   // Group by the event's start day
   const groups: { day: Date; items: CalendarEvent[] }[] = []
   for (const e of visible) {
-    const day = startOfDay(new Date(e.starts_at))
+    const day = startOfDay(wall(e.starts_at))
     const last = groups[groups.length - 1]
     if (last && sameDay(last.day, day)) last.items.push(e)
     else groups.push({ day, items: [e] })

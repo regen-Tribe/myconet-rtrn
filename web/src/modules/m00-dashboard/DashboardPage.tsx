@@ -40,11 +40,11 @@ export default async function DashboardPage() {
       supabase.from('user_profiles').select(SIGNED_IN_PROFILE_COLUMNS).eq('id', user.id).single(),
       supabase.from('applications').select('status, created_at').eq('user_id', user.id).maybeSingle(),
     ])
-    profile = profileRes.data ? { ...(profileRes.data as Record<string, any>), ...(await profileDetailsOf(supabase, user.id)) } : null
+    profile = profileRes.data ? { ...(profileRes.data), ...(await profileDetailsOf(supabase, user.id)) } : null
     application = applicationRes.data
   }
 
-  const blueprint = blueprintRes.data as { answers: unknown; flags: unknown; updated_at: string } | null
+  const blueprint = blueprintRes.data
 
   const role = (profile as any)?.role ?? 'explorer'
 

@@ -1,5 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Board } from './do-actions'
+import type { Db } from '@/core/types/database'
 
 /** What the page sends with a Do request (core/lib/agent-context.ts), plus its address */
 export interface PageContext {
@@ -16,7 +16,7 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
  * lists (do-plan.ts), so "this task", "here" or "these" can be resolved. A project-manager suggestion is described
  * in full: what it proposed and why. Empty when there's nothing to say.
  */
-export async function describeContext(admin: SupabaseClient, ctx: PageContext | undefined, b: Board): Promise<string> {
+export async function describeContext(admin: Db, ctx: PageContext | undefined, b: Board): Promise<string> {
   if (!ctx) return ''
   const T = (id?: string | null) => { const i = b.tasks.findIndex(t => t.id === id); return i < 0 ? null : `T${i + 1} "${b.tasks[i].title}"` }
   const P = (id?: string | null) => { const i = b.projects.findIndex(p => p.id === id); return i < 0 ? null : `P${i + 1} "${b.projects[i].title}"` }

@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { isAdmin, isCircleAdmin, isFullMember, isJoiningOrAbove } from './roles'
 import { fmtTaskWhen } from './tasks'
 import { BOOKING_REQUESTS } from './nav'
@@ -8,8 +7,10 @@ import { loadProfileCompletion, missingLine } from './profile-completion'
 // Protopia core exception (instance/LOCAL-CHANGES.md, behind "stays"): the count of stay requests beside People
 import { loadStaysToReview } from '@/modules/m20-stays/lib/review-count'
 import { STAY_SETTINGS } from '@/modules/m20-stays/lib/config'
+import { plural } from '@/core/lib/format'
 import { stayButton, type MyStay } from '@/modules/m20-stays/lib/my-stay'
 import { STAY_STEPS, type StayPos } from '@/modules/m20-stays/lib/journey'
+import type { Db } from '@/core/types/database'
 
 /**
  * What the v4 menu shows for one person: the green next step on top and the
@@ -46,7 +47,6 @@ export interface MenuState {
   me?: { name: string; avatar: string | null; username: string | null; tier?: string | null } | null
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /**
  * Their stay, when it needs something from them (Sonia, 6 Dec, option C of the stay journey): Finish booking by <date>,
@@ -60,7 +60,7 @@ function stayStep(stay: MyStay | null | undefined): NextStep | null {
 }
 
 /** `stay`: their current or next stay (m20-stays › loadMyStay), when the community has Stays */
-export async function loadMenuState(supabase: SupabaseClient, userId: string | null, role: string, stay?: MyStay | null): Promise<MenuState> {
+export async function loadMenuState(supabase: Db, userId: string | null, role: string, stay?: MyStay | null): Promise<MenuState> {
   const counts = { tasks: 0, applications: 0, bookings: 0, people: 0 }
 
   if (!userId) {
@@ -121,7 +121,7 @@ const dayKey = (offset = 0) => {
   } catch { return d.toISOString().slice(0, 10) }
 }
 
-async function reviewMenuState(supabase: SupabaseClient, userId: string, role: string, stayNext: NextStep | null): Promise<MenuState> {
+async function reviewMenuState(supabase: Db, userId: string, role: string, stayNext: NextStep | null): Promise<MenuState> {
   const lead = isCircleAdmin(role)
   const admin = isAdmin(role)
   const member = isFullMember(role)
@@ -180,8 +180,8 @@ async function reviewMenuState(supabase: SupabaseClient, userId: string, role: s
 
   // Without "nextStepMine" the community keeps the earlier next step (drafts, votes, "Find a task to help on")
   if (!NEXT_STEP_MINE) {
-    return everyoneStep(supabase, userId, lead, admin, counts, (appsRes.data?.[0] as Waiting | undefined)?.created_at ?? null,
-      (bookingsRes.data?.[0] as Waiting | undefined)?.created_at ?? null, stays.oldest)
+    return everyoneStep(supabase, userId, lead, admin, counts, (appsRes.data?.[0])?.created_at ?? null,
+      (bookingsRes.data?.[0])?.created_at ?? null, stays.oldest)
   }
 
   // 1. A person waiting on you (leads and admins; RLS and the queries above decide who counts): a stay request first,
@@ -189,8 +189,8 @@ async function reviewMenuState(supabase: SupabaseClient, userId: string, role: s
   // card showed older booking requests while a stay request waited), then the oldest of the others
   const waiting = ([
     ['stay', counts.people, stays.oldest ? { created_at: stays.oldest, user_profiles: null } as Waiting : undefined],
-    ['application', counts.applications, appsRes.data?.[0] as Waiting | undefined],
-    ['booking', counts.bookings, bookingsRes.data?.[0] as Waiting | undefined],
+    ['application', counts.applications, appsRes.data?.[0]],
+    ['booking', counts.bookings, bookingsRes.data?.[0]],
   ] as const).filter(([, n, w]) => n > 0 && w?.created_at)
     .sort((a, b) => Number(b[0] === 'stay') - Number(a[0] === 'stay') || a[2]!.created_at.localeCompare(b[2]!.created_at))
   if (waiting.length) {
@@ -242,7 +242,7 @@ async function reviewMenuState(supabase: SupabaseClient, userId: string, role: s
 }
 
 /** A stay that ended in the last two weeks, when the community has a review page (stays.reviewUrl) */
-async function reviewStep(supabase: SupabaseClient, userId: string, today: string): Promise<NextStep | null> {
+async function reviewStep(supabase: Db, userId: string, today: string): Promise<NextStep | null> {
   const url = STAY_SETTINGS?.reviewUrl
   if (!url) return null
   const since = dayKey(-14)
@@ -264,7 +264,7 @@ async function reviewStep(supabase: SupabaseClient, userId: string, today: strin
  * profile under 70%, a vote, a task, else "Find a task to help on". Kept as it was before #134.
  */
 async function everyoneStep(
-  supabase: SupabaseClient, userId: string, lead: boolean, admin: boolean, counts: MenuState['counts'],
+  supabase: Db, userId: string, lead: boolean, admin: boolean, counts: MenuState['counts'],
   appsAt: string | null, bookingsAt: string | null, staysAt: string | null,
 ): Promise<MenuState> {
   // Circle leads and admins: the oldest thing waiting on them (Oscar's "to decide" list stays in Operations; this links to it)
@@ -310,9 +310,9 @@ async function everyoneStep(
     supabase.from('proposal_votes').select('proposal_id').eq('user_id', userId),
     loadProfileCompletion(supabase, userId),
   ])
-  const t = taskRes.data as { id: string; title: string; project_id: string | null; due_date: string | null; due_time: string | null; projects: { title: string } | { title: string }[] | null } | null
-  const voted = new Set(((votesRes.data ?? []) as { proposal_id: string }[]).map(v => v.proposal_id))
-  const vote = ((proposalsRes.data ?? []) as { id: string; title: string; closes_at: string | null }[]).find(p => !voted.has(p.id)) ?? null
+  const t = taskRes.data
+  const voted = new Set(((votesRes.data ?? [])).map(v => v.proposal_id))
+  const vote = ((proposalsRes.data ?? [])).find(p => !voted.has(p.id)) ?? null
 
   const taskStep = t && (() => {
     const project = Array.isArray(t.projects) ? t.projects[0] : t.projects

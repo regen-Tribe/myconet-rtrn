@@ -72,12 +72,12 @@ export default async function JoinPage(props: { searchParams?: Promise<{ step?: 
         loadPillStats(supabase),
       ])
     : [{ data: null }, { data: null }, null]
-  const b = bioRes.data as { skills: string[] | null; interests: string[] | null; values_principles: string | null } | null
+  const b = bioRes.data
   return (
     <JoinReview userId={user?.id ?? null} role={role} values={communityValues} initialSigned={signedValueIds} questions={questions}
       profile={userProfile}
       bio={b ? { skills: b.skills ?? [], interests: b.interests ?? [], values_principles: b.values_principles } : null}
-      requests={(requestRes.data ?? []) as { id: string; request_text: string }[]}
+      requests={(requestRes.data ?? [])}
       pillStats={everyoneRes ?? pillStats([])}
       application={existingApplication}
       initialStep={(['values', 'profile', 'application'] as const).find(k => k === step) as JoinStepKey | undefined ?? null}

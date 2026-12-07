@@ -42,6 +42,12 @@ html[data-review] .evr-nav button:not(:nth-child(2)) { padding: 0 8px; }
   html[data-review] .evr-seg button { height: 34px; padding: 0 10px; font-size: 13px; }
   html[data-review] .evr-nav button:not(:nth-child(2)) { padding: 0 6px; }
 }
+/* The smallest phones (320–360px): the Filter button was pushed past the screen edge; tighten the row so it fits */
+@media (max-width: 360px) {
+  html[data-review] .evr-bar, html[data-review] .evr-bar__end { gap: 4px; }
+  html[data-review] .evr-seg button { padding: 0 8px; }
+  html[data-review] .evr-nav button:nth-child(2) { padding: 0 8px; }
+}
 
 /* ─── Filter button and its pop-over / sheet ──────────────────────────── */
 html[data-review] .evr-filterbox { position: relative; flex-shrink: 0; }

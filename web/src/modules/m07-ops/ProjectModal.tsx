@@ -17,6 +17,7 @@ import { TagPicker, TagPills, STARTER_TAGS } from './TagPicker'
 import { addedByText, emitTaskChange, type TaskPerson, type TaskTeamOption } from './TaskModal'
 import type { Deliverable, Project } from './types'
 import './task-window.css'
+import { fmtDate } from '@/core/lib/format'
 
 const STATUSES: [string, string][] = [
   ['later', 'Later'], ['pending', 'Idea'], ['backlog', 'To do'], ['in_progress', 'In progress'],
@@ -208,7 +209,7 @@ export function ProjectModal({ project, subtasks, userId, userRole, leadCircles,
           {by && (
             <div className="tm-added pm-field">
               {lead && project.created_by === lead.id ? <PersonAvatar name={lead.name} src={lead.avatar_url} size={20} /> : <span className="pp-av pp-av--empty" style={{ width: 20, height: 20 }}><Icon name="user" size={12} /></span>}
-              <span>Added by <b>{by}</b>{project.created_at && <span suppressHydrationWarning> · {new Date(project.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</span>}</span>
+              <span>Added by <b>{by}</b>{project.created_at && <span suppressHydrationWarning> · {fmtDate(project.created_at, 'year')}</span>}</span>
             </div>
           )}
 

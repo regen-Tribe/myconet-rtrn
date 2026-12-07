@@ -16,6 +16,7 @@ import { STAY_RULES } from '@/modules/m15-bookings/lib/pricing'
 import { STAY_SETTINGS } from './config'
 import { balanceDue, chargesTotal } from './deal'
 import type { StayPrice } from './work-trade'
+import { plural } from '@/core/lib/format'
 
 /** "Money in the team's sheet": what shows where an amount would be for a stay booked before Stays */
 export const moneyElsewhere = (sheet = STAY_SETTINGS?.sheetName) => `Money in ${sheet || "the team's sheet"}`
@@ -57,11 +58,11 @@ export function stayMoney(
   if (note) return { kind: 'note', note, extras, paid, due: balanceDue(null, payments, charges) }
   // An apprentice the team approved: one line, the apprentice price for these dates (food included, no VAT)
   if (est?.apprentice) {
-    const lines: MoneyLine[] = [{ label: `The apprentice price, ${est.base.nights} night${est.base.nights === 1 ? '' : 's'} (${fmt(est.apprentice.perMonth)} a month, food included)`, amount: est.total }]
+    const lines: MoneyLine[] = [{ label: `The apprentice price, ${plural(est.base.nights, 'night')} (${fmt(est.apprentice.perMonth)} a month, food included)`, amount: est.total }]
     return { kind: 'estimate', total: est.total, lines, vat: '', extras, paid, due: balanceDue(est.total, payments, charges) ?? 0, workTrade: false }
   }
   if (est) {
-    const lines: MoneyLine[] = [{ label: `The place, ${est.base.nights} night${est.base.nights === 1 ? '' : 's'}${est.base.discount ? ` (${est.base.discount.percent}% long-stay discount)` : ''}`, amount: est.base.total }]
+    const lines: MoneyLine[] = [{ label: `The place, ${plural(est.base.nights, 'night')}${est.base.discount ? ` (${est.base.discount.percent}% long-stay discount)` : ''}`, amount: est.base.total }]
     if (est.workTrade) {
       const w = est.workTrade
       // One line, what the hours really take off: the price less what's left to pay. It used to take the whole dorm

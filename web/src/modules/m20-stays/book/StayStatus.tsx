@@ -14,7 +14,7 @@ import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { fmtMoney } from '@/modules/m15-bookings/lib/pricing'
 import { apprenticeProgram, stayPrice } from '../lib/work-trade'
 import { dates, day, fullName, money, startMonth } from '../lib/show'
-import { stayPos, STAY_STEPS } from '../lib/journey'
+import { stayPos } from '../lib/journey'
 import { EARLY } from '../lib/stages'
 import { StayTrack } from '../StayTrack'
 import { AccountBox, KeepPosted } from './AccountBox'
@@ -147,12 +147,12 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
         {/* Above both columns on a computer, as the booking wizard's own track */}
         {pos && <StayTrack pos={pos} named className="rs-track" />}
         <div className="sb-intro">
-          <div className="sb-head">
+          {/* The steps say where the stay is, so no mark or "Step 4 of 5" under them (Sonia, 6 Dec: the height a phone
+              needs); without them (cancelled, declined) the state's mark and whose stay it is */}
+          {!pos && <div className="sb-head">
             <span className={`sb-badge sb-badge--${look.tint}`}><Icon name={look.icon} size={20} /></span>
-            {/* "Step 4 of 5", as the booking wizard says it; once here or gone, and when cancelled, whose stay it is */}
-            <span className="sb-step">{pos && pos.at < STAY_STEPS.length ? `Step ${pos.at + 1} of ${STAY_STEPS.length}`
-              : booker ? `Your stay at ${COMMUNITY_NAME}` : `Your stay with ${v.people.find(p => p.is_booker)?.first_name ?? 'friends'}`}</span>
-          </div>
+            <span className="sb-step">{booker ? `Your stay at ${COMMUNITY_NAME}` : `Your stay with ${v.people.find(p => p.is_booker)?.first_name ?? 'friends'}`}</span>
+          </div>}
           {/* The page is named after where the stay is (the step), not "Your stay at …" in every state */}
           <h1 className="sb-title">{look.label}</h1>
           <p className="sb-help">{look.line}</p>

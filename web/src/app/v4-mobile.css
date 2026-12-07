@@ -7,7 +7,9 @@
 
 @media (max-width: 768px) {
   /* iOS Safari zooms the whole page when a field under 16px gets focus: keep fields at 16px */
-  html[data-design="v4"] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+  /* :not(#_) lifts this above v4-review.css's inline font-size bridge, which kept fields with an inline 9–15.5px size
+     (Change password, older forms) at 11–15px, so the page still zoomed on a tap */
+  html[data-design="v4"]:not(#_) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
     font-size: 16px !important;
   }
 

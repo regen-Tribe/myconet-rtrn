@@ -18,9 +18,9 @@
  * - any other visibility value: admins only
  * Transcripts, AGENTS.md, hidden folders and files over MAX_BYTES are never read.
  */
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { secondBrainOn } from '@/modules/m18-meetings/lib/second-brain'
 import { terms } from './context'
+import type { Db } from '@/core/types/database'
 
 export const brainOn = () => process.env.ASSISTANT_SECOND_BRAIN === 'on' && secondBrainOn()
 
@@ -105,7 +105,7 @@ export function mayRead(n: Pick<Note, 'visibility' | 'circle'>, v: BrainViewer):
 }
 
 /** The person's role and circles (the ones they lead and the ones they're on a subcircle of), as in private.in_circle() */
-export async function brainViewer(db: SupabaseClient, userId: string): Promise<BrainViewer> {
+export async function brainViewer(db: Db, userId: string): Promise<BrainViewer> {
   const [{ data: p }, { data: teams }] = await Promise.all([
     db.from('user_profiles').select('role, lead_circles').eq('id', userId).maybeSingle(),
     db.from('org_unit_members').select('org_units(circle)').eq('user_id', userId),

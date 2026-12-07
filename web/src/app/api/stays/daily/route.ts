@@ -9,7 +9,7 @@ import { tellBooker } from '@/modules/m20-stays/lib/notify'
 import { logStay } from '@/modules/m20-stays/lib/server'
 import { EARLY } from '@/modules/m20-stays/lib/stages'
 import { addDays, partyName, todayKey } from '@/modules/m20-stays/lib/show'
-import type { StayPaymentRow, StayPersonRow, StayRow } from '@/modules/m20-stays/lib/types'
+import type { StayPaymentRow, StayRow } from '@/modules/m20-stays/lib/types'
 
 /**
  * Stays' daily jobs, once a morning: POST with the x-stays-key header = the STAYS_DAILY_SECRET secret. The Worker's
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
     const e = data?.[0] as { data: { day?: string }; at: string } | undefined
     return e ? (e.data?.day ?? todayKey(undefined, new Date(e.at))) : null
   }
-  const peopleOf = async (stayId: string) => ((await service.from('stay_people').select('*').eq('stay_id', stayId).order('sort_order')).data ?? []) as StayPersonRow[]
+  const peopleOf = async (stayId: string) => ((await service.from('stay_people').select('*').eq('stay_id', stayId).order('sort_order')).data ?? [])
 
   // Test stays: someone on them is a test account (member tiers' public.presence; none when it isn't there yet)
   const { data: testers } = await service.from('presence').select('profile_id, ends_on').eq('presence', 'test')

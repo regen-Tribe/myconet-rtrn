@@ -5,12 +5,7 @@ import { Icon } from '@/core/components/v4'
 import { NAME_TAG } from './NameTag'
 import type { TaskPerson } from './TaskModal'
 import './task-window.css'
-
-/** Two letters for a round avatar without a photo */
-export function initialsOf(name: string) {
-  const parts = name.replace(/[^\p{L}\s]/gu, '').trim().split(/\s+/).filter(Boolean)
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?'
-}
+import { initials } from '@/core/lib/format'
 
 /** A round avatar: the person's photo, or their initials */
 export function PersonAvatar({ name, src, size = 26 }: { name: string; src?: string | null; size?: number }) {
@@ -19,7 +14,7 @@ export function PersonAvatar({ name, src, size = 26 }: { name: string; src?: str
   const photo = src && broken !== src ? src : null
   return (
     <span className="pp-av" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }} aria-hidden>
-      {photo ? <img src={photo} alt="" loading="lazy" decoding="async" onError={() => setBroken(photo)} /> : initialsOf(name)}
+      {photo ? <img src={photo} alt="" loading="lazy" decoding="async" onError={() => setBroken(photo)} /> : initials(name)}
     </span>
   )
 }

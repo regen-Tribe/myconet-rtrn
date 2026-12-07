@@ -5,6 +5,194 @@ change behaviour); major = something communities must act on, with upgrade notes
 A community's history before v4.0.0 is in its own `instance/log.md`. The same notes
 are shown in the app at `/changelog` (`web/src/app/changelog/page.tsx`).
 
+## v4.173.1 — 2026-12-07 — Database types know profile_details()
+
+After v4.173.0's migration was applied on Protopia (7 Dec): `npm run db:types` adds `profile_details()` to
+`core/types/supabase.ts`, and `loadProfileDetails` calls it without the `UntypedDb` cast. Its fallback (reading the
+columns while a community hasn't applied the migration) stays until every community has.
+
+No migration.
+
+## v4.173.0 — 2026-12-07 — Before joining, the database keeps people's place and kinds private (decision #71)
+
+Decision #71 (Sonia, 23 Nov) in the database, which until now only the screens followed: any account, explorers
+included, could read every member's city, country and kinds of people column by column. Written fresh from the 24 Nov
+draft `newcomer_access`, which never shipped; its governance (#74), calendar (#72) and circle-join (#77) parts are not
+in this.
+
+- **Migration `20270124000000_newcomer_profile_details.sql`** (core, every community):
+  - `user_profiles.city`, `country`, `user_types` leave the signed-in column grant; every other column stays (a
+    community's own columns too, if they exist when it runs). New **`profile_details(ids)`** returns them: about
+    yourself, to joining members and up, and with the eyes per section on, to whoever the person's About eye allows.
+  - With the eyes off: bios and requests from joining (and your own); offers readable by everyone, visitors too;
+    `profile_sections()` follows the same. With the eyes on, nothing else changes: the eyes already start "members"
+    at joining.
+  - `private.is_joining_or_above()`.
+- **`loadProfileDetails`** (`core/lib/public-profile.ts`) reads through `profile_details()`; before the migration is
+  applied it falls back to the columns, as before. Profile completion reads your own city and kinds the same way.
+- **Catch:** `select('*')` on `user_profiles` now fails for signed-in people (core names its columns). A column added
+  to `user_profiles` later needs `grant select (<column>) on public.user_profiles to authenticated`.
+- **Checked on a local Postgres** (all core migrations, fake accounts): explorers are refused the three columns and
+  `*`, see only their own details, bios and requests (eyes off), and still save their own city; joining members see
+  everyone's; visitors are refused `profile_details()` and see offers only; with the eyes on, the About eye decides.
+
+After applying: `npm run db:types`, then drop the `UntypedDb` cast in `loadProfileDetails`.
+
+## v4.172.4 — 2026-12-07 — Edit profile, in sections
+
+Follow-up to item 11 of Protopia's cleanup plan (Sonia: "then tackle these"): Edit profile was still one component of
+about 1,000 lines.
+
+- **`m01-network/ProfileSections.tsx`**: one component per section, each given the form and `update` (and only what
+  else it uses): `AboutFields`, `LinksFields`, `PlaceField`, `TypesField`, `SkillsFields`, `ValuesFields`,
+  `PersonalityFields`, `SignsFields`, `GrowthFields`, `OffersFields`, `RequestsFields`, `TravelFields`, plus the
+  `AchievementBanner` and the `CompletionMeter`. Their markup is the old markup, unchanged.
+- **`ProfileWizard.tsx`** (1,040 → 505 lines) keeps the state, loading, saving and the eyes, and shows the section
+  for the tab you're on.
+- **The old look's leftovers** in it are gone: `const V4 = true` and the branches it made unreachable, and three
+  `on(…) && false &&` blocks that never showed (an older place, kinds-of-people and skills form, with `TagInput` and
+  `USER_TYPES` that only they used).
+
+No migration.
+
+## v4.172.3 — 2026-12-07 — The biggest files, in parts
+
+Protopia's cleanup plan, item 11: the very large files split into parts, code moved unchanged (each part's lines are
+the original's, plus the imports and `export` it needs). Nothing on screen changes.
+
+- **Blueprint** (`m04-blueprint/BlueprintClient.tsx`, 2,250 lines → 460): `WizardViews.tsx` (Welcome, step, gate,
+  Dashboard), `WizardFields.tsx` (a step's inputs), `WizardCharts.tsx` (pillar bars, radar, spiral),
+  `ImportModal.tsx` (fill from a document or website), `ProjectDocument.tsx` (the Blueprint as one document).
+- **Edit profile** (`app/profile/edit/page.tsx`, 1,355 lines) moves into its module like the other routes: the page
+  re-exports `m01-network/ProfileWizard.tsx`, with `ProfileFormParts.tsx` (its small inputs) and `lib/profile-form.ts`
+  (tabs, choices, form shape). The wizard itself is one component of about 1,000 lines; splitting it further means
+  changing code, not moving it.
+- **Task board** (`m07-ops/OpsClient.tsx`): its cards move to `BoardCards.tsx`.
+- **`/changelog`**: the page keeps the release notes list (`ENTRIES`, which the release writes) and shows it with
+  `ChangelogView.tsx`.
+
+No migration.
+
+## v4.172.2 — 2026-12-07 — The calendar shows the community's time, wherever you are
+
+Sonia: "make it costa rica time" (2026-12-07). Seen from Europe, the 18:00 dinner in Costa Rica showed at 01:00 the next day:
+the calendar did all its day and hour math on the viewer's own clock. Now `m14-events/lib/calendar.ts` reads every
+event on the community's clock (`timeZone` in the community config, `NEXT_PUBLIC_COMMUNITY_TIME_ZONE`): `wall()` turns
+an instant into community wall-clock time, `fromWall()` turns a typed time back. Used by the agenda, week, month and list
+views, "now" and "today", the event form, editing an event's time, Add from a photo, board tasks on the calendar, and
+the linked events lists. A viewer whose clock differs sees "Times are Costa Rica time." under the title. One gap: an
+event in the hour a viewer's own clock skips (their spring-forward night) reads an hour later for them. No migration.
+
+## v4.172.1 — 2026-12-06 — Your stay's private page fits the screen
+
+Sonia (6 Dec), on the screenshots of v4.169.0's private page: "seems liek this might be optimized for screen size
+better". The page (`m20-stays/book/StayStatus.tsx`, `book.css`), signed in:
+
+- **Phone or tablet:** the button bar (Pay the rest, Finish booking…) is pinned just above the tab bar. It was at the end
+  of a page a screen and a half long, under the tab bar. The shell's end padding is dropped on this page (sticky counts
+  from inside it, so the bar floated mid-screen), and the assistant's button moves up out of the bar's way.
+- **Every screen:** the five steps already say the step, so there's no mark or "Step 4 of 5" under them (about 60px on a
+  phone). Without the steps (cancelled, declined) the mark and "Your stay at …" stay.
+- **Computer:** the title and the stay's details start right under the steps, instead of centred with a band of empty
+  page above them (at 1280 the bar cut off Keep me posted).
+
+Decision #154 updated. Second brain: no knowledge created or changed (screens only). No migration, no new secret.
+
+## v4.172.0 — 2026-12-06 — Database types: every query knows its columns; One date format, and shared helpers
+
+**Database types: every query knows its columns.** Protopia's cleanup plan, item 10: generated database types instead of hand casts.
+
+- **`core/types/supabase.ts`** is generated from the schema by **`npm run db:types`** (`web/scripts/db-types.mjs`:
+  `supabase gen types` for the project in `instance/config.jsonc`, or `-- <ref>`; needs `SUPABASE_ACCESS_TOKEN`). On top
+  of the CLI's output: a database function's arguments may be null, and `Json` takes any object (a jsonb column holds
+  the app's own shapes). Run it after a core migration lands and commit the file; every community has core's schema.
+- **The three clients** (`core/lib/supabase/client.ts`, `server.ts`, `service.ts`) know the schema, and every helper
+  that took a bare `SupabaseClient` takes a **`Db`** (`core/types/database.ts`, with `Tables<'x'>`, `TablesInsert`,
+  `TablesUpdate`). A query's rows have their columns' types: **104 casts removed** (136 casts on query data before,
+  45 after: what's left says a jsonb column's shape, a check-constrained column's values, or a join's shape).
+  The assistant's Do and undo, whose tables are data, use `UntypedDb` on purpose.
+- **What the types found:**
+  - an offer saved without a category was refused by the database (`category` is required) and the save said nothing:
+    now "Other" (Edit profile, Offers);
+  - a task's priority is never null (`'none'` by default) and its progress always a number: the task types say so;
+  - `profile_details()` (decision #71's limits on city, country and kinds of people) was never written as a
+    migration, so every call failed and fell back to reading the columns: the code now reads them directly, as it
+    always did in effect. The limits themselves are still to write (a migration, its own change);
+  - a new place always gets a slug, and a new stay's `ref` is left to the database.
+- `core/types/database.ts`: the pre-v2 hand types nothing used are gone (`UserProfile`, `Community` …).
+
+No migration.
+
+**One date format, and shared helpers.** Sonia (6 Dec): one date format everywhere, day first, short, en-GB (Protopia's cleanup plan, item 9; decision #155,
+Oscar: "date is fine"). Pages mixed "Dec 5" and "5 Dec", "6:00 PM" and "18:00", and the browser and the
+server wrote some dates differently ("Sept" or "Sep", a comma or none).
+
+- **`core/lib/format.ts`**: `fmtDate(value, style, { timeZone, yearIfOther, empty })` and `fmtDateRange(from, to)` build
+  every date from its parts, so it reads the same on the server and in every browser (no hydration mismatch). A
+  date-only value ("2026-12-05") is that calendar day wherever the code runs. Styles: `day` "5 Dec", `weekday`
+  "Fri 5 Dec", `year` "5 Dec 2026", `long` "Friday 5 December", `monthLongYear` "December 2026", `time` "14:30",
+  `dayTime` "5 Dec, 14:30" and the rest listed in `DateStyle`. Also here now: `plural(n, one, many?)`, `initials(name)`
+  and `esc(text)`, which several modules each had their own copy of.
+- **Every page and email** uses them: about 90 date calls in 50 files (Dashboard, Members, Operations, Calendar,
+  Bookings, Meetings and their emails, Circles, Governance, Agreements, Join, Stays and its emails and agreements,
+  search, the bell, Admin), the local `plural` / `esc` / `initials` copies, and 22 hand-written plurals.
+  `formatDeadline` stays as "5 Dec 2026" or "No deadline".
+- **Tests**: `core/lib/format.test.ts` (`npm test`, Node's own runner, no new dependency), run in CI by the Lint
+  workflow (now on Node 24). `tsconfig.json` allows the test's `.ts` import (`allowImportingTsExtensions`; the project
+  never emits).
+- **Lint**: `toLocaleDateString` / `toLocaleTimeString` are an error outside `format.ts`, so the format stays one.
+
+- **`web/next-env.d.ts`** has the line Next.js 16.5 writes on every build (`root-params.d.ts`), so a community's
+  `npm run deploy` no longer stops on "uncommitted changes" after its first build (Oscar's heads-up, 6 Dec).
+
+No migration. The meeting names' "17.11.2026" (`dottedDate`) and the dates computed for the meeting agent stay as
+they are: they're names and data, not dates on a screen.
+
+## v4.171.0 — 2026-12-06 — One date format, and shared helpers
+
+Sonia (6 Dec): one date format everywhere, day first, short, en-GB (Protopia's cleanup plan, item 9; decision #155,
+Oscar: "date is fine"). Pages mixed "Dec 5" and "5 Dec", "6:00 PM" and "18:00", and the browser and the
+server wrote some dates differently ("Sept" or "Sep", a comma or none).
+
+- **`core/lib/format.ts`**: `fmtDate(value, style, { timeZone, yearIfOther, empty })` and `fmtDateRange(from, to)` build
+  every date from its parts, so it reads the same on the server and in every browser (no hydration mismatch). A
+  date-only value ("2026-12-05") is that calendar day wherever the code runs. Styles: `day` "5 Dec", `weekday`
+  "Fri 5 Dec", `year` "5 Dec 2026", `long` "Friday 5 December", `monthLongYear` "December 2026", `time` "14:30",
+  `dayTime` "5 Dec, 14:30" and the rest listed in `DateStyle`. Also here now: `plural(n, one, many?)`, `initials(name)`
+  and `esc(text)`, which several modules each had their own copy of.
+- **Every page and email** uses them: about 90 date calls in 50 files (Dashboard, Members, Operations, Calendar,
+  Bookings, Meetings and their emails, Circles, Governance, Agreements, Join, Stays and its emails and agreements,
+  search, the bell, Admin), the local `plural` / `esc` / `initials` copies, and 22 hand-written plurals.
+  `formatDeadline` stays as "5 Dec 2026" or "No deadline".
+- **Tests**: `core/lib/format.test.ts` (`npm test`, Node's own runner, no new dependency), run in CI by the Lint
+  workflow (now on Node 24). `tsconfig.json` allows the test's `.ts` import (`allowImportingTsExtensions`; the project
+  never emits).
+- **Lint**: `toLocaleDateString` / `toLocaleTimeString` are an error outside `format.ts`, so the format stays one.
+
+- **`web/next-env.d.ts`** has the line Next.js 16.5 writes on every build (`root-params.d.ts`), so a community's
+  `npm run deploy` no longer stops on "uncommitted changes" after its first build (Oscar's heads-up, 6 Dec).
+
+No migration. The meeting names' "17.11.2026" (`dottedDate`) and the dates computed for the meeting agent stay as
+they are: they're names and data, not dates on a screen.
+
+## v4.170.1 — 2026-12-06 — Phone fixes: Members' Discover tab, the calendar bar on small phones, no zoom on forms
+
+Sonia: "test for mobile and desktop visual side and vp optimization for mobile screens". A sweep of every page a
+signed-in explorer sees at 320, 375, 768, 1024 and 1280 px found no page that scrolls sideways, and four faults:
+
+- **Members More button** (`m01-network/members-v4.css`): on a view inside More (on a phone also Discover) the button
+  had white text on no fill. `v4-review.css`'s "tabs that aren't on have no fill" rule (`.mbv__tab:not(.on)`) outranked
+  the members rules; they now carry `.mbv` so they win.
+- **Calendar bar at 320–360 px** (`m14-events/calendar-review.css`): the Filter button ran 16 px past the edge; the row's
+  gaps and the view buttons' padding tighten below 361 px.
+- **Fields under 16 px on phones** (`app/v4-mobile.css`): the 16 px rule lost to `v4-review.css`'s inline font-size bridge,
+  so fields with an inline 9–15.5 px size (Change password) stayed at 11–15 px and iOS zoomed on focus. It now uses
+  `:not(#_)` to outrank it.
+- **Shell height** (`app/globals.css`): the app frame and the old drawer use `100dvh` after `100vh`, so the frame matches
+  the visible screen while a phone browser's bars are showing.
+
+No migration.
+
 ## v4.170.0 — 2026-12-06 — Your stay shows five steps, and its to-do is your next step; Stays: apply to the apprentice program from the booking form
 
 **Your stay shows five steps, and its to-do is your next step.** Sonia (6 Dec): "buttons and visual represenation of the 'stay wiht us' journey for a user - the button was changed but

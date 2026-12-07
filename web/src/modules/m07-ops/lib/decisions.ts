@@ -1,8 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { one } from '@/core/lib/rows'
 import type { MeetingTask } from '@/modules/m18-meetings/types'
 import type { AgentSuggestion, PmAction } from '../types'
 import { loadProjectManager } from './pm-data'
+import type { Db } from '@/core/types/database'
 
 export interface Viewer { id: string; role: string; leadCircles: string[] }
 
@@ -26,7 +26,7 @@ export const suggestionTasks = (s: AgentSuggestion): string[] => {
  * page (all its action items, decided or not). Who may decide: admins, the task's circle lead, its project's lead; the
  * database checks again on every change.
  */
-export async function loadDecisions(supabase: SupabaseClient, me: Viewer, scope: { all: true } | { meetingId: string }): Promise<{ rows: DecisionRow[]; suggestions: AgentSuggestion[]; actions: PmAction[] }> {
+export async function loadDecisions(supabase: Db, me: Viewer, scope: { all: true } | { meetingId: string }): Promise<{ rows: DecisionRow[]; suggestions: AgentSuggestion[]; actions: PmAction[] }> {
   const pm = await loadProjectManager(supabase)
 
   let ids: string[]

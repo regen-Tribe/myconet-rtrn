@@ -1,7 +1,7 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { IconName } from '@/core/components/v4'
 import { isJoiningOrAbove } from './roles'
 import { JOIN_AT_ONCE } from './instance'
+import type { Db } from '@/core/types/database'
 
 /**
  * With the design review, the way in is two steps: Get to know us · About you, and About you ends with Send application
@@ -61,7 +61,7 @@ export function joinSteps(s: { valuesSigned: number; valuesTotal: number; hasPho
   return { steps, next, doneCount: steps.filter(x => x.done).length, application: s.application, joined: s.joined }
 }
 
-export async function loadJoinPath(supabase: SupabaseClient, userId: string, role: string): Promise<JoinPath> {
+export async function loadJoinPath(supabase: Db, userId: string, role: string): Promise<JoinPath> {
   const [values, signed, profile, app] = await Promise.all([
     supabase.from('community_values').select('id', { count: 'exact', head: true }),
     supabase.from('value_signatures').select('value_id', { count: 'exact', head: true }).eq('user_id', userId),
@@ -73,7 +73,7 @@ export async function loadJoinPath(supabase: SupabaseClient, userId: string, rol
     valuesTotal: values.count ?? 0,
     hasPhoto: !!profile.data?.avatar_url,
     hasHeadline: !!profile.data?.headline,
-    application: (app.data?.status as string | undefined) ?? null,
+    application: (app.data?.status) ?? null,
     joined: isJoiningOrAbove(role),
   })
 }

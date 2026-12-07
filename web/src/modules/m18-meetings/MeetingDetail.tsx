@@ -16,10 +16,11 @@ import type { Meeting } from './types'
 import { Button, Icon, Tag, Result } from '@/core/components/v4'
 import './meetings-v4.css'
 import { withoutDate } from './lib/title'
+import { fmtDate, plural } from '@/core/lib/format'
 // A date-only meeting_date is a local day: "2026-11-18" read as UTC showed Nov 17 west of Greenwich
-const fmtDay = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? taskDate(iso) : new Date(iso)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+const fmtDay = (iso: string) => fmtDate((/^\d{4}-\d{2}-\d{2}$/.test(iso) ? taskDate(iso) : new Date(iso)), 'weekdayYear')
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-const ago = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const ago = (iso: string) => fmtDate(iso, 'dayTime')
 
 /** The leads' bar: circle, Circle only, run the pipeline, confirm drafts, email again */
 function LeadBar({ m, drafts, onBoard = 0, emailOn, secondBrainOn, teams = null }: { m: Meeting; drafts: number; onBoard?: number; emailOn: boolean; secondBrainOn: boolean; teams?: TaskTeamOption[] | null }) {
@@ -45,11 +46,11 @@ function LeadBar({ m, drafts, onBoard = 0, emailOn, secondBrainOn, teams = null 
       }
       if (!res.ok || r.error) { setMsg(r.error ?? 'That didn’t work.'); return }
       const p = r.pipeline ?? (r.added !== undefined || r.skipped ? r : null)
-      if (r.confirmed !== undefined) setMsg(r.confirmed ? `Confirmed ${r.confirmed} task${r.confirmed === 1 ? '' : 's'}.` : 'Nothing to confirm.')
+      if (r.confirmed !== undefined) setMsg(r.confirmed ? `Confirmed ${plural(r.confirmed, 'task')}.` : 'Nothing to confirm.')
       else if (p?.skipped) setMsg(p.skipped)
       else if (p) {
         const parts = [`${p.added ?? 0} new task${p.added === 1 ? '' : 's'} on the board`]
-        if (p.email) parts.push(p.email.sent ? `emailed ${p.email.sent} lead${p.email.sent === 1 ? '' : 's'}` : `email: ${p.email.error ?? 'not sent'}`)
+        if (p.email) parts.push(p.email.sent ? `emailed ${plural(p.email.sent, 'lead')}` : `email: ${p.email.error ?? 'not sent'}`)
         if (p.errors?.length) parts.push(p.errors.join(' · '))
         setMsg(parts.join(' · '))
       } else setMsg('Saved.')
@@ -120,7 +121,7 @@ function LeadBar({ m, drafts, onBoard = 0, emailOn, secondBrainOn, teams = null 
           <div className="mt4-step__row">
             {drafts > 0 && (
               <Button variant={next === 2 ? 'next' : 'primary'} size="sm" disabled={!!busy} onClick={() => act('confirm')}>
-                {busy === 'confirm' ? 'Confirming…' : `Confirm all ${drafts} draft${drafts === 1 ? '' : 's'}`}
+                {busy === 'confirm' ? 'Confirming…' : `Confirm all ${plural(drafts, 'draft')}`}
               </Button>
             )}
             {ready && !changed && (

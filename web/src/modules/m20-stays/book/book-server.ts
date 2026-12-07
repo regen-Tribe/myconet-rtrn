@@ -1,8 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { toStayPrices, type StayPrices } from '@/modules/m15-bookings/lib/pricing'
 import { createServiceClient } from '@/core/lib/supabase/service'
 import { parseVia } from '../lib/input'
 import { addDays, todayKey } from '../lib/show'
+import type { Db } from '@/core/types/database'
 
 export interface BookRoom {
   id: string
@@ -50,7 +50,7 @@ export interface BookData {
  * What the booking needs. Bookings are read with the service role because a visitor may not read them; only the
  * nights leave the server, never who booked them.
  */
-export async function loadBook(supabase: SupabaseClient, userId: string | null, email: string | null,
+export async function loadBook(supabase: Db, userId: string | null, email: string | null,
   q: { via?: string; room?: string; from?: string; to?: string }): Promise<BookData> {
   const today = todayKey()
   const service = createServiceClient()

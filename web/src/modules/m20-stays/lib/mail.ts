@@ -7,12 +7,12 @@
  */
 import { after } from 'next/server'
 import { realEmail } from './show'
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { smtpSendAll } from '@/modules/m18-meetings/lib/smtp'
 import { loadStayFacts } from './email-facts'
 import { renderEmail } from './email-layout'
 import { PORTAL, type StayEmail, type StayMessage } from './messages'
 import { logStay } from './server'
+import type { Db } from '@/core/types/database'
 
 export const mailOn = () => Boolean(process.env.STAYS_EMAIL_FROM && process.env.STAYS_SMTP_HOST && process.env.STAYS_SMTP_PASSWORD)
 
@@ -22,7 +22,7 @@ export const mailOn = () => Boolean(process.env.STAYS_EMAIL_FROM && process.env.
  * after the response. Anything that throws goes into the stay's log as "email not sent". Outside a request (a
  * script) it runs at once.
  */
-export function afterResponse(service: SupabaseClient, stayId: string, task: () => Promise<unknown>) {
+export function afterResponse(service: Db, stayId: string, task: () => Promise<unknown>) {
   const run = () => task().catch(e =>
     logStay(service, stayId, 'email_not_sent', { body: (e instanceof Error ? e.message : String(e)).slice(0, 200) }).catch(() => {}))
   try { after(run) } catch { void run() }
@@ -37,7 +37,7 @@ export function afterResponse(service: SupabaseClient, stayId: string, task: () 
  * 'nobody' to send to, or 'later' (after the response). A guest it reached gets `link_sent_at`. Never throws
  */
 export type SendOutcome = 'sent' | 'failed' | 'nobody' | 'later'
-export async function sendStayMessage(service: SupabaseClient, stayId: string, to: string[] | 'team', email: StayEmail, who: 'guest' | 'team',
+export async function sendStayMessage(service: Db, stayId: string, to: string[] | 'team', email: StayEmail, who: 'guest' | 'team',
   opts: { keepStayPeople?: boolean; wait?: boolean } = {}): Promise<SendOutcome> {
   if (!opts.wait) { afterResponse(service, stayId, () => sendStayMessage(service, stayId, to, email, who, { ...opts, wait: true })); return 'later' }
   try { return await sendNow(service, stayId, to, email, who, opts) } catch (e) {
@@ -46,7 +46,7 @@ export async function sendStayMessage(service: SupabaseClient, stayId: string, t
   }
 }
 
-async function sendNow(service: SupabaseClient, stayId: string, to: string[] | 'team', email: StayEmail, who: 'guest' | 'team',
+async function sendNow(service: Db, stayId: string, to: string[] | 'team', email: StayEmail, who: 'guest' | 'team',
   opts: { keepStayPeople?: boolean }): Promise<SendOutcome> {
   const recipients = to === 'team' ? await teamEmails(service) : to
   // Stand-in addresses (people from the old sheets, ghost profiles) can't receive mail: they're left out
@@ -94,7 +94,7 @@ async function sendNow(service: SupabaseClient, stayId: string, to: string[] | '
  * comma-separated) when set, so bookings reach one inbox the team shares; otherwise every admin and the hospitality
  * lead(s), by their account emails. sendStayMessage still leaves out anyone on the stay itself
  */
-export async function teamEmails(service: SupabaseClient): Promise<string[]> {
+export async function teamEmails(service: Db): Promise<string[]> {
   const shared = (process.env.STAYS_TEAM_EMAIL ?? '').split(',').map(s => s.trim()).filter(Boolean)
   if (shared.length) return shared
   // The hospitality lead: leads of a circle with the "hosting" duty (step 2)
@@ -112,7 +112,7 @@ export async function teamEmails(service: SupabaseClient): Promise<string[]> {
  * A team email that isn't about one stay (the agreements can't be read): to teamEmails(), logged to the Worker's logs
  * instead of a stay's log. Never throws; false when it wasn't sent
  */
-export async function sendTeamNotice(service: SupabaseClient, msg: StayMessage): Promise<boolean> {
+export async function sendTeamNotice(service: Db, msg: StayMessage): Promise<boolean> {
   try {
     const list = [...new Set((await teamEmails(service)).map(t => realEmail(t)?.toLowerCase() ?? '').filter(Boolean))]
     if (!list.length || !mailOn()) {
@@ -137,7 +137,7 @@ export async function sendTeamNotice(service: SupabaseClient, msg: StayMessage):
 export const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/$/, '')
 
 /** Every email of the people on a stay: what they typed and their account's, lowercased */
-async function stayPeopleEmails(service: SupabaseClient, stayId: string): Promise<Set<string>> {
+async function stayPeopleEmails(service: Db, stayId: string): Promise<Set<string>> {
   const { data: people } = await service.from('stay_people').select('email, profile_id').eq('stay_id', stayId)
   const out = new Set<string>()
   for (const p of (people ?? []) as { email: string | null; profile_id: string | null }[]) {

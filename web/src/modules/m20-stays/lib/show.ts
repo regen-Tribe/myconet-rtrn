@@ -2,15 +2,11 @@
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { EARLY, type Stage } from './stages'
 import type { StayPersonRow } from './types'
-
-const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+import { fmtDate } from '@/core/lib/format'
 
 /** "12 Jan" from YYYY-MM-DD (no time zone shifts: a stay's dates are calendar days) */
 export function day(d: string | null | undefined): string {
-  if (!d) return ''
-  const [y, m, dd] = d.slice(0, 10).split('-').map(Number)
-  if (!y || !m || !dd) return ''
-  return `${dd} ${MONTH[m - 1]}`
+  return fmtDate(d?.slice(0, 10), 'day', { empty: '' })
 }
 
 /** "12 Jan – 23 Feb", with the year when it isn't this year */
@@ -141,18 +137,12 @@ export const COMMUNITY_TZ = process.env.NEXT_PUBLIC_COMMUNITY_TIME_ZONE || proce
 
 /** "12 Jan" for a moment (a timestamp), in the community's time zone */
 export function dayAt(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const t = new Date(iso)
-  if (Number.isNaN(t.getTime())) return ''
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: COMMUNITY_TZ }).format(t)
+  return fmtDate(iso, 'day', { timeZone: COMMUNITY_TZ, empty: '' })
 }
 
 /** "12 Jan, 14:05" for a moment, in the community's time zone */
 export function when(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const t = new Date(iso)
-  if (Number.isNaN(t.getTime())) return ''
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: COMMUNITY_TZ }).format(t)
+  return fmtDate(iso, 'dayTime', { timeZone: COMMUNITY_TZ, empty: '' })
 }
 
 /** "8 Mar", with the year when it isn't this year ("8 Mar 2027"): for a single date shown on its own */
@@ -165,5 +155,5 @@ export function dayY(d: string | null | undefined, now = new Date()): string {
 /** When an apprentice applicant could start ('YYYY-MM' or 'flexible'), as "March 2027" or "Flexible" */
 export function startMonth(start: string | undefined): string {
   if (!start || !/^\d{4}-\d{2}$/.test(start)) return 'Flexible'
-  return new Date(`${start}-01T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+  return fmtDate(`${start}-01`, 'monthLongYear')
 }

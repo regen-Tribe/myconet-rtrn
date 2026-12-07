@@ -19,6 +19,7 @@ Ideas  →  Backlog  →  In progress  →  Review  →  Done
 | File | Purpose |
 |------|---------|
 | `OpsClient.tsx` | Main board with three tabs: **Board** (project Kanban), **Deliverables** (table across all projects), **Updates** (timeline). |
+| `BoardCards.tsx` | The board's cards (a task, a subtask), their people and drag handles |
 | `ProjectDetailClient.tsx` | Per-project page — header + circle badge + settings (admin) + 5-column Kanban + updates feed. |
 | `NewProjectClient.tsx` | Admin direct-create form (sets initial status to `pending`). |
 | `DeliverablesTab.tsx` | Table view of all deliverables across all projects. |

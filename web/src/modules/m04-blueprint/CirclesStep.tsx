@@ -15,6 +15,7 @@ import {
   CIRCLE_COLORS, CIRCLE_TEMPLATES, emojiFor, foundCircles, roleDescription, slugFor,
   type CircleRole, type FoundCircle,
 } from '@/modules/m04-blueprint/lib/circle-setup'
+import { plural } from '@/core/lib/format'
 
 /**
  * The Blueprint's final setup step (INSTANCES.md §6.2): confirm the circles the AI
@@ -75,10 +76,10 @@ export default function CirclesStep({ values, canEdit, onImport, onClearFound, o
     const supabase = createClient()
     const loadRows = async () => {
       const withIcon = await supabase.from('circles').select(`${CIRCLE_COLS}, icon`).order('sort_order')
-      if (!withIcon.error) { setHasIcon(true); return withIcon.data as CircleRow[] }
+      if (!withIcon.error) { setHasIcon(true); return withIcon.data }
       setHasIcon(false)
       const { data } = await supabase.from('circles').select(CIRCLE_COLS).order('sort_order')
-      return (data ?? []) as CircleRow[]
+      return (data ?? [])
     }
     const [circles, { data: units }, { data: directory }] = await Promise.all([
       loadRows(),
@@ -368,7 +369,7 @@ export default function CirclesStep({ values, canEdit, onImport, onClearFound, o
             <button className="btn btn-ghost" onClick={addBlank} disabled={busy}>+ Add a circle</button>
             {drafts.length > 0 && (
               <button className="btn btn-primary" onClick={saveDrafts} disabled={busy || included.length === 0}>
-                {busy ? 'Saving…' : `Save ${included.length} circle${included.length === 1 ? '' : 's'}`}
+                {busy ? 'Saving…' : `Save ${plural(included.length, 'circle')}`}
               </button>
             )}
           </div>

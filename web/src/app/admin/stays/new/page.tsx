@@ -1,4 +1,4 @@
-import { requireStaysTeam, type RoomRow } from '@/modules/m20-stays/admin/admin-server'
+import { requireStaysTeam } from '@/modules/m20-stays/admin/admin-server'
 import { AddStay } from '@/modules/m20-stays/admin/AddStay'
 import { StaysLocked } from '@/modules/m20-stays/admin/StaysLocked'
 import '@/modules/m20-stays/stays-admin.css'
@@ -8,6 +8,6 @@ export default async function AddStayPage() {
   const gate = await requireStaysTeam()
   if ('locked' in gate) return <StaysLocked />
   const { data } = await gate.supabase.from('booking_items').select('id, name').eq('category', 'accommodation').eq('is_active', true).order('name')
-  const rooms = (data ?? []) as RoomRow[]
+  const rooms = (data ?? [])
   return <AddStay rooms={rooms} />
 }

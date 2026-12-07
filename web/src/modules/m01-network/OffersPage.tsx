@@ -16,6 +16,7 @@ import { Loader2 } from '@/core/components/v4/lucide-compat'
 import MembersViews from './MembersViews'
 import { Button as V4Button, Icon as V4Icon, IconTile, PageHeader, Tag } from '@/core/components/v4'
 import './members-v4.css'
+import type { Tables } from '@/core/types/database'
 
 const CATEGORIES = [
   'Permaculture','Construction','Healing','Education',
@@ -32,11 +33,7 @@ const COMPENSATION = [
   { value: 'Other',       label: 'Other' },
 ]
 
-interface Offer {
-  id: string; title: string; description: string | null
-  category: string | null; compensation_model: string | null; price: string | null
-  is_active: boolean; created_at: string
-}
+type Offer = Tables<'user_offers'>
 
 export default function OffersPage() {
   const supabase = createClient()
@@ -82,7 +79,7 @@ export default function OffersPage() {
     setSaving(true)
     const payload = {
       user_id: userId, title, description: description || null,
-      category: category || null, compensation_model: compensation, price: price || null, is_active: true,
+      category: category || 'Other', compensation_model: compensation, price: price || null, is_active: true,
     }
     if (editing) {
       const { data } = await supabase.from('user_offers').update(payload).eq('id', editing.id).select().single()

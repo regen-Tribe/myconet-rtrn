@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import type { Database } from '@/core/types/supabase'
 
 /**
  * Server-only client with the service-role key: bypasses RLS. Only for routes with no signed-in
@@ -8,7 +9,7 @@ export function createServiceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) throw new Error('Supabase service client not configured (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY)')
-  return createClient(url, key, {
+  return createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     // Never memoized: in a server component Next.js answers a second identical GET in the same render from the first
     // one, so a read after this client's own write saw the row as it was before (the stay page's first opening said

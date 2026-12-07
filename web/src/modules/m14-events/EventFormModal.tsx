@@ -8,7 +8,7 @@ import { CirclePicker } from '@/core/components/v4/CirclePicker'
 import type { CircleSlug } from '@/core/lib/circles'
 import { ROLE_LABELS } from '@/core/lib/roles'
 import type { CalendarEvent, EventKind, LinkOption } from './types'
-import { toLocalInput } from './lib/calendar'
+import { fromWall, toLocalInput, wallInput, wallNow } from './lib/calendar'
 import { canCreateKind, EVENT_KINDS, KIND_META } from './lib/permissions'
 import { DAILY_CATEGORIES } from './lib/feed-url'
 import { ModalShell } from '@/core/components/ModalShell'
@@ -45,11 +45,12 @@ const inputStyle: React.CSSProperties = {
   borderRadius: 'var(--radius)', padding: '8px 10px', outline: 'none', boxSizing: 'border-box',
 }
 
+/** 18:00 on the picked day, or tomorrow, on the community's clock (`day` is a wall-clock Date). */
 function defaultStart(day?: Date): string {
-  const d = day ? new Date(day) : new Date()
-  if (day) d.setHours(18, 0, 0, 0)
-  else { d.setDate(d.getDate() + 1); d.setHours(18, 0, 0, 0) }
-  return toLocalInput(d.toISOString())
+  const d = day ? new Date(day) : wallNow()
+  if (!day) d.setDate(d.getDate() + 1)
+  d.setHours(18, 0, 0, 0)
+  return wallInput(d)
 }
 
 export function EventFormModal({
@@ -116,10 +117,11 @@ export function EventFormModal({
     if (!title.trim()) return setError('Give the event a title.')
     if (!start) return setError('Pick when the event starts.')
 
-    const startsAt = allDay ? new Date(`${startDate}T00:00`) : new Date(start)
+    // Typed times are the community's (Costa Rica's for Protopia), wherever the person typing is
+    const startsAt = fromWall(allDay ? `${startDate}T00:00` : start)
     const endsAt = allDay
-      ? (endDate ? new Date(`${endDate}T23:59`) : null)
-      : (end ? new Date(end) : null)
+      ? (endDate ? fromWall(`${endDate}T23:59`) : null)
+      : (end ? fromWall(end) : null)
     if (Number.isNaN(startsAt.getTime())) return setError('The start date isn’t valid.')
     if (endsAt && endsAt < startsAt) return setError('The event can’t end before it starts.')
     const url = onlineUrl.trim()

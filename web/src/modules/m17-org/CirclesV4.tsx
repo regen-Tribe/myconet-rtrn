@@ -23,6 +23,7 @@ import { canEditUnit, canLeadCircle } from './lib/org'
 import { isJoiningOrAbove } from '@/core/lib/roles'
 import { isActiveProject } from '@/core/lib/project-status'
 import './circles-v4.css'
+import { fmtDate, plural } from '@/core/lib/format'
 
 export type CircleProject = { id: string; title: string; status: string; circle: string | null }
 
@@ -66,9 +67,8 @@ const firstSentence = (s: string) => {
   const out = m ? m[0] : t
   return out.length > 160 ? `${out.slice(0, 157).trimEnd()}…` : out
 }
-const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
-const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+const day = (iso: string) => fmtDate(iso.length === 10 ? `${iso}T12:00:00` : iso, 'weekday')
+const time = (iso: string) => fmtDate(iso, 'time')
 
 /** Where you are, and the way back (v4.108.0): Circles › a circle › a subcircle. The last is where you are. */
 function Crumbs({ trail }: { trail: { label: string; href?: string }[] }) {
@@ -427,7 +427,7 @@ function CirclePage(p: Props & { slug: string }) {
   const itemRow = (i: typeof taskItems[number]) => i.kind === 'p' ? projectRow(i.x) : taskRow(i.t)
   const eventRow = (e: typeof upcoming[number]) => (
     <Link key={e.id} href={`/calendar?event=${e.id}`} className="v4-row v4-row--click">
-      <span className="v4-row__lead"><span className="cv4-date" suppressHydrationWarning><b suppressHydrationWarning>{new Date(e.starts_at).getDate()}</b><small suppressHydrationWarning>{new Date(e.starts_at).toLocaleDateString('en-GB', { month: 'short' })}</small></span></span>
+      <span className="v4-row__lead"><span className="cv4-date" suppressHydrationWarning><b suppressHydrationWarning>{new Date(e.starts_at).getDate()}</b><small suppressHydrationWarning>{fmtDate(e.starts_at, 'month')}</small></span></span>
       <span className="v4-row__main"><b>{e.title}</b><small suppressHydrationWarning>{[day(e.starts_at), e.all_day ? 'all day' : time(e.starts_at), e.location].filter(Boolean).join(' · ')}</small></span>
     </Link>
   )

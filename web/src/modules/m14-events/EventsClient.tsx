@@ -8,7 +8,7 @@ import { parseCircleParam } from '@/core/components/v4/CircleFilter'
 import type { CircleSlug } from '@/core/lib/circles'
 import type { BoardTask, CalendarEvent, CalendarFeed, EventKind, EventRsvp, EventsView, LinkOption, PersonLite, RsvpStatus } from './types'
 import { boardTaskEvent } from './lib/board-tasks'
-import { addDays, isPast, startOfDay } from './lib/calendar'
+import { addDays, communityPlace, isPast, startOfDay, viewerClockDiffers, wall, wallNow } from './lib/calendar'
 import { canCreateKind, canEditEvent, EVENT_KINDS } from './lib/permissions'
 import { isFullMember } from '@/core/lib/roles'
 import { EVENT_SELECT, toEvent } from './lib/queries'
@@ -75,17 +75,20 @@ export default function EventsClient({
     if (!phone && view === 'agenda') setView(seeAll ? 'list' : 'week')
   }, [phone, view, seeAll])
 
-  // Dates depend on the viewer's time zone, so the calendar renders after mount
+  // The calendar shows the community's time; it renders after mount (the server renders in UTC)
   const [now, setNow] = useState<Date | null>(null)
   const [anchor, setAnchor] = useState<Date | null>(null)
+  // Someone whose clock differs (a guest abroad) is told whose time the calendar shows
+  const [otherClock, setOtherClock] = useState(false)
   useEffect(() => {
-    const n = new Date()
+    const n = wallNow()
     setNow(n)
+    setOtherClock(viewerClockDiffers())
     const linked = initialEventId ? initialEvents.find(e => e.id === initialEventId) : null
-    setAnchor(startOfDay(linked ? new Date(linked.starts_at) : n))
+    setAnchor(startOfDay(linked ? wall(linked.starts_at) : n))
   }, [initialEventId, initialEvents])
 
-  // Board tasks become calendar items in the browser (their dates and times are local)
+  // Board tasks become calendar items in the browser
   const taskEvents = useMemo(() => (now ? boardTasks.map(boardTaskEvent) : []), [boardTasks, now])
   const shown = useMemo(() => [...events, ...taskEvents], [events, taskEvents])
   // A board task opens on the board; everything else opens the event pop-up
@@ -164,7 +167,7 @@ export default function EventsClient({
     setForm(null)
     setKinds(list => (list.includes(saved.kind) ? list : [...list, saved.kind]))
     if (saved.category) setHiddenCategories(list => list.filter(c => c !== saved.category))
-    setAnchor(startOfDay(new Date(saved.starts_at)))
+    setAnchor(startOfDay(wall(saved.starts_at)))
     setOpenId(saved.id)
     setToast('Event posted')
     push({ action: 'saved', eventId: saved.id }).then(r => setToast(googleNote(r, 'Event posted')))
@@ -241,7 +244,7 @@ export default function EventsClient({
             <PageHeader
               eyebrow="Community"
               title="Calendar"
-              subtitle="What’s on, and what you can join"
+              subtitle={otherClock ? `What’s on, and what you can join. Times are ${communityPlace()} time.` : 'What’s on, and what you can join'}
               actions={(initialFeeds || (canAddFromPhoto && userId) || userId) ? <>
                 {initialFeeds && <Button variant="secondary" icon="link" className="evr-tool" aria-label="Linked calendars" onClick={() => setShowFeeds(true)}>Linked calendars{initialFeeds.length > 0 ? ` · ${initialFeeds.length}` : ''}</Button>}
                 {canAddFromPhoto && userId && <Button variant="secondary" icon="camera" className="evr-tool" aria-label="Add from a photo" onClick={() => setShowPhoto(true)}>Add from a photo</Button>}
@@ -323,7 +326,7 @@ export default function EventsClient({
             setEvents(list => [...list, ...added])
             setKinds(list => [...new Set([...list, ...added.map(e => e.kind)])])
             setShowPhoto(false)
-            if (added[0]) setAnchor(startOfDay(new Date(added[0].starts_at)))
+            if (added[0]) setAnchor(startOfDay(wall(added[0].starts_at)))
             setView('week')
             setToast(note)
           }}
