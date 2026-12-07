@@ -5,6 +5,25 @@ change behaviour); major = something communities must act on, with upgrade notes
 A community's history before v4.0.0 is in its own `instance/log.md`. The same notes
 are shown in the app at `/changelog` (`web/src/app/changelog/page.tsx`).
 
+## v4.175.0 — 2026-12-07 — Drag a stay's ends on the Bookings calendar; change dates from the side panel
+
+Oz, 7 Dec (Protopia): "make it so we can drag the booked boxes in the calendar view on /bookings longer and shorter
+to edit stays". Builds on "Change a paid stay's dates" (`stay_change_dates`, `POST /api/stays/admin/[id]/dates`).
+
+- **`CalendarBoard`** (Admin › Bookings › Calendar): a grip at each end of a booked stay's bar (Approved to On site,
+  admins only; not requests or room bookings with no stay). Dragging moves that end a night at a time; the line above
+  the grid shows the old and new dates while dragging. Letting go saves through `stay_change_dates`, so the same rules
+  apply: the room booking moves with the stay, a room already booked on those nights refuses it (the bar goes back and
+  the line says why), and someone on site can't arrive after today. After saving, **Undo** puts the old dates back.
+  Clicking a grip opens nothing; clicking the rest of the bar opens the side panel as before.
+- Grips show on hover, and always a little on touch screens (`touch-action: none`, so a drag doesn't scroll).
+- **Side panel** (`PersonPanel`, opened from a Calendar bar or a People row): Accommodation › Dates has **Change** for
+  admins on a booked stay (Oz, 7 Dec: "edit the date from the little side window"): the two days inline, the same route,
+  then the panel and the page read the stay again.
+- `SheetViews` passes each bar's stage. Styles in `m20-stays/sheets.css`.
+
+No migration (needs `20270125000000_stay_change_dates.sql` from the release before).
+
 ## v4.174.0 — 2026-12-07 — Change a paid stay's dates
 
 Oz, 7 Dec (Protopia): a guest left early and another wants to stay longer. Until now a stay's dates could change only

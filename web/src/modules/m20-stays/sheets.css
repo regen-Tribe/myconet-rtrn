@@ -155,3 +155,18 @@ span.sh-type { padding-right: 9px; background-image: none; cursor: default; }
 /* Type as a pill you click to change (QA, 29 Nov: a live list on every row was easy to change by accident) */
 button.sh-type--btn { padding-right: 9px; background-image: none; border: 0; }
 button.sh-type--btn:hover, button.sh-type--btn:focus-visible { box-shadow: inset 0 0 0 1px var(--ty-ink); outline: none; }
+
+/* Admins drag a booked stay's ends to change its dates (CalendarBoard): a grip at each end, a faint line on hover,
+   always a little visible on touch screens, where there's no hover */
+.mg .mg-bar--resize { position: relative; }
+.mg-grip { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize; touch-action: none; z-index: 1; }
+.mg-grip--l { left: 0; }
+.mg-grip--r { right: 0; }
+.mg-grip::after { content: ''; position: absolute; top: 5px; bottom: 5px; left: 4px; width: 2px; border-radius: 1px; background: currentColor; opacity: 0; transition: opacity .15s; }
+.mg-bar--resize:hover .mg-grip::after, .mg-bar--dragging .mg-grip::after { opacity: .45; }
+@media (hover: none) { .mg-grip { width: 16px; } .mg-grip::after { left: 7px; opacity: .3; } }
+.mg .mg-bar--dragging { box-shadow: 0 0 0 2px var(--st-dot, var(--ink-3)); z-index: 2; }
+.mg .mg-bar--saving { opacity: .6; }
+.mg-said { margin: 0; min-height: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: var(--ink-3); }
+.mg-said b { color: var(--ink); }
+.mg-said--bad { color: var(--red-ink, #a3321f); }
