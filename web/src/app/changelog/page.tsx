@@ -4,6 +4,12 @@ import { ChangelogView } from './ChangelogView'
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
   {
+    version: 'v4.174.0',
+    date: '2026-12-07',
+    title: 'Change a paid stay\'s dates',
+    items: ['Admins can change a stay\'s dates after it\'s paid, even while the guest is on site (Admin › Stays › a stay › Accommodation › Change dates). The room booking moves with them; if the room is already booked on those nights, it says so.'],
+  },
+  {
     version: 'v4.173.1',
     date: '2026-12-07',
     title: 'Database types know profile_details()',
