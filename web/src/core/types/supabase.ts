@@ -3477,6 +3477,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      stay_change_dates: {
+        Args: { p_check_in: string; p_check_out: string; p_stay: string }
+        Returns: undefined
+      }
       stay_confirm: {
         Args: {
           p_balance_link?: string | null

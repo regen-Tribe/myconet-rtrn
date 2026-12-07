@@ -425,6 +425,7 @@ function RoomEditor({ d, busy, run, open, setOpen }: { d: StayDetail; busy: stri
   const [item, setItem] = useState(s.item_id ?? '')
   const [inD, setIn] = useState(s.check_in ?? '')
   const [outD, setOut] = useState(s.check_out ?? '')
+  if (PAID_ON.includes(s.stage)) return <DatesEditor d={d} busy={busy} run={run} open={open} setOpen={setOpen} />
   if (!['new', 'talking', 'call_booked', 'waiting_list', 'confirmed'].includes(s.stage)) return null
   if (!open) return <Button size="sm" variant="quiet" onClick={() => setOpen(true)}>Change room or dates</Button>
   return (
@@ -439,6 +440,39 @@ function RoomEditor({ d, busy, run, open, setOpen }: { d: StayDetail; busy: stri
           return r
         })}>Save</Button>
         <Button size="sm" variant="quiet" onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
+    </div>
+  )
+}
+
+/* Admins, once the stay is paid for (through On site): new dates, the room booking moving with them (stay_change_dates).
+   Someone left early or stays longer (Protopia, 7 Dec). The room stays the same; the total too, until it's changed in
+   Deal and payment */
+const PAID_ON: string[] = ['deposit_paid', 'fully_paid', 'arriving', 'on_site']
+
+function DatesEditor({ d, busy, run, open, setOpen }: { d: StayDetail; busy: string; run: Run; open: boolean; setOpen: (v: boolean) => void }) {
+  const s = d.stay
+  const [inD, setIn] = useState(s.check_in ?? '')
+  const [outD, setOut] = useState(s.check_out ?? '')
+  if (!open) return <Button size="sm" variant="quiet" icon="calendar" onClick={() => setOpen(true)}>Change dates</Button>
+  const onSite = s.stage === 'on_site'
+  const same = inD === (s.check_in ?? '') && outD === (s.check_out ?? '')
+  const n = inD && outD && inD < outD ? nights(inD, outD) : null
+  const before = nights(s.check_in, s.check_out)
+  return (
+    <div className="sty-form">
+      <label>Arrives<input className="v4-input" type="date" value={inD} max={onSite ? today() : undefined} onChange={e => setIn(e.target.value)} /></label>
+      <label>Leaves<input className="v4-input" type="date" value={outD} min={inD || undefined} onChange={e => setOut(e.target.value)} /></label>
+      <p className="sty-quiet sty-wide">
+        {n && before && n !== before ? `${n} nights instead of ${before}. ` : ''}
+        The room booking moves with the dates. The total stays {s.total_amount != null ? money(s.total_amount, s.currency) : 'as it is'}: change it in Deal and payment if it should. No email goes to the guest.
+        {onSite && outD && outD < today() ? ' They left already, so the stay moves to Departed.' : ''}
+      </p>
+      <div className="sty-row">
+        <Button size="sm" disabled={!!busy || !inD || !outD || inD >= outD || same} onClick={() => run('room', () => fetch(`/api/stays/admin/${s.id}/dates`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ checkIn: inD, checkOut: outD }),
+        }))}>{busy === 'room' ? 'Saving…' : 'Save the dates'}</Button>
+        <Button size="sm" variant="quiet" onClick={() => { setIn(s.check_in ?? ''); setOut(s.check_out ?? ''); setOpen(false) }}>Cancel</Button>
       </div>
     </div>
   )
