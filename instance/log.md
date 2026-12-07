@@ -2,6 +2,11 @@
 
 ---
 
+## 2026-12-07 — Core v4.170.1 → v4.173.1 (PR #120, merged by hand; deployed 3665962f)
+- Sonia's v4.170.1–v4.173.1: phone fixes, one date format and shared helpers, generated database types, the biggest files in parts, Edit profile in sections, the calendar in the community's time, **decision #71 in the database**.
+- Merged by hand: v4.171.0 changes `.github/workflows/lint.yml`, which the Core update token can't push (Oscar's `gh` login now has the workflow scope).
+- **Migration** `newcomer_profile_details` applied via the Supabase MCP and verified **before** the deploy (rolled-back test: an explorer gets only their own city and is refused the column; an admin gets all 16; visitors still read the 16 public profiles). An earlier attempt the same night failed (the MCP had lost its sign-in) while a deploy sent alongside went out for ~2–3 min; it was rolled back to v4.170.0 (916299ad) until now.
+
 ## 2026-12-06 — Core v4.167.1 → v4.170.0 (PR #119; deployed 916299ad): Sonia's old-look cleanup and stays work
 - Sonia's v4.167.1–v4.170.0: the old-look cleanup in 8 parts (v4 + design review is the only look; `"design"`/`"designReview"` in config are no longer read), circle roles/responsibilities/guides, stays fixes and steps, Roles & guides. No migrations.
 - `npm install` before the build. The pre-deploy check stopped once on `web/next-env.d.ts` (Next.js 16.5 adds a line on every build; reset it, then deployed). Live: v4.170.0, main pages 200, no error screens, security headers present.
