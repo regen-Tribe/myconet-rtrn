@@ -22,7 +22,7 @@ import { fmtDate } from '@/core/lib/format'
 export interface LooseBooking { id: string; item_id: string; starts_at: string; ends_at: string; status: string; name: string }
 
 type Kind = 'booked' | 'hold' | 'request'
-interface Seg { key: string; itemId: string; from: string; to: string; kind: Kind; name: string; href: string | null; title: string; status: Status; stayId: string | null; rowKey: string | null }
+interface Seg { key: string; itemId: string; from: string; to: string; kind: Kind; name: string; href: string | null; title: string; status: Status; stayId: string | null; rowKey: string | null; stage: StayRow['stage'] | null }
 
 const kindOf = (s: StayRow): Kind | null =>
   s.stage === 'confirmed' ? 'hold' : [...BOOKED, 'left'].includes(s.stage) ? 'booked' : [...EARLY, 'waiting_list'].includes(s.stage) ? 'request' : null
@@ -45,10 +45,10 @@ function segments(data: StaysData, peopleOf: Map<string, StayPersonRow[]>, loose
     // The same key contacts-server gives the person, so a bar opens their row in the side panel
     const rowKey = booker ? booker.profile_id ?? (booker.email ? `e:${booker.email}` : `p:${booker.id}`) : null
     const status = statusOf(s.stage, s.closed_as, s.booked_before)
-    segs.push({ key: s.id, itemId: s.item_id, from: s.check_in, to: s.check_out, kind: k, name, href: `/admin/stays/${s.id}`, title: `${name} · ${s.ref} · ${dates(s.check_in, s.check_out)} · ${STATUS_LABEL[status]}`, status, stayId: s.id, rowKey })
+    segs.push({ key: s.id, itemId: s.item_id, from: s.check_in, to: s.check_out, kind: k, name, href: `/admin/stays/${s.id}`, title: `${name} · ${s.ref} · ${dates(s.check_in, s.check_out)} · ${STATUS_LABEL[status]}`, status, stayId: s.id, rowKey, stage: s.stage })
   }
   for (const b of loose) {
-    segs.push({ key: b.id, itemId: b.item_id, from: b.starts_at.slice(0, 10), to: b.ends_at.slice(0, 10), kind: b.status === 'pending' ? 'request' : 'booked', name: b.name, href: null, title: `${b.name} · ${dates(b.starts_at.slice(0, 10), b.ends_at.slice(0, 10))} · a room booking with no stay yet`, status: b.status === 'pending' ? 'new' : 'fully_paid', stayId: null, rowKey: null })
+    segs.push({ key: b.id, itemId: b.item_id, from: b.starts_at.slice(0, 10), to: b.ends_at.slice(0, 10), kind: b.status === 'pending' ? 'request' : 'booked', name: b.name, href: null, title: `${b.name} · ${dates(b.starts_at.slice(0, 10), b.ends_at.slice(0, 10))} · a room booking with no stay yet`, status: b.status === 'pending' ? 'new' : 'fully_paid', stayId: null, rowKey: null, stage: null })
   }
   return segs
 }
@@ -87,7 +87,7 @@ export function MonthGrid({ data, peopleOf, loose, month, today, rows, ctx }: {
   return (
     <CalendarBoard month={month} monthLabel={monthName(month)} rangeLabel={`${monthName(month).split(' ')[0]} to ${monthName(third)}`} prev={prevMonth(month)} next={nextMonth(month)} prevLabel={monthName(prevMonth(month)).split(' ')[0]} nextLabel={monthName(nextMonth(month)).split(' ')[0]}
       days={days} today={today} rooms={rooms} groups={ROOM_GROUPS}
-      segs={all.map(x => ({ key: x.key, itemId: x.itemId, from: x.from, to: x.to, request: x.kind === 'request', name: x.name, title: x.title, status: x.status, stayId: x.stayId, rowKey: x.rowKey }))}
+      segs={all.map(x => ({ key: x.key, itemId: x.itemId, from: x.from, to: x.to, request: x.kind === 'request', name: x.name, title: x.title, status: x.status, stayId: x.stayId, rowKey: x.rowKey, stage: x.stage }))}
       losing={losing.map(x => ({ key: x.key, name: x.name, dates: dates(x.from, x.to), room: roomName.get(x.itemId) ?? '', stayId: x.stayId }))}
       rows={rows.filter(r => keys.has(r.key))} ctx={ctx} />
   )

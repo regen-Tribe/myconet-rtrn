@@ -4,11 +4,14 @@
  * Bookings' Calendar, made clear (Sonia, 28 Nov: "the bookings - the way it is organized doesn't really make sense to
  * me with the filtering"): one simple filter row (month arrows · room type · Show requests · a legend in the status
  * colours), then a month with one row per bed, grouped by kind of room with free beds per night, bars in their
- * status's colour. A bar opens the person in the same side panel as People.
+ * status's colour. A bar opens the person in the same side panel as People. Admins drag a booked stay's ends to change
+ * its dates (Oz, 7 Dec): the stay and its room booking move together (stay_change_dates), with Undo.
  */
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { STATUS_LABEL, STATUSES, type Status } from '../lib/stages'
+import { addDays, dates } from '../lib/show'
+import { STATUS_LABEL, STATUSES, type Stage, type Status } from '../lib/stages'
 import type { ContactRow } from './contacts-server'
 import type { Ctx } from './ContactsTable'
 import { PersonPanel } from './PersonPanel'
@@ -17,7 +20,25 @@ import '../sheets.css'
 import '../status.css'
 import { fmtDate } from '@/core/lib/format'
 
-export interface CalSeg { key: string; itemId: string; from: string; to: string; request: boolean; name: string; title: string; status: Status; stayId: string | null; rowKey: string | null }
+export interface CalSeg { key: string; itemId: string; from: string; to: string; request: boolean; name: string; title: string; status: Status; stayId: string | null; rowKey: string | null; stage: Stage | null }
+
+/** The stays whose ends an admin can drag: booked, from Approved to On site (what stay_change_dates takes) */
+const RESIZABLE: Stage[] = ['confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site']
+type Span = { from: string; to: string }
+type Drag = { key: string; edge: 'from' | 'to'; x0: number; cell: number; delta: number }
+type Said = { tone: 'good' | 'bad'; text: string; undo?: { x: CalSeg; back: Span } }
+
+/** A bar's nights with one end moved by `delta` days: at least one night, and someone on site can't arrive after today */
+function shifted(x: CalSeg, edge: 'from' | 'to', delta: number, today: string): Span {
+  if (edge === 'to') {
+    const to = addDays(x.to, delta)
+    return { from: x.from, to: to <= x.from ? addDays(x.from, 1) : to }
+  }
+  let from = addDays(x.from, delta)
+  if (x.stage === 'on_site' && from > today) from = today
+  if (from >= x.to) from = addDays(x.to, -1)
+  return { from, to: x.to }
+}
 
 /**
  * A bar that started before the dates on screen keeps its name in view (the name is sticky at the left edge, CSS);
@@ -59,6 +80,58 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
   const free = (list: { id: string }[], n: string, withRequests: boolean) =>
     list.filter(r => !segs.some(x => x.itemId === r.id && on(x, n) && (withRequests || !x.request))).length
   const row = open ? rows.find(r => r.key === open.key) ?? null : null
+
+  // ── Dragging a stay's ends (admins) ──
+  const router = useRouter()
+  const [drag, setDrag] = useState<Drag | null>(null)
+  // The bar where it was dropped, until the page's new data arrives
+  const [moved, setMoved] = useState<(Span & { key: string }) | null>(null)
+  const [said, setSaid] = useState<Said | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [seenSegs, setSeenSegs] = useState(segs)
+  if (segs !== seenSegs) { setSeenSegs(segs); setMoved(null) }
+  const resizable = (x: CalSeg) => ctx.access.admin && !x.request && !!x.stayId && !!x.stage && RESIZABLE.includes(x.stage)
+  const spanOf = (x: CalSeg): Span =>
+    moved?.key === x.key ? moved : drag?.key === x.key && drag.delta ? shifted(x, drag.edge, drag.delta, today) : { from: x.from, to: x.to }
+  async function save(x: CalSeg, next: Span, back: Span, undoing = false) {
+    setSaving(true); setMoved({ key: x.key, ...next }); setSaid(null)
+    try {
+      const r = await fetch(`/api/stays/admin/${x.stayId}/dates`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ checkIn: next.from, checkOut: next.to }),
+      })
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `Failed (${r.status})`)
+      setSaid({ tone: 'good', text: `${x.name}: ${dates(back.from, back.to)} → ${dates(next.from, next.to)}${undoing ? ' (undone)' : ''}`,
+        undo: undoing ? undefined : { x: { ...x, ...next }, back } })
+      router.refresh()
+    } catch (e) {
+      setMoved(null)
+      setSaid({ tone: 'bad', text: `${x.name}: ${e instanceof Error ? e.message : String(e)}` })
+    } finally {
+      setSaving(false)
+    }
+  }
+  const grab = (x: CalSeg, edge: 'from' | 'to') => (e: React.PointerEvent<HTMLSpanElement>) => {
+    if (e.button !== 0 || saving) return
+    e.preventDefault(); e.stopPropagation()
+    const cell = scroller.current?.querySelector<HTMLElement>('.mg-row--head .mg-day')?.getBoundingClientRect().width || 32
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setSaid(null)
+    setDrag({ key: x.key, edge, x0: e.clientX, cell, delta: 0 })
+  }
+  const pull = (e: React.PointerEvent) => {
+    if (!drag) return
+    const delta = Math.round((e.clientX - drag.x0) / drag.cell)
+    if (delta !== drag.delta) setDrag({ ...drag, delta })
+  }
+  const drop = (x: CalSeg) => (e: React.PointerEvent) => {
+    if (!drag) return
+    e.stopPropagation()
+    const next = drag.delta ? shifted(x, drag.edge, drag.delta, today) : null
+    setDrag(null)
+    if (next && (next.from !== x.from || next.to !== x.to)) void save(x, next, { from: x.from, to: x.to })
+  }
+  const draggingSeg = drag?.delta ? segs.find(x => x.key === drag.key) : undefined
+  const preview = draggingSeg && drag ? shifted(draggingSeg, drag.edge, drag.delta, today) : null
   // The grid spans three months and scrolls sideways. On every month change it opens on today (a day back, to see who
   // just arrived) when today is in it, else on the 1st: the arrows keep the page mounted, so the old sideways position
   // would otherwise stay (December opened on 28 Dec)
@@ -107,6 +180,14 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
           {requests && segs.some(x => x.request) && <span><i className="mg-key mg-key--request" aria-hidden="true" />?Name: a request, holds nothing</span>}
         </span>
       </div>
+      {ctx.access.admin && segs.some(resizable) && (
+        <p className={`mg-said${said?.tone === 'bad' && !preview ? ' mg-said--bad' : ''}`} role="status" aria-live="polite">
+          {preview && draggingSeg ? <>{draggingSeg.name}: {dates(draggingSeg.from, draggingSeg.to)} → <b>{dates(preview.from, preview.to)}</b>. Let go to save.</>
+            : saving ? 'Saving…'
+            : said ? <>{said.text}{said.undo && <button type="button" className="ct-chip" onClick={() => { const u = said.undo!; void save(u.x, u.back, { from: u.x.from, to: u.x.to }, true) }}>Undo</button>}</>
+            : 'Drag either end of a booked stay to change its dates. The room booking moves with it.'}
+        </p>
+      )}
 
       <div className="sh-scroll" ref={scroller} onScroll={e => fitNames(e.currentTarget)} tabIndex={0} aria-label={`Beds night by night, ${rangeLabel}; scroll sideways for more dates`}>
         <div className="mg-grid" style={{ ['--days' as string]: days.length }}>
@@ -137,11 +218,23 @@ export function CalendarBoard({ monthLabel, rangeLabel, prev, next, prevLabel, n
                         <span>{bedLabel(r.name)}{lines > 1 && <small>{shared ? 'Shared' : `${lines} lines`}</small>}</span>
                       </span>
                       {placed.map(({ x, lane }) => {
-                        const a = col(x.from), b = Math.max(a + 1, col(x.to))
-                        const cls = `mg-bar ${stc(x.status)}${x.request ? ' mg-bar--ask' : ''}${x.from < first ? ' cut-l' : ''}${col(x.to) >= days.length && x.to > days[days.length - 1] ? ' cut-r' : ''}`
+                        const { from, to } = spanOf(x)
+                        const a = col(from), b = Math.max(a + 1, col(to))
+                        const cutL = from < first, cutR = col(to) >= days.length && to > days[days.length - 1]
+                        const canDrag = resizable(x)
+                        const cls = `mg-bar ${stc(x.status)}${x.request ? ' mg-bar--ask' : ''}${cutL ? ' cut-l' : ''}${cutR ? ' cut-r' : ''}${canDrag ? ' mg-bar--resize' : ''}${drag?.key === x.key ? ' mg-bar--dragging' : ''}${saving && moved?.key === x.key ? ' mg-bar--saving' : ''}`
                         const style = { gridColumn: `${a + 2} / ${b + 2}`, gridRow: lane + 1 }
+                        // A grip at each end on screen: dragging it moves that day; a click on it opens nothing
+                        const grip = (edge: 'from' | 'to') => (
+                          <span className={`mg-grip mg-grip--${edge === 'from' ? 'l' : 'r'}`} aria-hidden="true"
+                            title={edge === 'from' ? 'Drag to change the arrival day' : 'Drag to change the leaving day'}
+                            onPointerDown={grab(x, edge)} onPointerMove={pull} onPointerUp={drop(x)} onPointerCancel={() => setDrag(null)}
+                            onClick={e => { e.preventDefault(); e.stopPropagation() }} />
+                        )
                         // The name stays in view at the left edge when the bar starts before the dates on screen
-                        const label = <span className="mg-name">{x.request ? '?' : ''}{x.name}</span>
+                        // (the grip being dragged stays, even past the dates on screen, or it would lose the pointer)
+                        const held = (edge: 'from' | 'to') => drag?.key === x.key && drag.edge === edge
+                        const label = <>{canDrag && (!cutL || held('from')) && grip('from')}<span className="mg-name">{x.request ? '?' : ''}{x.name}</span>{canDrag && (!cutR || held('to')) && grip('to')}</>
                         if (x.rowKey && rows.some(rr => rr.key === x.rowKey)) return <button key={x.key} type="button" className={cls} style={style} title={x.title} onClick={() => setOpen({ key: x.rowKey!, stayId: x.stayId })}>{label}</button>
                         return x.stayId ? <Link key={x.key} href={`/admin/stays/${x.stayId}`} className={cls} style={style} title={x.title}>{label}</Link> : <span key={x.key} className={cls} style={style} title={x.title}>{label}</span>
                       })}

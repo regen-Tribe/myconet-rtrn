@@ -4,6 +4,12 @@ import { ChangelogView } from './ChangelogView'
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
   {
+    version: 'v4.175.0',
+    date: '2026-12-07',
+    title: 'Drag a stay\'s ends on the Bookings calendar; change dates from the side panel',
+    items: ['On Admin › Bookings, admins can drag either end of a booked stay to change its dates. The room booking moves with it, and Undo puts it back.', 'The side panel that opens when you click a booking (or a person in People) has Change next to the dates.'],
+  },
+  {
     version: 'v4.174.0',
     date: '2026-12-07',
     title: 'Change a paid stay\'s dates',

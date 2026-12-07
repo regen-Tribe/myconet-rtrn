@@ -15,7 +15,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Icon, Result } from '@/core/components/v4'
 import { createClient } from '@/core/lib/supabase/client'
 import { linkStatus } from './link-status'
-import { COMMUNITY_TZ, dates, dayAt, dayY, fullName, money, sourceLabel, telLink, waHello, whatsappLink } from '../lib/show'
+import { COMMUNITY_TZ, dates, dayAt, dayY, fullName, money, sourceLabel, telLink, todayKey, waHello, whatsappLink } from '../lib/show'
 import { showPhone } from '../book/PhoneField'
 import { nights } from '../lib/deal'
 import { moneyElsewhere, stayMoney, type StayMoney } from '../lib/money'
@@ -88,7 +88,7 @@ export function PersonPanel({ r, ctx, stayId, decide = false, onClose }: { r: Co
           {s && <PanelClash d={d || null} rowClash={s.clash} />}
           {/* The stay page's sections, in its order: About them · Contact · Accommodation · Work-trade · Deal and
               payment · Next step (with the actions) · then Where they are and the Log */}
-          {s && d ? <StaySections d={d} r={r} me={ctx.access.me} actions={actions} /> : s ? <Facts r={r} loading={d === null} actions={actions} /> : (
+          {s && d ? <StaySections d={d} r={r} me={ctx.access.me} actions={actions} canEditDates={ctx.access.admin} onDone={() => setSeen(n => n + 1)} /> : s ? <Facts r={r} loading={d === null} actions={actions} /> : (
             <Sec icon="chat" title="Contact">
               <dt>Email</dt><dd>{r.email ?? <span className="sty-quiet">No email</span>}</dd>
               <dt>Phone</dt><dd>{(r.phone && showPhone(r.phone)) || <span className="sty-quiet">No number</span>}</dd>
@@ -242,7 +242,55 @@ function Presence({ r }: { r: ContactRow }) {
 }
 
 /** The stay page's sections, compact, with its labels: a heading and a short list each (the stay page has the long forms) */
-function StaySections({ d, r, me, actions }: { d: StayDetail; r: ContactRow; me?: string | null; actions: React.ReactNode }) {
+/** The stays whose dates an admin can change from here: booked, from Approved to On site (stay_change_dates) */
+const DATES_MOVE = ['confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site']
+
+/** Accommodation › Dates, with Change for admins (Oz, 7 Dec: "edit the date from the little side window"): the stay and its
+ *  room booking move together, as on the stay page and by dragging a bar on the Calendar */
+function PanelDates({ stay, n, canEdit, onDone }: { stay: StayDetail['stay']; n: number | null; canEdit: boolean; onDone: () => void }) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [inD, setIn] = useState('')
+  const [outD, setOut] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const line = <>{dates(stay.check_in, stay.check_out)}{n ? ` · ${n} nights` : ''}</>
+  if (!canEdit || !DATES_MOVE.includes(stay.stage)) return line
+  if (!open) return <>{line} <button type="button" className="pp-edit" onClick={() => { setIn(stay.check_in ?? ''); setOut(stay.check_out ?? ''); setError(''); setOpen(true) }}>Change</button></>
+  const onSite = stay.stage === 'on_site'
+  const today = todayKey(COMMUNITY_TZ)
+  const after = inD && outD && inD < outD ? nights(inD, outD) : null
+  async function save() {
+    setBusy(true); setError('')
+    try {
+      const res = await fetch(`/api/stays/admin/${stay.id}/dates`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ checkIn: inD, checkOut: outD }),
+      })
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `Failed (${res.status})`)
+      setOpen(false)
+      onDone()
+      router.refresh()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="pp-dates">
+      <label>Arrives<input className="v4-input" type="date" value={inD} max={onSite ? today : undefined} onChange={e => setIn(e.target.value)} /></label>
+      <label>Leaves<input className="v4-input" type="date" value={outD} min={inD || undefined} onChange={e => setOut(e.target.value)} /></label>
+      <p className="sty-quiet">{after && n && after !== n ? `${after} nights instead of ${n}. ` : ''}The room booking moves with them; the total stays as it is.{onSite && outD && outD < today ? ' They left already: Departed.' : ''}</p>
+      {error && <p className="sty-error" role="alert">{error}</p>}
+      <span className="pp-dates__row">
+        <button type="button" className="v4-btn v4-btn--primary v4-btn--sm" disabled={busy || !inD || !outD || inD >= outD || (inD === stay.check_in && outD === stay.check_out)} onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" className="v4-btn v4-btn--quiet v4-btn--sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
+      </span>
+    </div>
+  )
+}
+
+function StaySections({ d, r, me, actions, canEditDates = false, onDone = () => {} }: { d: StayDetail; r: ContactRow; me?: string | null; actions: React.ReactNode; canEditDates?: boolean; onDone?: () => void }) {
   const { stay } = d
   const a = stay.answers ?? {}
   const booker = d.people.find(p => p.is_booker) ?? d.people[0]
@@ -274,7 +322,7 @@ function StaySections({ d, r, me, actions }: { d: StayDetail; r: ContactRow; me?
       </Sec>
       <Sec icon="bed" title="Accommodation">
         <dt>Room</dt><dd>{room ?? (stay.nothing_free ? 'Nothing they wanted was available' : 'No room yet')}{room && r.sheet?.roomType && r.sheet.roomType !== room ? quiet(` · ${r.sheet.roomType}`) : null}{stay.wish ? quiet(` · they'd like: ${stay.wish}`) : null}</dd>
-        <dt>Dates</dt><dd>{dates(stay.check_in, stay.check_out)}{n ? ` · ${n} nights` : ''}</dd>
+        <dt>Dates</dt><dd><PanelDates stay={stay} n={n} canEdit={canEditDates} onDone={onDone} /></dd>
         <dt>Who&apos;s coming</dt><dd>{d.people.map(p => `${fullName(p)}${p.is_child ? ` (${p.age})` : ''}`).join(', ')}</dd>
         {stay.hold_until && stay.stage === 'confirmed' && <><dt>Held until</dt><dd>{dayAt(stay.hold_until)}</dd></>}
       </Sec>
