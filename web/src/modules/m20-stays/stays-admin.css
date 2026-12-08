@@ -212,3 +212,9 @@ button.cg-open { background: none; border: 0; padding: 0; margin: 0; font: inher
 /* On a phone More is the last button, near the right edge: its menu opens leftwards so it stays on screen */
 /* On a phone the menu spans the actions row, so a long status line (Not arrived yet …) never runs off the screen */
 @media (max-width: 639px) { .sty-actions { position: relative; } .sty-more { position: static; } .sty-more__menu { left: 0; right: 0; min-width: 0; } .sty-more__menu .v4-select { width: 100%; min-width: 0; } }
+
+/* They ask for other dates (StayPage › AskedDatesCard): first in the main column, until it's answered */
+.sty-asked { border: 2px solid var(--yellow, #ffe08a); }
+.sty-asked .sty-dl { margin-bottom: 6px; }
+.sty-asked .sty-tick { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 14px; cursor: pointer; }
+.sty-asked .sty-tick input { width: 18px; height: 18px; }

@@ -121,7 +121,7 @@ function staysPublic(sr) {
       version: String(sr.agreements?.version ?? ''), url: sr.agreements?.url ?? '', title: sr.agreements?.title ?? 'Community Agreements',
       note: sr.agreements?.note ?? '', stayNote: sr.agreements?.stayNote ?? '',
     },
-    food: { perDay: Number(sr.food?.perDay ?? 0), fromHours: Number(sr.food?.fromHours ?? 20), fromNights: Number(sr.food?.fromNights ?? 0), everyHours: Number(sr.food?.everyHours ?? 0), offPerMonth: Number(sr.food?.offPerMonth ?? 0) },
+    food: { perDay: Number(sr.food?.perDay ?? 0), fromHours: Number(sr.food?.fromHours ?? 20), fromNights: Number(sr.food?.fromNights ?? 0), everyHours: Number(sr.food?.everyHours ?? 0), offPerMonth: Number(sr.food?.offPerMonth ?? 0), inPrice: sr.food?.inPrice === true },
     apprentice: {
       perMonth: Number(sr.apprentice?.perMonth ?? 0), url: typeof sr.apprentice?.url === 'string' ? sr.apprentice.url : '',
       // The program's own application in the booking (lib/config.ts): its facts, shown on the screen about it

@@ -2,8 +2,8 @@
 
 /**
  * Bookings › Arriving & leaving, drawn (the data is ComingGoing's dayRows). A name opens the person's side panel, as a
- * Calendar bar does; **Arrived** moves a stay that has started to On site, and the stay's log records it (the stage
- * trigger writes who and when). It's one tap on a phone, so it can be undone for a few seconds (back to the status it
+ * Calendar bar does; **Arrived** moves a stay that has started to On site, or confirms one the daily job moved there
+ * (Arrived?, decision #157), through public.stay_arrived, which logs it. It's one tap on a phone, so it can be undone for a few seconds (back to the status it
  * had); later, the stay page's More has "Not arrived yet". Only admins see it: the database lets only them move a
  * booked stay (private.stays_guard).
  */
@@ -30,8 +30,8 @@ function Row({ r, leaver, today, canOpen, canMove, onOpen, onArrived, busy, me }
 }) {
   const wa = r.noWhatsapp ? telLink(r.phone) : whatsappLink(r.phone, waHello({ guest: r.name.split(' ')[0], me }))
   const when = r.late ? 'Due' : r.date === today ? 'Today' : r.date === addDays(today, 1) ? 'Tomorrow' : weekday(r.date)
-  // Arrived: on or after the arrival day, while the stay isn't On site yet
-  const canArrive = canMove && !leaver && r.date <= today && r.stage !== 'on_site' && r.stage !== 'left'
+  // Arrived: on or after the arrival day, while the stay isn't On site yet, or is On site unconfirmed (Arrived?)
+  const canArrive = canMove && !leaver && r.date <= today && (r.stage !== 'on_site' || !!r.toConfirm) && r.stage !== 'left'
   return (
     <li className={`cg-row${r.late ? ' cg-row--late' : ''}`}>
       <span className="cg-day"><small>{when}</small><b>{day(r.date)}</b></span>
@@ -43,7 +43,7 @@ function Row({ r, leaver, today, canOpen, canMove, onOpen, onArrived, busy, me }
           {r.late && <><b>Not marked arrived yet</b> · </>}
           {r.time && <><b>Arrives {r.time}</b> · </>}
           {[r.room ?? 'No room', r.nights ? `${r.nights} ${r.nights === 1 ? 'night' : 'nights'}` : null].filter(Boolean).join(' · ')}
-          {!leaver && r.stage === 'on_site' && <> · <b>On site</b></>}
+          {!leaver && r.stage === 'on_site' && <> · <b>{r.toConfirm ? 'Arrived? Not confirmed yet' : 'On site'}</b></>}
         </small>
         {(r.due || r.turnover !== undefined || r.stillShared || r.alsoOn || r.food.length > 0) && (
           <span className="cg-tags">
@@ -86,7 +86,7 @@ export function ComingGoingList({ rows, ready, today, people, ctx }: {
   const [error, setError] = useState('')
   const [done, setDone] = useState('')
   // The last Arrived, while it can still be undone: the stay and the status it had
-  const [undo, setUndo] = useState<{ stayId: string; name: string; from: Stage } | null>(null)
+  const [undo, setUndo] = useState<{ stayId: string; name: string; from: Stage; confirmOnly: boolean } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const byKey = new Map(people.map(p => [p.key, p]))
@@ -94,13 +94,13 @@ export function ComingGoingList({ rows, ready, today, people, ctx }: {
 
   async function arrived(r: DayRow) {
     setBusy(r.stayId); setError(''); setDone('')
-    // The stage trigger writes the change in the stay's log, with who did it
-    const { error: e } = await createClient().from('stays').update({ stage: 'on_site' }).eq('id', r.stayId)
+    // One database function for the screens and the agent: it moves the stay On site (or confirms it there) and logs who
+    const { error: e } = await createClient().rpc('stay_arrived', { p_stay: r.stayId })
     setBusy('')
     if (e) return setError(`That didn't save: ${e.message}`)
     setDone(`${r.name}: On site`)
     if (timer.current) clearTimeout(timer.current)
-    setUndo({ stayId: r.stayId, name: r.name, from: r.stage })
+    setUndo({ stayId: r.stayId, name: r.name, from: r.stage, confirmOnly: r.stage === 'on_site' })
     timer.current = setTimeout(() => setUndo(null), UNDO_MS)
     router.refresh()
   }
@@ -110,8 +110,13 @@ export function ComingGoingList({ rows, ready, today, people, ctx }: {
     const u = undo
     if (timer.current) clearTimeout(timer.current)
     setUndo(null); setBusy(u.stayId); setError('')
-    // Back to the status it had; the log keeps both moves
-    const { error: e } = await createClient().from('stays').update({ stage: u.from }).eq('id', u.stayId).eq('stage', 'on_site')
+    // Back to the status it had (the trigger clears the confirmation), or, when it was already On site, back to Arrived?;
+    // the log keeps both
+    const db = createClient()
+    const { error: e } = u.confirmOnly
+      ? await db.from('stays').update({ arrived_at: null, arrived_by: null }).eq('id', u.stayId).eq('stage', 'on_site')
+      : await db.from('stays').update({ stage: u.from }).eq('id', u.stayId).eq('stage', 'on_site')
+    if (!e && u.confirmOnly) await db.from('stay_events').insert({ stay_id: u.stayId, kind: 'changed', body: 'Arrival not confirmed after all (Undo)' })
     setBusy('')
     if (e) return setError(`That didn't undo: ${e.message}`)
     setDone(`${u.name}: not arrived yet`)

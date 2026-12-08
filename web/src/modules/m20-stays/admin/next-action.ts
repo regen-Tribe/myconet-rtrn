@@ -2,17 +2,17 @@
  * Each person's one next action (Admin › Stays), shared by the rows (the primary button) and Today (the list of those
  * actions that are due now). Not a client file, so the server page can use it too.
  *
- * The order: Check payment ("I paid" or Wise saw money) · Reply on WhatsApp / by email (a new request) · Send the link
+ * The order: Check payment ("I paid" or Wise saw money) · Confirm arrival (Arrived?: the daily job moved them On site) · Answer the dates they asked for · Reply on WhatsApp / by email (a new request) · Send the link
  * again (sent 2+ days ago, not opened) · the late next step · Confirm (admins, Talking / Call booked / Waiting list
  * with a room and dates) · Send the Finish booking link (approved, not opened), else ask about the deposit · Remind about the balance · the next step set ·
  * Set a next step (an open request with none) · Open.
  */
-import { addDays } from '../lib/show'
+import { addDays, dates } from '../lib/show'
 import type { Stage } from '../lib/stages'
 import type { StayAccess } from '../lib/types'
 import type { ContactRow } from './contacts-server'
 
-export type ActionKey = 'wa' | 'call' | 'sms' | 'email' | 'meet' | 'note' | 'next' | 'stage' | 'confirm' | 'decline' | 'check' | 'link' | 'open'
+export type ActionKey = 'wa' | 'call' | 'sms' | 'email' | 'meet' | 'note' | 'next' | 'stage' | 'confirm' | 'decline' | 'check' | 'link' | 'arrived' | 'dates' | 'open'
 export interface NextAction {
   key: ActionKey
   label: string
@@ -31,6 +31,10 @@ export function nextAction(r: ContactRow, c: { access: StayAccess; today?: strin
   const by = (wa: string, call: string) => (r.noWhatsapp ? call : wa)
   if (!s) return r.email ? { key: 'email', label: 'Email', now: false } : { key: 'open', label: 'Open', now: false }
   if (r.toCheck) return c.access.admin ? { key: 'check', label: 'Check payment', now: true } : { key: 'open', label: 'See the payment', now: false }
+  // Their arrival day came and the daily job moved them On site: the team says they're really here (Sonia, 8 Dec)
+  if (s.status === 'arrived_unconfirmed' && c.access.admin) return { key: 'arrived', label: 'Confirm arrival', now: true }
+  // They asked for other dates on their private link (Change your dates): the nights aren't held, so answer today
+  if (s.askedDates && c.access.admin) return { key: 'dates', label: `Answer: ${dates(s.askedDates.checkIn, s.askedDates.checkOut)}`, now: true }
   // A lead (added by hand from a DM): keep the conversation going until there's a request
   if (s.stage === 'lead' && !r.nextStep) return r.phone ? { key: talk, label: by('Message on WhatsApp', 'Call or text'), now: false } : r.email ? { key: 'email', label: 'Email', now: false } : { key: 'next', label: 'Set a next step', now: false }
   if (s.stage === 'new') return r.phone ? { key: talk, label: by('Reply on WhatsApp', 'Call or text them'), now: true } : r.email ? { key: 'email', label: 'Reply by email', now: true } : { key: 'open', label: 'Open', now: true }
@@ -60,7 +64,7 @@ export function nextAction(r: ContactRow, c: { access: StayAccess; today?: strin
 }
 
 /** How soon an action matters, for Today's order */
-export const URGENCY: Record<ActionKey, number> = { check: 0, wa: 1, call: 1, sms: 1, email: 2, link: 3, confirm: 4, next: 5, meet: 6, note: 7, stage: 7, decline: 8, open: 9 }
+export const URGENCY: Record<ActionKey, number> = { check: 0, arrived: 1, dates: 1, wa: 1, call: 1, sms: 1, email: 2, link: 3, confirm: 4, next: 5, meet: 6, note: 7, stage: 7, decline: 8, open: 9 }
 
 /** Today: every row whose next action is due now, the most urgent first */
 export function todayRows(rows: ContactRow[], access: StayAccess, today: string): ContactRow[] {

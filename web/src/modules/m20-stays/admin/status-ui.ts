@@ -10,7 +10,7 @@ import type { ContactRow } from './contacts-server'
 export const PHASES: { key: string; label: string; statuses: Status[] }[] = [
   { key: 'asking', label: 'Asking', statuses: ['lead', 'new', 'talking', 'call_booked', 'waiting_list'] },
   { key: 'booked', label: 'Booked', statuses: ['confirmed', 'deposit_paid', 'fully_paid', 'booked_before', 'arriving'] },
-  { key: 'here', label: 'On site', statuses: ['on_site'] },
+  { key: 'here', label: 'On site', statuses: ['arrived_unconfirmed', 'on_site'] },
   { key: 'done', label: 'Done', statuses: ['left', 'not_coming', 'declined'] },
 ]
 
@@ -23,7 +23,7 @@ export const stc = (s: Status) => `stc stc--${s}`
  * arrive, then who is here, then the closed ones. Group by status uses it too.
  */
 export const ACTION_ORDER: Status[] = [
-  'new', 'talking', 'call_booked', 'lead', 'confirmed', 'deposit_paid', 'waiting_list', 'fully_paid', 'booked_before', 'arriving',
+  'new', 'talking', 'call_booked', 'lead', 'arrived_unconfirmed', 'confirmed', 'deposit_paid', 'waiting_list', 'fully_paid', 'booked_before', 'arriving',
   'on_site', 'left', 'not_coming', 'declined',
 ]
 /** Where a row's status sits in ACTION_ORDER (no stay goes last) */
@@ -46,11 +46,13 @@ export function onSiteByDates(rows: ContactRow[], today: string) {
     || (r.presence?.kind !== 'away' && r.presence?.kind !== 'test' && !!r.stay && BOOKED.includes(r.stay.stage) && covers(r))
   const here = rows.filter(counted)
   const total = here.reduce((n, r) => n + (covers(r) ? Math.max(1, r.stay?.people ?? 1) : 1), 0)
-  const extra = here.filter(r => rowStatus(r) !== 'on_site').map(r => ({
+  // Arrived? (moved by the daily job, not confirmed) is On site here too: its own pill says it isn't confirmed
+  const onSiteStatus = (r: ContactRow) => rowStatus(r) === 'on_site' || rowStatus(r) === 'arrived_unconfirmed'
+  const extra = here.filter(r => !onSiteStatus(r)).map(r => ({
     row: r,
     why: r.presence?.kind === 'on_site' && !covers(r) ? 'marked On site by the team' : 'not marked arrived yet',
   }))
-  const missing = rows.filter(r => rowStatus(r) === 'on_site' && !counted(r)).map(r => ({
+  const missing = rows.filter(r => onSiteStatus(r) && !counted(r)).map(r => ({
     row: r,
     why: r.presence?.kind === 'away' ? 'marked Away by the team' : r.stay?.checkOut && r.stay.checkOut <= today ? 'their last night has passed' : 'outside their dates',
   }))

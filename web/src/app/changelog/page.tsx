@@ -4,6 +4,18 @@ import { ChangelogView } from './ChangelogView'
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
   {
+    version: 'v4.177.0',
+    date: '2026-12-08',
+    title: 'Guests ask to change their dates; the team approves with one tap',
+    items: ['On your stay\'s page, Change your dates: stay longer or leave earlier, from the time your stay is booked until you leave. The calendar shows what\'s available and roughly what it changes in the price; the team confirms.', 'The team sees the request at the top of the stay and in Today, with the new nights, the price difference and whether the bed is free, and answers with Approve, Change first or Decline. The guest gets an email either way.'],
+  },
+  {
+    version: 'v4.176.0',
+    date: '2026-12-08',
+    title: 'Stays move to On site on their arrival day; the team confirms the arrival and says how money was paid',
+    items: ['A booked stay moves to On site by itself on its arrival day, as "Arrived?" in its own colour, until the team taps Confirm arrival.', 'Recording a payment by hand asks how it was paid (Wise, cash, card, bank transfer or other); People\'s export says it.', 'With food in the price, Extra charges no longer offer food.', 'The stay\'s log no longer says "Money set" when nothing changed.', 'The booking\'s About step says why it asks: "Introduce yourself", this is how the community meets you.'],
+  },
+  {
     version: 'v4.175.0',
     date: '2026-12-07',
     title: 'Drag a stay\'s ends on the Bookings calendar; change dates from the side panel',
