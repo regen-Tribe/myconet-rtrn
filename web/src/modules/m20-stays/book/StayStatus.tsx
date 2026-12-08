@@ -16,6 +16,7 @@ import { apprenticeProgram, stayPrice } from '../lib/work-trade'
 import { dates, day, fullName, money, startMonth } from '../lib/show'
 import { stayPos } from '../lib/journey'
 import { EARLY } from '../lib/stages'
+import { askedOf, CAN_ASK_DATES } from '../lib/asked-dates'
 import { StayTrack } from '../StayTrack'
 import { AccountBox, KeepPosted } from './AccountBox'
 import { Md } from './AgreementText'
@@ -29,7 +30,7 @@ import { SummaryCard, type SummaryRow } from './SummaryCard'
 type Tint = 'green' | 'yellow' | 'blue' | 'violet' | 'red'
 interface Look { icon: IconName; tint: Tint; label: string; line: string }
 
-export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cancelling = false, onChange, onCancel, onFinish }: {
+export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cancelling = false, onChange, onCancel, onFinish, onDates, onWithdrawDates }: {
   v: PrivateView; book: BookData; x: FinishExtras; token: string
   /** Who's looking: the way into the portal depends on it */
   viewer?: 'visitor' | 'mine' | 'signed-in'
@@ -39,6 +40,9 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
   onChange: () => void; onCancel: () => void
   /** Open Finish booking: the whole of it, or only paying the rest */
   onFinish: (what: 'all' | 'balance') => void
+  /** Open Change your dates, and withdraw the dates asked for */
+  onDates: () => void
+  onWithdrawDates: () => void
 }) {
   const s = v.stay
   const [copied, setCopied] = useState(false)
@@ -53,6 +57,9 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
   const program = application ? apprenticeProgram() : null
   const canChange = booker && asked && !application
   const canCancel = booker && !['on_site', 'left', 'not_coming'].includes(s.stage)
+  // Booked, through On site: the booker asks for other dates, the team answers (Sonia, 8 Dec)
+  const askedDates = askedOf(s)
+  const canAskDates = booker && CAN_ASK_DATES.includes(s.stage)
 
   // The place, its photo and the estimate (the agreed total once there is one)
   const room = book.rooms.find(r => r.id === s.item_id) ?? null
@@ -191,6 +198,15 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
             title={room ? (s.total_amount !== null || dealOnly ? room.name : chosenLabel(room, book.rooms)) : s.nothing_free ? `Nothing available: ${s.wish ?? ''}` : 'To be agreed'}
             sub={s.total_amount !== null ? `${money(placePrice ?? s.total_amount, s.currency)} for ${nightsWord}${x.vat ? `, ${x.vat}` : ''}` : dealOnly ? `${nightsWord} · agreed with the team` : est ? `About ${fmtMoney(Math.round(est.total))} for ${nightsWord}${est.apprentice ? ` (the apprentice price, ${fmtMoney(est.apprentice.perMonth)} a month, food included)` : est.workTrade ? ` (${est.workTrade.dorm ? 'the dorm bed for your hours' : `${fmtMoney(Math.round(est.workTrade.credit))} off for your hours`}, food ${fmtMoney(est.workTrade.perDay)} a day)` : est.hoursOff ? ` (${fmtMoney(Math.round(est.hoursOff.amount))} off for ${est.hoursOff.hours} hours a week)` : ''}${x.vat ? `, ${x.vat}` : ''} · an estimate` : null}
             rows={rows} />}
+          {/* Change your dates: right under the stay's dates, the same place in every booked state (Sonia, 8 Dec) */}
+          {canAskDates && (askedDates ? (
+            <div className="rs-note rs-note--doc ad-asked" role="status">
+              <p><Icon name="clock" size={16} /> You asked to stay {dates(askedDates.checkIn, askedDates.checkOut)}. The team will answer soon: until then your dates stay as they are.</p>
+              <button type="button" className="ad-withdraw" onClick={onWithdrawDates}>Withdraw it</button>
+            </div>
+          ) : (
+            <button type="button" className="rs-go__soft ad-open" onClick={onDates}><Icon name="calendar" size={16} /> Change your dates</button>
+          ))}
           {(booked || s.stage === 'on_site' || (s.stage === 'confirmed' && x.waiting)) && booker && (
             <div className="rs-extra"><KeepPosted token={token} initial={!!s.answers.keep_posted} /></div>
           )}

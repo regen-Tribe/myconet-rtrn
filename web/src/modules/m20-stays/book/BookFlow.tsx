@@ -228,7 +228,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     }
     // Both questions about them are needed (Sonia, 28 Nov: "all these questions except photo should be required"); a request
     // made before keeps working when it's changed from the private link
-    if (k === 'about' && mode === 'new' && v.about.trim().length < 3) return 'Tell us what you\'re up to in this world: a line or two is plenty.'
+    if (k === 'about' && mode === 'new' && v.about.trim().length < 3) return 'Tell us who you are: a line or two is plenty.'
     if (k === 'about' && mode === 'new' && v.whatBrings.trim().length < 3) return `Tell us what brings you to ${COMMUNITY_NAME}: a line or two is plenty.`
     const joining = mode === 'new' && !signedIn && v.account !== 'guest'
     if (k === 'share' && joining && !goodPassword(password)) return 'Choose a password of 8 characters or more, or continue as a guest.'
@@ -302,7 +302,8 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     time: 'Would you like to contribute time to community operations?',
     help: 'Where would you like to help?',
     contact: signedIn ? (v.noWhatsapp ? 'Your phone' : 'Your WhatsApp') : 'Your details',
-    about: 'Tell us about yourself',
+    // Sonia, 8 Dec: tell people this is how the community meets them (the first real guest wrote "pending" here)
+    about: 'Introduce yourself',
     share: mode === 'edit' ? 'Who sees you' : 'Your account',
     check: mode === 'edit' ? 'Check your changes' : applying ? 'Check and send your application' : 'Check and send',
     program: 'The apprentice program',
@@ -324,7 +325,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     time: [(isDorm ? workTradeLine(fmtMoney) : workTradeHours() ? `From ${workTradeHours()} hours a week${workTradeLength()}, your hours pay for a dorm bed: ${chosenKind ? oneIn(chosenKind) : 'another place'} costs the difference, plus ${fmtMoney(foodPerDay())} a day for food.` : null) ?? 'Discounts, or full work-trade for a dorm bed, depend on the hours.', hoursOffLine(fmtMoney) && `Under ${workTradeHours() ?? 20} hours${workTradeLength() ? ', or a shorter stay' : ''}: ${hoursOffLine(fmtMoney)}.`].filter(Boolean).join(' '),
     help: 'Pick any that fit. We\'ll talk it through.',
     contact: v.noWhatsapp ? "We'll call or text you within 48 hours." : "We'll write to you on WhatsApp within 48 hours.",
-    about: 'A few lines are plenty.',
+    about: `This is how ${COMMUNITY_NAME} meets you: the team reads it before writing to you, and it's on your profile if you share it. A few lines are plenty.`,
     share: mode === 'edit' ? 'Choose whether other members see your profile. Your email, WhatsApp and stay details are only for the team.' : `Create your ${COMMUNITY_NAME} Portal account with this request, or continue as a guest.`,
     check: applying ? 'An application, not a booking: nothing to pay until the team says yes.' : "A request, not a commitment: you'll read and accept the agreements before paying.",
     program: program?.summary ?? '',
@@ -568,12 +569,12 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
           {step === 'about' && (
             <div className="sb-fields sb-about">
               {mode === 'new' && <PhotoPick value={v.photo ?? ''} current={data.known?.avatar} signedIn={signedIn} onChange={p => set('photo', p)} />}
-              <label className="sb-q" htmlFor="sb-about"><span className="sb-ask">What are you up to in this world?</span></label>
-              <textarea id="sb-about" className="v4-input" rows={3} value={v.about} onChange={e => set('about', e.target.value)} maxLength={1000} placeholder="What you're doing in this life, what you're exploring"
+              <label className="sb-q" htmlFor="sb-about"><span className="sb-ask">Who are you, in a few words?</span></label>
+              <textarea id="sb-about" className="v4-input" rows={3} value={v.about} onChange={e => set('about', e.target.value)} maxLength={1000} placeholder="e.g. Designer from Madrid, learning permaculture, happiest cooking for twenty"
                 aria-invalid={!!shown && v.about.trim().length < 3} aria-describedby={shown && v.about.trim().length < 3 ? 'sb-about-miss' : undefined} />
               {shown && mode === 'new' && v.about.trim().length < 3 && <p id="sb-about-miss" className="sb-miss">A line or two is plenty.</p>}
               <label className="sb-q" htmlFor="sb-brings"><span className="sb-ask">What brings you to {COMMUNITY_NAME}?</span></label>
-              <textarea id="sb-brings" className="v4-input" rows={3} value={v.whatBrings} onChange={e => set('whatBrings', e.target.value)} maxLength={1000} placeholder="A line or two"
+              <textarea id="sb-brings" className="v4-input" rows={3} value={v.whatBrings} onChange={e => set('whatBrings', e.target.value)} maxLength={1000} placeholder="What you hope to find, learn or bring here"
                 aria-invalid={!!shown && v.whatBrings.trim().length < 3} aria-describedby={shown && v.whatBrings.trim().length < 3 ? 'sb-brings-miss' : undefined} />
               {shown && mode === 'new' && v.whatBrings.trim().length < 3 && <p id="sb-brings-miss" className="sb-miss">A line or two is plenty.</p>}
               {!signedIn && !data.via.channel && <>

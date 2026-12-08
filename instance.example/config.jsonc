@@ -61,7 +61,8 @@
   //   "agreements": { "version": "1.0", "url": "https://…", "title": "Community Agreements" }, "turnstileSiteKey": "",
   //   "email": { "from": "you@gmail.com", "smtpHost": "smtp.gmail.com", "smtpPort": 465 }
   //   "food": { "perDay": 0, "fromHours": 20 }   work-trade: from fromHours a week the hours pay for a dorm bed and the
-  //     person pays perDay for food (0 = off) · "teamEmail": "" one shared inbox for the team's emails (empty = admins
+  //     person pays perDay for food (0 = off); "inPrice": true when food is in every place's price, so Extra charges
+  //     don't offer food · "teamEmail": "" one shared inbox for the team's emails (empty = admins
   //     and the hospitality lead) · "sheetName": "" the People grid's button for the team sheet's column order
   //   "dailyHour": 6   the hour, in "timeZone", the Worker's own Cron Trigger runs the daily jobs (holds, reminders,
   //     Ready to arrive, the team's morning summary; needs STAYS_DAILY_SECRET). Left out = nothing calls them

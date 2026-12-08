@@ -9,6 +9,7 @@ export const EVENT_LABEL: Record<string, string> = {
   email: 'Email sent', email_not_sent: 'Email not sent', link_sent: 'Private link sent', link_opened: 'Private link opened',
   changed: 'Changed', confirmed: 'Approved', declined: 'Declined', cancelled: 'Cancelled', deal: 'Deal', agreed: 'Agreed',
   paid: 'Says they paid', wise: 'Wise received', checked: 'Payment checked', matched: 'Payment matched', warning: 'Warning',
+  dates_asked: 'Asked for other dates', dates_answered: 'Other dates answered',
 }
 
 export const eventLabel = (kind: string) => EVENT_LABEL[kind] ?? kind

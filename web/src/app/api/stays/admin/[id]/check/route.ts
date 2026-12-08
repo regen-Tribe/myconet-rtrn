@@ -4,10 +4,11 @@ import { staysTeamApi } from '@/modules/m20-stays/admin/api-auth'
 import { toGuest } from '@/modules/m20-stays/lib/messages'
 import { tellBooker } from '@/modules/m20-stays/lib/notify'
 import { showInMembers } from '@/modules/m20-stays/lib/account'
-import type { StayRow } from '@/modules/m20-stays/lib/types'
+import { isPayMethod, type StayRow } from '@/modules/m20-stays/lib/types'
 
 /**
- * An admin marks a payment checked (or records one received and checks it). The database checks it's an admin and
+ * An admin marks a payment checked (or records one received and checks it, saying how it was paid: Wise, cash, card,
+ * bank transfer or other; Sonia, 8 Dec). The database checks it's an admin and
  * moves the stay to Deposit paid or Fully paid, making members of those with an account; they then appear in Members
  * (showInMembers). The first time the stay is paid for, the guest gets "You're coming!".
  */
@@ -15,14 +16,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const gate = await staysTeamApi({ admin: true })
   if (gate instanceof NextResponse) return gate
   const { id } = await params
-  const b = await req.json().catch(() => ({})) as { payment?: string; record?: number }
+  const b = await req.json().catch(() => ({})) as { payment?: string; record?: number; method?: unknown }
   const { data: before } = await gate.mine.from('stays').select('stage, currency').eq('id', id).maybeSingle()
   if (!before) return NextResponse.json({ error: 'No such stay.' }, { status: 404 })
 
   let payment = b.payment
   if (!payment && Number(b.record) > 0) {
+    if (!isPayMethod(b.method)) return NextResponse.json({ error: 'How was it paid? Choose Wise, Cash, Card, Bank transfer or Other.' }, { status: 400 })
     const { data: paid } = await gate.mine.from('stay_payments').select('id').eq('stay_id', id).not('checked_at', 'is', null).limit(1)
-    const r = await gate.mine.from('stay_payments').insert({ stay_id: id, kind: paid?.length ? 'balance' : 'deposit', source: 'manual', amount: Number(b.record), currency: before.currency }).select('id').single()
+    const r = await gate.mine.from('stay_payments').insert({ stay_id: id, kind: paid?.length ? 'balance' : 'deposit', source: 'manual', method: b.method, amount: Number(b.record), currency: before.currency }).select('id').single()
     if (r.error) return NextResponse.json({ error: r.error.message }, { status: 400 })
     payment = r.data.id
   }

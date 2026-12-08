@@ -293,6 +293,25 @@ export const toGuest = {
       reach: reachOf(f), why: GUEST_WHY,
     }
   },
+  /** The team said yes to the other dates they asked for (Change your dates): the stay has them now */
+  datesApproved: (s: S, more: string | null, link: string): StayEmail => (f = NO_FACTS) => ({
+    subject: withRef(`Your new dates: ${shortRange(s.check_in, s.check_out)}`, f),
+    headline: `Your new dates are set${hi(f)}`,
+    lines: [`You're staying ${dates(s.check_in, s.check_out)}.`, ...(more ? [more] : [])],
+    card: guestCard(f, s, { status: { label: 'New dates', tone: 'good' } }),
+    button: { label: 'Your stay', url: link },
+    reach: reachOf(f), why: GUEST_WHY,
+  }),
+  /** The team can't give them the other dates they asked for: the stay keeps its dates */
+  datesDeclined: (asked: S, line: string | null, link: string): StayEmail => (f = NO_FACTS) => ({
+    subject: withRef(`About the dates you asked for, ${shortRange(asked.check_in, asked.check_out)}`, f),
+    headline: `We can't change your dates${hi(f)}`,
+    lines: [`We can't give you ${dates(asked.check_in, asked.check_out)}, sorry. Your stay keeps its dates.`, ...(line ? [line] : [])],
+    card: guestCard(f, undefined, { price: false }),
+    button: { label: 'Your stay', url: link },
+    next: 'Reply to this email if you want to talk about it.',
+    reach: reachOf(f), why: GUEST_WHY,
+  }),
   coming: (s: S, link: string): StayEmail => (f = NO_FACTS) => {
     const d = when(f, s)
     return {
@@ -383,6 +402,15 @@ export const toTeam = {
     card: teamCard(f, undefined, { full: true }),
     button: { label: 'See the change', url },
     next: "Look at the change on the stay's page and confirm it with them.",
+  }),
+  /** The booker asked for other dates on a booked stay (Change your dates on their private link) */
+  asksDates: (name: string, asked: S, facts: string[], url: string): StayEmail => (f = NO_FACTS) => teamMsg(f, {
+    subject: `${name} asks for other dates: ${shortRange(asked.check_in, asked.check_out)}`,
+    headline: `${name} asks to stay ${dates(asked.check_in, asked.check_out)}`,
+    lines: facts,
+    card: teamCard(f, undefined, { full: true }),
+    button: { label: 'Answer it', url },
+    next: "Approve or decline it on the stay's page: they get an email either way. The nights aren't held until you approve.",
   }),
   paid: (name: string, amount: string, url: string): StayEmail => (f = NO_FACTS) => teamMsg(f, {
     subject: `${name} says they paid ${amount}: check payment`,

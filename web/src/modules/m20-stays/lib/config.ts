@@ -30,8 +30,9 @@ export interface StaySettings {
   agreements: { version: string; url: string; title: string; note: string; stayNote: string }
   /** Work-trade. From `fromHours` hours a week the hours pay for a dorm bed and the person pays `perDay` for food (0 =
    *  off), on a stay of `fromNights` nights or more (0 = any length). Under that, every full `everyHours` hours a week
-   *  take `offPerMonth` off the price, pro rata by nights (0 = off) */
-  food: { perDay: number; fromHours: number; fromNights: number; everyHours: number; offPerMonth: number }
+   *  take `offPerMonth` off the price, pro rata by nights (0 = off). `inPrice`: food is in every place's price (and
+   *  work-trade's food is in its deal), so Extra charges don't offer food (Sonia, 8 Dec) */
+  food: { perDay: number; fromHours: number; fromNights: number; everyHours: number; offPerMonth: number; inPrice: boolean }
   /** Apprentices: `perMonth` for the stay (food included, pro rata past whole months), only once the team sets the
    *  stay's type to Apprentice (stay_staff.guest_type); 0 = no apprentice price. `url`: the program's page, linked
    *  from the booking's hours step ("Want to become an apprentice?"); empty = no link. With `summary` set, the booking
@@ -74,6 +75,7 @@ function read(): StaySettings | null {
         everyHours: Number(v.food?.everyHours) > 0 ? Math.round(Number(v.food?.everyHours)) : 0,
         offPerMonth: Number(v.food?.offPerMonth) > 0 ? Number(v.food?.offPerMonth) : 0,
         fromNights: Number(v.food?.fromNights) > 0 ? Math.round(Number(v.food?.fromNights)) : 0,
+        inPrice: v.food?.inPrice === true,
       },
       apprentice: {
         perMonth: Number(v.apprentice?.perMonth) > 0 ? Number(v.apprentice?.perMonth) : 0,

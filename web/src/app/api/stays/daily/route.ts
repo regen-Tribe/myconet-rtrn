@@ -26,10 +26,13 @@ import type { StayPaymentRow, StayRow } from '@/modules/m20-stays/lib/types'
  *      remind them one day after, then when they arrive we make sure in pern"): 3 days before arrival, remind a guest
  *      whose deposit is checked of what's still to pay; if it's still unpaid a day later (2 days before), remind once
  *      more. Nothing after that and nothing on the day: the team checks in person. Not for test stays.
- *   3. Stages that follow the calendar: paid stays arriving within 2 days become Arriving; stays on site whose
- *      departure has passed become Left. (On site stays the team's tap: the welcome.)
+ *   3. Stages that follow the calendar: paid stays arriving within 2 days become Arriving; on their arrival day a
+ *      booked stay (Deposit paid, Fully paid, Ready to arrive) becomes On site, not confirmed (Arrived?, decision #157:
+ *      Sonia, 8 Dec, a guest arrived on 4 Dec and was still Ready to arrive on the 8th) until the team taps Confirm
+ *      arrival; once only (a stay the team moved back with "Not arrived yet" stays where they put it); stays on site
+ *      whose departure has passed become Left.
  *   4. Forget what is due (stays_forget_due).
- *   5. The morning summary to admins and the hospitality lead, only when something waits.
+ *   5. The morning summary to admins and the hospitality lead, only when something waits (arrivals to confirm too).
  * Not here yet: the 48-hour form (step 8). The Wise email reader posts to /api/stays/payments/incoming on its own.
  * A Worker may make about 50 outside calls per request, so each job does a few stays per run.
  */
@@ -118,6 +121,14 @@ export async function POST(req: NextRequest) {
   // 3. Stages that follow the calendar
   const { data: arriving } = await service.from('stays').select('id').in('stage', ['deposit_paid', 'fully_paid']).lte('check_in', addDays(today, 2)).gte('check_out', today).limit(20)
   for (const s of arriving ?? []) { await service.from('stays').update({ stage: 'arriving' }).eq('id', s.id); count('arriving') }
+  // The arrival day: On site, for the team to confirm (the service role leaves arrived_at empty: private.stays_arrival).
+  // Never twice: a stay that was On site before and was moved back stays as the team left it
+  const { data: here } = await service.from('stays').select('id').in('stage', ['deposit_paid', 'fully_paid', 'arriving']).lte('check_in', today).gt('check_out', today).limit(20)
+  for (const s of here ?? []) {
+    const { count: before } = await service.from('stay_events').select('id', { count: 'exact', head: true }).eq('stay_id', s.id).eq('kind', 'stage').eq('data->>to', 'on_site')
+    if (before) continue
+    await service.from('stays').update({ stage: 'on_site' }).eq('id', s.id); count('on_site')
+  }
   const { data: gone } = await service.from('stays').select('id').eq('stage', 'on_site').lt('check_out', today).limit(20)
   for (const s of gone ?? []) { await service.from('stays').update({ stage: 'left' }).eq('id', s.id); count('left') }
 
@@ -126,17 +137,18 @@ export async function POST(req: NextRequest) {
 
   // 5. The morning summary, only when something waits, once a day, test stays left out
   const tests = testStays.size > 0
-  const [{ count: newOnes }, { data: toCheck }, { count: arrivals }, { count: stepsDue }, { count: noStay }] = await Promise.all([
+  const [{ count: newOnes }, { data: toCheck }, { count: arrivals }, { count: stepsDue }, { count: noStay }, { count: toConfirm }] = await Promise.all([
     (q => tests ? q.not('id', 'in', notTest) : q)(service.from('stays').select('id', { count: 'exact', head: true }).eq('stage', 'new')),
     (q => tests ? q.not('stay_id', 'in', notTest) : q)(service.from('stay_payments').select('id').not('claimed_at', 'is', null).is('checked_at', null).limit(50)),
     (q => tests ? q.not('id', 'in', notTest) : q)(service.from('stays').select('id', { count: 'exact', head: true }).in('stage', ['deposit_paid', 'fully_paid', 'arriving']).gte('check_in', today).lte('check_in', addDays(today, 2))),
     (q => tests ? q.not('stay_id', 'in', notTest) : q)(service.from('stay_staff').select('stay_id', { count: 'exact', head: true }).lte('next_step_on', today).not('next_step', 'is', null)),
     service.from('stay_incoming_payments').select('id', { count: 'exact', head: true }).is('stay_id', null).is('set_aside_at', null),
+    (q => tests ? q.not('id', 'in', notTest) : q)(service.from('stays').select('id', { count: 'exact', head: true }).eq('stage', 'on_site').is('arrived_at', null)),
   ])
   const lines = [
     // The statuses' words (Miro's list): Applied, Ready to arrive
     newOnes ? `${newOnes} applied` : '', toCheck?.length ? `${toCheck.length} ${toCheck.length === 1 ? 'payment' : 'payments'} to check` : '', noStay ? `${noStay} money with no stay found` : '',
-    arrivals ? `${arrivals} ready to arrive` : '', stepsDue ? `${stepsDue} ${stepsDue === 1 ? 'next step' : 'next steps'} due` : '',
+    arrivals ? `${arrivals} ready to arrive` : '', toConfirm ? `${toConfirm} ${toConfirm === 1 ? 'arrival' : 'arrivals'} to confirm` : '', stepsDue ? `${stepsDue} ${stepsDue === 1 ? 'next step' : 'next steps'} due` : '',
     holdsToDecide ? `${holdsToDecide} ${holdsToDecide === 1 ? 'hold ran out for a guest' : 'holds ran out for guests'} arriving or here: you decide` : '',
   ].filter(Boolean)
   // Once a day: a second run the same day finds today's summary in the log

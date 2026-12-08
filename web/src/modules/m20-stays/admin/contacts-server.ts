@@ -17,7 +17,7 @@ import { toStayPrices } from '@/modules/m15-bookings/lib/pricing'
 import { EVENT_LABEL } from '../lib/event-words'
 import { clashMap, type Clash } from '../lib/clash'
 import { statusOf, type Stage, type Status } from '../lib/stages'
-import type { StayEventRow, StayPaymentRow, StayRow } from '../lib/types'
+import { PAY_METHOD_LABEL, type StayEventRow, type StayPaymentRow, type StayRow } from '../lib/types'
 import type { StaysData } from './admin-server'
 import type { Db } from '@/core/types/database'
 
@@ -48,6 +48,8 @@ export interface ContactRow {
     total: number | null; deposit: number | null; currency: string
     /** Admins confirm a stay that has a room and dates */
     canConfirm: boolean
+    /** Other dates the booker asked for on their private link, waiting for the team (lib/asked-dates.ts) */
+    askedDates?: { checkIn: string; checkOut: string } | null
     holdUntil: string | null
     /** What's still to pay after checked payments */
     due: number | null
@@ -228,12 +230,13 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
       noWhatsapp: s.answers?.no_whatsapp === true,
       profileId: pid,
       stay: {
-        id: s.id, ref: s.ref, stage: s.stage, status: statusOf(s.stage, s.closed_as, s.booked_before), missing, checkIn: s.check_in, checkOut: s.check_out, room: s.item_id ? roomName.get(s.item_id) ?? null : null,
+        id: s.id, ref: s.ref, stage: s.stage, status: statusOf(s.stage, s.closed_as, s.booked_before, s.arrived_at), missing, checkIn: s.check_in, checkOut: s.check_out, room: s.item_id ? roomName.get(s.item_id) ?? null : null,
         nothingFree: s.nothing_free, isBooker: person.is_booker, people: countOn.get(s.id) ?? 1,
         application: s.answers?.apprentice ? [`From ${startMonth(s.answers.apprentice.start)}`, s.answers.apprentice.tracks.join(', '), s.answers.apprentice.scholarship ? 'asks for a scholarship' : ''].filter(Boolean).join(' · ') : null,
         total: s.total_amount, deposit: s.deposit_amount, currency: s.currency,
         canConfirm: !!s.item_id && !!s.check_in && !!s.check_out && ['new', 'talking', 'call_booked', 'waiting_list'].includes(s.stage),
         holdUntil: s.hold_until, due, clash: clashes.get(s.id),
+        askedDates: s.asked_check_in && s.asked_check_out ? { checkIn: s.asked_check_in, checkOut: s.asked_check_out } : null,
         agreed: !!s.agreed_at, linkOpened: !!booker?.link_opened_at,
       },
       stays: mine.length,
@@ -304,7 +307,9 @@ function sheetOf(s: StayRow, pays: StayPaymentRow[], charges: StaysData['charges
   const estimate = !s.booked_before && total === null && !byNote && wtTotal !== null
   const vat = estimate && price?.base.vat && !ap ? inclVat(price.base.vat.percent) : ''
   const toBePaid = s.booked_before || (owed === null && !charges.length) ? null : Math.max(0, (owed ?? 0) + chargesTotal(charges) - paid)
-  const methods = [...new Set(pays.filter(p => p.checked_at || p.wise_seen).map(p => (p.source === 'wise-email' || p.wise_seen || s.pay_link ? 'Wise' : 'Other')))]
+  // How it was paid: what the team said when recording it by hand (Sonia, 8 Dec), else Wise when Wise saw it or the
+  // stay has its own Wise link
+  const methods = [...new Set(pays.filter(p => p.checked_at || p.wise_seen).map(p => (p.method ? PAY_METHOD_LABEL[p.method] : p.source === 'wise-email' || p.wise_seen || s.pay_link ? 'Wise' : 'Other')))]
   return {
     guestType: gt.type, guestTypeLabel: GUEST_TYPE_LABEL[gt.type], guestTypeSet: gt.set,
     nights, days: nights === null ? null : nights + 1,
