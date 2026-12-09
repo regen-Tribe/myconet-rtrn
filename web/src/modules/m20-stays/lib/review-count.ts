@@ -18,9 +18,11 @@ export interface StaysToReview {
   oldest: string | null
   /** The oldest request's booker, for the menu's next step ("Ana Lopez wants to stay") */
   who: { id: string | null; name: string; avatar: string | null } | null
+  /** They can open People and Bookings (an admin, or the hospitality lead): the menu shows those only to them */
+  team: boolean
 }
 
-const NONE: StaysToReview = { count: 0, oldest: null, who: null }
+const NONE: StaysToReview = { count: 0, oldest: null, who: null, team: false }
 
 /**
  * Only for people who can open People (admins and the hospitality lead) and only when Stays is on; 0 for everyone
@@ -45,6 +47,7 @@ export async function loadStaysToReview(supabase: Db, userId: string, role: stri
   const prof = Array.isArray(p?.user_profiles) ? p?.user_profiles[0] : p?.user_profiles
   return {
     count: list.length,
+    team: true,
     oldest: row?.created_at ?? null,
     who: p ? { id: p.profile_id, name: [p.first_name, p.last_name].filter(Boolean).join(' '), avatar: prof?.avatar_url ?? null } : null,
   }

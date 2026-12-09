@@ -8,7 +8,7 @@ import '@/modules/m20-stays/stays-admin.css'
 /** Admin › People › one stay (the address stays /admin/stays/<id>: emails and links point here) */
 export default async function AdminStayPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const gate = await requireStaysTeam()
+  const gate = await requireStaysTeam(`/admin/stays/${id}`)
   if ('locked' in gate) return <StaysLocked />
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound()
   const d = await loadStay(gate.supabase, id)

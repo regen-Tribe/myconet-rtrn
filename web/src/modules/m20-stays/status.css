@@ -11,6 +11,9 @@
 .stc--booked_before { --st-bg: #e3efe6; --st-ink: #3f6b4f; --st-dot: #7fae8f; }
 .stc--arriving { --st-bg: #ccefe8; --st-ink: #1d6b5c; --st-dot: #2aa58e; }
 .stc--on_site { --st-bg: #7c4ddb; --st-ink: #ffffff; --st-dot: #7c4ddb; }
+/* Arrived?: On site the team hasn't confirmed (decision #157): the same violet, pale, its pill and bar dashed */
+.stc--arrived_unconfirmed { --st-bg: #ece4fb; --st-ink: #5b34b0; --st-dot: #a98be8; }
+.ct-st.stc--arrived_unconfirmed, .mg-bar.stc--arrived_unconfirmed { outline: 1.5px dashed var(--st-dot); outline-offset: -1.5px; }
 .stc--left { --st-bg: #ebeef7; --st-ink: #5d6380; --st-dot: #9aa0b8; }
 .stc--not_coming { --st-bg: #f3e8ea; --st-ink: #8a5a63; --st-dot: #c49aa2; }
 .stc--declined { --st-bg: #ffe0db; --st-ink: #a3321f; --st-dot: #e0533a; }

@@ -20,9 +20,12 @@ export interface StayRules {
   longStay: { months: number; percent: number }[]
   /** Plain lines shown under the prices: deposit, other discounts, what's included */
   notes: string[]
+  /** After a whole month, every night left costs the monthly rate ÷ 30 (Protopia, Alban, 8 Dec 2026: a stay that
+   *  goes past a month, booked so or extended, is the monthly rate pro rata). Off: weeks and nights as before */
+  monthProRata: boolean
 }
 
-const DEFAULT_RULES: StayRules = { currency: 'USD', vatPercent: 0, longStay: [], notes: [] }
+const DEFAULT_RULES: StayRules = { currency: 'USD', vatPercent: 0, longStay: [], notes: [], monthProRata: false }
 
 function readRules(): StayRules {
   try {
@@ -34,6 +37,7 @@ function readRules(): StayRules {
         ? raw.longStay.filter(t => Number(t?.months) > 0 && Number(t?.percent) > 0).map(t => ({ months: Number(t.months), percent: Number(t.percent) }))
         : [],
       notes: Array.isArray(raw.notes) ? raw.notes.filter((n): n is string => typeof n === 'string' && !!n.trim()) : [],
+      monthProRata: raw.monthProRata === true,
     }
   } catch {
     return DEFAULT_RULES
@@ -127,7 +131,11 @@ export function estimateStay(r: StayRates | null, checkIn: Date, checkOut: Date,
   if (months) lines.push({ label: `${plural(months, 'month')} × ${fmtMoney(r.month!, rules.currency)}`, amount: months * r.month! })
   const weeksCost = weeks * (r.week ?? 0)
   const daysCost = r.week !== undefined ? Math.min(days * night, r.week) : days * night
-  if (r.month !== undefined && rest > 0 && weeksCost + daysCost >= r.month) {
+  if (months && rules.monthProRata && rest > 0) {
+    // Past a whole month: each night left is a 30th of the monthly rate (monthProRata)
+    const perNight = r.month! / 30
+    lines.push({ label: `${plural(rest, 'more night')} × ${fmtMoney(perNight, rules.currency)} (the monthly rate ÷ 30)`, amount: rest * perNight })
+  } else if (r.month !== undefined && rest > 0 && weeksCost + daysCost >= r.month) {
     lines.push({ label: `${plural(rest, months ? 'more night' : 'night')}, at the monthly rate`, amount: r.month })
   } else {
     if (weeks) lines.push({ label: `${plural(weeks, 'week')} × ${fmtMoney(r.week!, rules.currency)}`, amount: weeksCost })

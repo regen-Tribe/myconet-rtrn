@@ -33,15 +33,24 @@ export const STAGE_LABEL: Record<Stage, string> = {
  * shown as Booked before for a stay booked before Stays (stays.booked_before: its money is in the team's sheet, so the
  * portal doesn't know it's paid; Sonia, 29 Nov). Booked before holds its bed like Fully paid and moves on the same way
  * (Ready to arrive, On site), still without money figures.
+ * **Arrived?** is On site that nobody has confirmed (stays.arrived_at is null): the daily job moves a booked stay to On
+ * site on its arrival day, and the team taps Confirm arrival (Sonia, 8 Dec: "move to on-site with an approved button -
+ * when it is not approved it should show a different color"). `arrivedAt` undefined (not read) counts as confirmed.
  */
-export type Status = Stage | 'declined' | 'booked_before'
+export type Status = Stage | 'declined' | 'booked_before' | 'arrived_unconfirmed'
 export const STATUSES: Status[] = [
   'lead', 'new', 'talking', 'call_booked', 'confirmed', 'waiting_list', 'declined', 'deposit_paid', 'fully_paid',
-  'booked_before', 'not_coming', 'arriving', 'on_site', 'left',
+  'booked_before', 'not_coming', 'arriving', 'arrived_unconfirmed', 'on_site', 'left',
 ]
-export const STATUS_LABEL: Record<Status, string> = { ...STAGE_LABEL, declined: 'Declined', booked_before: 'Booked before' }
-export const statusOf = (stage: Stage, closedAs?: string | null, bookedBefore?: boolean | null): Status =>
-  stage === 'not_coming' && closedAs === 'declined' ? 'declined' : stage === 'fully_paid' && bookedBefore ? 'booked_before' : stage
+export const STATUS_LABEL: Record<Status, string> = { ...STAGE_LABEL, declined: 'Declined', booked_before: 'Booked before', arrived_unconfirmed: 'Arrived?' }
+export const statusOf = (stage: Stage, closedAs?: string | null, bookedBefore?: boolean | null, arrivedAt?: string | null): Status =>
+  stage === 'not_coming' && closedAs === 'declined' ? 'declined'
+    : stage === 'fully_paid' && bookedBefore ? 'booked_before'
+      : stage === 'on_site' && arrivedAt === null ? 'arrived_unconfirmed'
+        : stage
+
+/** On site, and the team hasn't confirmed the arrival yet (the daily job moved it) */
+export const arrivalToConfirm = (s: { stage: string; arrived_at?: string | null }) => s.stage === 'on_site' && s.arrived_at === null
 
 /** The pipeline's columns, in order; Waitlist and Cancelled / Declined are folded away */
 export const PIPELINE: Stage[] = ['lead', 'new', 'talking', 'call_booked', 'confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site', 'left']

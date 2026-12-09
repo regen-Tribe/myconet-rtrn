@@ -34,11 +34,12 @@ export interface StaysData {
  * Admin › Stays: the module must be on, the person signed in, and an admin or the hospitality lead.
  * Anyone else signed in sees one line saying who the page is for (decision #79), never someone's data.
  */
-export async function requireStaysTeam(): Promise<{ supabase: Db; userId: string; access: StayAccess } | { locked: true }> {
+export async function requireStaysTeam(here = '/admin/people'): Promise<{ supabase: Db; userId: string; access: StayAccess } | { locked: true }> {
   if (!STAYS_ON) notFound()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/auth/login?next=/admin/stays')
+  // Back to the page they opened once signed in (the review of 9 Dec: a stay link from an email landed on /home)
+  if (!user) redirect(`/auth/login?next=${encodeURIComponent(here)}`)
   const access = await stayAccess(supabase, user.id)
   if (!access.host) return { locked: true }
   return { supabase, userId: user.id, access }
@@ -81,7 +82,7 @@ export async function loadStay(supabase: Db, id: string) {
   if (!stay) return null
   const [people, staff, payments, events, rooms, charges] = await Promise.all([
     supabase.from('stay_people').select('id, stay_id, profile_id, is_booker, first_name, last_name, email, is_child, age, link_sent_at, link_opened_at, sort_order').eq('stay_id', id).order('sort_order'),
-    supabase.from('stay_staff').select('stay_id, next_step, next_step_on, guest_type').eq('stay_id', id).maybeSingle(),
+    supabase.from('stay_staff').select('stay_id, next_step, next_step_on, guest_type, role').eq('stay_id', id).maybeSingle(),
     supabase.from('stay_payments').select('*').eq('stay_id', id).order('created_at'),
     supabase.from('stay_events').select('*').eq('stay_id', id).order('at', { ascending: false }).limit(200),
     // The place's photo and prices too, for the stay page's Accommodation section
