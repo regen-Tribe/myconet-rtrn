@@ -241,6 +241,9 @@
 .sb-num small { font-size: 11px; color: var(--ink-3); }
 .sb-num.on { background: var(--ink); color: #fff; }
 .sb-num.on small { color: rgba(255,255,255,.75); }
+/* What those hours take off (Sonia, 8 Dec) */
+.sb-num em { white-space: nowrap; font-style: normal; font-size: 12px; font-weight: 600; color: var(--green-ink, #2e6b45); margin-top: 2px; }
+.sb-num.on em { color: #fff; }
 
 /* A short choice: one segmented control */
 .sb-seg { display: grid; gap: 4px; padding: 4px; border-radius: 999px; background: var(--ctl, #e3e8f4); }
@@ -603,3 +606,23 @@
   .sb--split.rs:has(.rs-track) { grid-template-rows: auto auto auto 1fr auto auto; }
   .rs:has(.rs-track) .sb-content { padding-top: 4px; }
 }
+
+/* Change your dates (book/AskDates.tsx, StayStatus): the button under the stay's card, what was asked, the summary */
+.rs .ad-open { margin-top: 12px; border: 0; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; justify-self: start; }
+.rs .ad-asked { margin-top: 12px; }
+.rs .ad-withdraw { justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
+.rs .ad-sum p { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 15px; line-height: 1.4; }
+.rs .ad-sum p > svg { flex: none; margin-top: 2px; }
+.rs .ad-sum .ad-bad { color: var(--red-ink, #a3321f); }
+.rs .ad-sum + .sb-label { margin-top: 18px; }
+
+/* The price on the hours step (Alban, 8 Dec): what the stay costs with their hours, what the hours take off, and the
+   price without them, updating as they pick the hours */
+.sb-bill { margin: 14px 0 0; display: grid; gap: 6px; font-size: 14px; }
+.sb-bill div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.sb-bill dt { color: var(--ink-3); }
+.sb-bill dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sb-bill__off { color: var(--green-ink, #2e6b45); }
+.sb-bill__total { border-top: 1px solid var(--rule-soft, rgba(17,19,23,.08)); padding-top: 8px; margin-top: 2px; }
+.sb-bill__total dt { color: var(--ink); }
+.sb-bill__total dd { font-size: 17px; font-weight: 600; }

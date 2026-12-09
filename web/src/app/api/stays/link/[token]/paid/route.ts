@@ -6,6 +6,7 @@ import { appUrl, sendStayMessage } from '@/modules/m20-stays/lib/mail'
 import { toGuest, toTeam } from '@/modules/m20-stays/lib/messages'
 import { tellBooker } from '@/modules/m20-stays/lib/notify'
 import { logStay, openByToken } from '@/modules/m20-stays/lib/server'
+import { balanceDue } from '@/modules/m20-stays/lib/deal'
 import { money } from '@/modules/m20-stays/lib/show'
 
 const TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'application/pdf': 'pdf' }
@@ -25,13 +26,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
   const form = await req.formData().catch(() => null)
   const kind = String(form?.get('kind') ?? '')
   if (!['deposit', 'full', 'balance'].includes(kind)) return NextResponse.json({ error: 'Which payment was it?' }, { status: 400 })
-  // The rest can still be paid once the stay is Ready to arrive (two days before; its page says "Pay the rest")
-  const open = kind === 'balance' ? ['deposit_paid', 'arriving'] : ['confirmed', 'deposit_paid']
-  if (!open.includes(stay.stage) || stay.total_amount === null) return NextResponse.json({ error: 'There is nothing to pay on this stay right now.' }, { status: 409 })
+  // The rest: whatever the page's "Pay the rest" shows, extras (food, laundry) included, at any booked stage where some
+  // is still due: Ready to arrive and On site too, and Fully paid with extras added after (the review of 9 Dec: the page
+  // offered it and this refused "nothing to pay")
+  const open = kind === 'balance' ? ['deposit_paid', 'fully_paid', 'arriving', 'on_site'] : ['confirmed', 'deposit_paid']
+  if (!open.includes(stay.stage) || (kind !== 'balance' && stay.total_amount === null) || stay.booked_before) return NextResponse.json({ error: 'There is nothing to pay on this stay right now.' }, { status: 409 })
   if (stay.stage === 'confirmed' && !stay.agreed_at) return NextResponse.json({ error: 'Please agree to the agreements first.' }, { status: 409 })
   const { data: pays } = await service.from('stay_payments').select('amount, checked_at, claimed_at, kind').eq('stay_id', stay.id)
-  const checked = (pays ?? []).filter(p => p.checked_at).reduce((s, p) => s + Number(p.amount ?? 0), 0)
-  const amount = kind === 'deposit' ? Number(stay.deposit_amount ?? 0) : Math.max(0, Number(stay.total_amount) - checked)
+  const { data: charges } = await service.from('stay_charges').select('amount').eq('stay_id', stay.id)
+  const rest = balanceDue(stay.total_amount === null ? null : Number(stay.total_amount), (pays ?? []).map(p => ({ amount: p.amount === null ? null : Number(p.amount), checked_at: p.checked_at })), charges ?? []) ?? 0
+  if (kind === 'balance' && rest <= 0) return NextResponse.json({ error: 'There is nothing to pay on this stay right now.' }, { status: 409 })
+  const amount = kind === 'deposit' ? Number(stay.deposit_amount ?? 0) : kind === 'full' ? Math.max(0, Number(stay.total_amount) - (pays ?? []).filter(p => p.checked_at).reduce((s, p) => s + Number(p.amount ?? 0), 0)) : rest
   if ((pays ?? []).some(p => p.claimed_at && !p.checked_at && p.kind === kind)) return NextResponse.json({ ok: true, already: true })
 
   let path: string | null = null

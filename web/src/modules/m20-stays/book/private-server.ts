@@ -31,6 +31,8 @@ export interface PrivateView {
   values: BookValues
   /** The team's type for the stay (stay_staff.guest_type), for the price: only the team makes someone an apprentice */
   guestType: string | null
+  /** The stay's own room booking ([) timestamps): Change your dates leaves its nights out of what's booked */
+  booking: { starts_at: string; ends_at: string } | null
 }
 
 export async function openPrivate(service: Db, token: string): Promise<PrivateView | null> {
@@ -83,6 +85,7 @@ export async function privateView(service: Db, stayId: string, personId: string)
     service.from('stay_charges').select('kind, amount, note').eq('stay_id', stayId).order('created_at'),
   ])
   const { data: staff } = await service.from('stay_staff').select('guest_type').eq('stay_id', stayId).maybeSingle()
+  const { data: booking } = stay.booking_id ? await service.from('bookings').select('starts_at, ends_at').eq('id', stay.booking_id).maybeSingle() : { data: null }
   const s = stay as StayRow
   const others = (people ?? []).filter(p => !p.is_booker)
   const values: BookValues = {
@@ -107,6 +110,7 @@ export async function privateView(service: Db, stayId: string, personId: string)
     payments: (payments ?? []) as StayPaymentRow[], values,
     charges: ((charges ?? []) as PrivateView['charges']).map(c => ({ ...c, amount: Number(c.amount) })),
     guestType: (staff?.guest_type as string | null | undefined) ?? null,
+    booking: booking ?? null,
   }
 }
 
