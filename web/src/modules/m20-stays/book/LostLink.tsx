@@ -20,8 +20,8 @@ export function LostLink({ gone = false }: { gone?: boolean }) {
     <div className="sp">
       <section className="sp-card">
         <h1>{done ? 'Check your email' : gone ? "This link doesn't open a stay" : 'Get a new link'}</h1>
-        {done === 'limited' ? <p>You&apos;ve asked for a link several times today, so we didn&apos;t send another. Look for the ones we sent (in Spam or Promotions too), or write to us on WhatsApp.</p>
-          : done ? <p>If we have a request for {email.trim()}, a new private link is on its way. Nothing within a few minutes (look in Spam or Promotions too)? Write to us on WhatsApp.</p> : <>
+        {done === 'limited' ? <p>You&apos;ve asked for a link several times today, so we didn&apos;t send another. Look for the ones we sent (in Spam or Promotions too), or reply to any email from us.</p>
+          : done ? <p>If we have a request for {email.trim()}, a new private link is on its way. Nothing within a few minutes (look in Spam or Promotions too)? Reply to any email from us.</p> : <>
           <p>{gone ? 'It may be mistyped. ' : ''}Type the email you booked with and we'll send you a new private link.</p>
           <div className="sp-field">
             <input className="v4-input" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email" aria-label="Email" autoComplete="email" style={{ minHeight: 48, fontSize: 16 }} />

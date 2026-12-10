@@ -17,7 +17,7 @@ import { toStayPrices } from '@/modules/m15-bookings/lib/pricing'
 import { EVENT_LABEL } from '../lib/event-words'
 import { clashMap, type Clash } from '../lib/clash'
 import { statusOf, type Stage, type Status } from '../lib/stages'
-import type { StayEventRow, StayPaymentRow, StayRow } from '../lib/types'
+import { PAY_METHOD_LABEL, type StayEventRow, type StayPaymentRow, type StayRow } from '../lib/types'
 import type { StaysData } from './admin-server'
 import type { Db } from '@/core/types/database'
 
@@ -48,6 +48,8 @@ export interface ContactRow {
     total: number | null; deposit: number | null; currency: string
     /** Admins confirm a stay that has a room and dates */
     canConfirm: boolean
+    /** Other dates the booker asked for on their private link, waiting for the team (lib/asked-dates.ts) */
+    askedDates?: { checkIn: string; checkOut: string } | null
     holdUntil: string | null
     /** What's still to pay after checked payments */
     due: number | null
@@ -95,6 +97,8 @@ export interface ContactRow {
     /** No total set yet: To be paid is what work-trade leaves (#128): "food" for a dorm bed, "difference + food" for a nicer
      *  place; null = the total is set, or no work-trade */
     owedNote: 'food' | 'difference + food' | 'difference' | 'hours off' | 'apprentice' | null
+    /** The team set a total or wrote the deal down: Bed and food says "As agreed with the team", as the stay page does */
+    agreed: boolean
     /** Under the work-trade hours: what their hours take off (lib/work-trade.ts › hoursOff), with no total yet */
     hoursOff: { hours: number; perMonth: number } | null
     /** The team made the stay an apprentice's: their price a month (food included), with no total yet or not */
@@ -109,7 +113,9 @@ export interface ContactRow {
 }
 
 const EVENT = EVENT_LABEL
-const OPEN: Stage[] = ['new', 'talking', 'call_booked', 'waiting_list', 'confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site']
+const OPEN: Stage[] = ['lead', 'new', 'talking', 'call_booked', 'waiting_list', 'confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site']
+// The private link only matters before they come: once On site, an unopened link is no reason to write (Sonia, 9 Dec: "send the link again for oscar? he was on site")
+const BEFORE_ARRIVAL: Stage[] = OPEN.filter(x => x !== 'on_site' && x !== 'lead')
 
 export async function loadContacts(supabase: Db, data: StaysData, everyone: boolean): Promise<ContactRow[]> {
   const today = todayKey()
@@ -201,9 +207,10 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
     const ev = lastEvent.get(s.id)
     const booker = data.people.find(x => x.stay_id === s.id && x.is_booker)
     const needs: Needs[] = []
-    if (s.stage === 'new') needs.push('new')
-    if (pending) needs.push('payment')
-    if (staff?.next_step && staff.next_step_on && staff.next_step_on <= today && OPEN.includes(s.stage)) needs.push('overdue')
+    // The stay's needs are the booker's: a companion's row would count one request twice (the review of 9 Dec)
+    if (s.stage === 'new' && person.is_booker) needs.push('new')
+    if (pending && person.is_booker) needs.push('payment')
+    if (person.is_booker && staff?.next_step && staff.next_step_on && staff.next_step_on <= today && OPEN.includes(s.stage)) needs.push('overdue')
     // The Miro board's "Missing items" before arrival: a flag on Ready to arrive
     const missing: string[] = []
     if (s.stage === 'arriving') {
@@ -213,11 +220,11 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
       if (booker && !arrivalOf.get(booker.id)) missing.push('arrival time')
       if (booker && !phoneOf.get(booker.id)) missing.push(s.answers?.no_whatsapp ? 'phone number' : 'WhatsApp')
     }
-    if (missing.length) needs.push('missing')
+    if (missing.length && person.is_booker) needs.push('missing')
     // Approved but no deposit yet, and they arrive within 3 days (the coordinator's re-test: STAY-8665 arrived the next
     // day with the deposit unpaid and wasn't under Needs action)
-    if (s.stage === 'confirmed' && !s.booked_before && s.check_in && s.check_in <= addDays(today, 3) && s.check_out && s.check_out >= today) needs.push('deposit')
-    if (person.is_booker && booker?.link_sent_at && !booker.link_opened_at && booker.link_sent_at < addDays(today, -2) && OPEN.includes(s.stage)) needs.push('link')
+    if (person.is_booker && s.stage === 'confirmed' && !s.booked_before && s.check_in && s.check_in <= addDays(today, 3) && s.check_out && s.check_out >= today) needs.push('deposit')
+    if (person.is_booker && booker?.link_sent_at && !booker.link_opened_at && booker.link_sent_at < addDays(today, -2) && BEFORE_ARRIVAL.includes(s.stage)) needs.push('link')
     rows.push({
       key,
       name: prof ? fullName({ first_name: prof.first_name ?? person.first_name, last_name: prof.last_name ?? person.last_name }) : fullName(person),
@@ -228,12 +235,13 @@ export async function loadContacts(supabase: Db, data: StaysData, everyone: bool
       noWhatsapp: s.answers?.no_whatsapp === true,
       profileId: pid,
       stay: {
-        id: s.id, ref: s.ref, stage: s.stage, status: statusOf(s.stage, s.closed_as, s.booked_before), missing, checkIn: s.check_in, checkOut: s.check_out, room: s.item_id ? roomName.get(s.item_id) ?? null : null,
+        id: s.id, ref: s.ref, stage: s.stage, status: statusOf(s.stage, s.closed_as, s.booked_before, s.arrived_at), missing, checkIn: s.check_in, checkOut: s.check_out, room: s.item_id ? roomName.get(s.item_id) ?? null : null,
         nothingFree: s.nothing_free, isBooker: person.is_booker, people: countOn.get(s.id) ?? 1,
         application: s.answers?.apprentice ? [`From ${startMonth(s.answers.apprentice.start)}`, s.answers.apprentice.tracks.join(', '), s.answers.apprentice.scholarship ? 'asks for a scholarship' : ''].filter(Boolean).join(' · ') : null,
         total: s.total_amount, deposit: s.deposit_amount, currency: s.currency,
         canConfirm: !!s.item_id && !!s.check_in && !!s.check_out && ['new', 'talking', 'call_booked', 'waiting_list'].includes(s.stage),
         holdUntil: s.hold_until, due, clash: clashes.get(s.id),
+        askedDates: s.asked_check_in && s.asked_check_out ? { checkIn: s.asked_check_in, checkOut: s.asked_check_out } : null,
         agreed: !!s.agreed_at, linkOpened: !!booker?.link_opened_at,
       },
       stays: mine.length,
@@ -303,8 +311,11 @@ function sheetOf(s: StayRow, pays: StayPaymentRow[], charges: StaysData['charges
   // No total yet, so what's owed is the price list's estimate: whole dollars and the VAT said, like the stay page's "About"
   const estimate = !s.booked_before && total === null && !byNote && wtTotal !== null
   const vat = estimate && price?.base.vat && !ap ? inclVat(price.base.vat.percent) : ''
-  const toBePaid = s.booked_before || (owed === null && !charges.length) ? null : Math.max(0, (owed ?? 0) + chargesTotal(charges) - paid)
-  const methods = [...new Set(pays.filter(p => p.checked_at || p.wise_seen).map(p => (p.source === 'wise-email' || p.wise_seen || s.pay_link ? 'Wise' : 'Other')))]
+  // Nothing is to be paid on a cancelled or declined stay (the review of 9 Dec: "about $304" on a cancelled one)
+  const toBePaid = s.booked_before || s.stage === 'not_coming' || (owed === null && !charges.length) ? null : Math.max(0, (owed ?? 0) + chargesTotal(charges) - paid)
+  // How it was paid: what the team said when recording it by hand (Sonia, 8 Dec), else Wise when Wise saw it or the
+  // stay has its own Wise link
+  const methods = [...new Set(pays.filter(p => p.checked_at || p.wise_seen).map(p => (p.method ? PAY_METHOD_LABEL[p.method] : p.source === 'wise-email' || p.wise_seen || s.pay_link ? 'Wise' : 'Other')))]
   return {
     guestType: gt.type, guestTypeLabel: GUEST_TYPE_LABEL[gt.type], guestTypeSet: gt.set,
     nights, days: nights === null ? null : nights + 1,
@@ -315,7 +326,7 @@ function sheetOf(s: StayRow, pays: StayPaymentRow[], charges: StaysData['charges
     roomType: room ? kindOf(room) : null,
     gender: tags.includes('female') ? 'F' : tags.includes('male') ? 'M' : null,
     hours: s.hours_per_week, noWorkTrade: !s.hours_per_week && s.entered_via !== 'hand', role: staff?.role ?? null,
-    covered: wt.covered, food: wt.food, owedNote: total === null && !byNote && autoTotal !== null
+    covered: wt.covered, food: wt.food, agreed: total !== null || byNote, owedNote: total === null && !byNote && autoTotal !== null
       ? (ap ? 'apprentice' : off ? 'hours off'
         : price?.workTrade ? (price.workTrade.dorm ? (foodCharged ? null : 'food') : (foodCharged ? 'difference' : 'difference + food'))
         : !price && wt.covered && !foodCharged ? 'food' : null)

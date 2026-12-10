@@ -11,7 +11,7 @@ const blank = (isChild = false): P => ({ firstName: '', lastName: '', email: '',
 
 /**
  * Add a stay by hand: a request from the old website form or WhatsApp, with the same fields the booking asks, so
- * nothing stays behind in Wix or an email. Admins only; everyone on it gets a placeholder profile.
+ * nothing stays behind in Wix or an email. Admins and the hospitality lead; everyone on it gets a placeholder profile.
  */
 export function AddStay({ rooms }: { rooms: RoomRow[] }) {
   const router = useRouter()
@@ -107,7 +107,7 @@ export function AddStay({ rooms }: { rooms: RoomRow[] }) {
       </section>
 
       {error && <p className="sty-error" role="alert">{error}</p>}
-      <div className="sty-row"><Button disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save the stay'}</Button><Button variant="quiet" href="/admin/people">Cancel</Button></div>
+      <div className="sty-row"><Button disabled={busy} onClick={save}>{busy ? 'Saving…' : lead ? 'Save the lead' : 'Save the stay'}</Button><Button variant="quiet" href="/admin/people">Cancel</Button></div>
     </div>
   )
 }

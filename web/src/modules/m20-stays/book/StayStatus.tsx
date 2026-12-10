@@ -16,6 +16,7 @@ import { apprenticeProgram, stayPrice } from '../lib/work-trade'
 import { dates, day, fullName, money, startMonth } from '../lib/show'
 import { stayPos } from '../lib/journey'
 import { EARLY } from '../lib/stages'
+import { askedOf, CAN_ASK_DATES } from '../lib/asked-dates'
 import { StayTrack } from '../StayTrack'
 import { AccountBox, KeepPosted } from './AccountBox'
 import { Md } from './AgreementText'
@@ -29,7 +30,7 @@ import { SummaryCard, type SummaryRow } from './SummaryCard'
 type Tint = 'green' | 'yellow' | 'blue' | 'violet' | 'red'
 interface Look { icon: IconName; tint: Tint; label: string; line: string }
 
-export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cancelling = false, onChange, onCancel, onFinish }: {
+export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cancelling = false, onChange, onCancel, onFinish, onDates, onWithdrawDates }: {
   v: PrivateView; book: BookData; x: FinishExtras; token: string
   /** Who's looking: the way into the portal depends on it */
   viewer?: 'visitor' | 'mine' | 'signed-in'
@@ -39,11 +40,15 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
   onChange: () => void; onCancel: () => void
   /** Open Finish booking: the whole of it, or only paying the rest */
   onFinish: (what: 'all' | 'balance') => void
+  /** Open Change your dates, and withdraw the dates asked for */
+  onDates: () => void
+  onWithdrawDates: () => void
 }) {
   const s = v.stay
   const [copied, setCopied] = useState(false)
   const [asking, setAsking] = useState(false)
   const booker = v.me.is_booker
+  const bookerFirst = v.people.find(p => p.is_booker)?.first_name ?? null
   const noWa = s.answers.no_whatsapp === true
   const asked = EARLY.includes(s.stage) || s.stage === 'waiting_list'
   const booked = ['deposit_paid', 'fully_paid', 'arriving'].includes(s.stage)
@@ -53,6 +58,9 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
   const program = application ? apprenticeProgram() : null
   const canChange = booker && asked && !application
   const canCancel = booker && !['on_site', 'left', 'not_coming'].includes(s.stage)
+  // Booked, through On site: the booker asks for other dates, the team answers (Sonia, 8 Dec)
+  const askedDates = askedOf(s)
+  const canAskDates = booker && CAN_ASK_DATES.includes(s.stage)
 
   // The place, its photo and the estimate (the agreed total once there is one)
   const room = book.rooms.find(r => r.id === s.item_id) ?? null
@@ -63,7 +71,9 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
   // deal is the answer, not the list-price estimate
   const dealOnly = s.total_amount === null && !!s.deal_note?.trim()
   // With 20+ hours a week: the dorm bed for the hours, food a day (lib/work-trade.ts)
-  const est = stayPrice(room, book.rooms, adults, s.check_in, s.check_out, s.hours_per_week, { guestType: v.guestType })
+  // An estimate only while it's still a request: not for a stay booked before Stays (its money is in the team's sheet),
+  // nor a cancelled or declined one (the review of 9 Dec)
+  const est = s.booked_before || s.stage === 'not_coming' ? null : stayPrice(room, book.rooms, adults, s.check_in, s.check_out, s.hours_per_week, { guestType: v.guestType })
   const nights = s.check_in && s.check_out ? Math.round((Date.parse(`${s.check_out}T00:00Z`) - Date.parse(`${s.check_in}T00:00Z`)) / 86400000) : 0
   const nightsWord = `${nights} ${nights === 1 ? 'night' : 'nights'}`
 
@@ -76,7 +86,10 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
       case 'waiting_list': return { icon: 'clock', tint: 'yellow', label: 'On the waiting list', line: "We'll write when something that fits becomes available. You can change your request until then." }
       case 'confirmed': return x.waiting
         ? { icon: 'check', tint: 'green', label: 'Almost booked', line: "We'll confirm as soon as we see your payment. We're excited to have you." }
-        : { icon: 'key', tint: 'blue', label: booker ? `Finish booking by ${day(s.hold_until)}` : 'Your stay is confirmed', line: `Your room is held until ${day(s.hold_until)}. Check your answers, agree to our agreements and pay ${s.agreed_at ? 'the deposit ' : ''}to keep it: a few minutes.` }
+        : booker
+          ? { icon: 'key', tint: 'blue', label: `Finish booking by ${day(s.hold_until)}`, line: `Your place is held until ${day(s.hold_until)}. Check your answers, agree to our agreements${s.total_amount === 0 ? '' : ` and pay ${s.agreed_at ? 'the deposit ' : ''}`} to keep it: a few minutes.` }
+          // A companion can't finish someone else's booking (the review of 9 Dec)
+          : { icon: 'key', tint: 'blue', label: 'Your stay is confirmed', line: `${bookerFirst ?? 'The person who booked'} is finishing the booking. Nothing to do for you.` }
       case 'deposit_paid': case 'fully_paid': case 'arriving':
         // Named after what's left (option C, 6 Dec): checking a payment they said they made, or the rest to pay
         return x.waiting
@@ -84,7 +97,10 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
           : booker && x.due > 0
             ? { icon: 'party', tint: 'green', label: 'Pay the rest before you arrive', line: `You're booked for ${dates(s.check_in, s.check_out)}. We can't wait to have you.` }
             : { icon: 'party', tint: 'green', label: "You're coming!", line: `We can't wait to have you, ${dates(s.check_in, s.check_out)}.` }
-      case 'on_site': return { icon: 'home', tint: 'green', label: "You're here", line: 'Welcome. Ask the team if you need anything.' }
+      // Arrived?: the daily job moved them On site on their arrival day, before anyone met them
+      case 'on_site': return s.arrived_at === null
+        ? { icon: 'home', tint: 'green', label: 'Your arrival day', line: "Welcome! The team will meet you when you arrive. Running late? Change your dates below." }
+        : { icon: 'home', tint: 'green', label: "You're here", line: 'Welcome. Ask the team if you need anything.' }
       case 'left': return { icon: 'heart', tint: 'violet', label: 'Thank you for staying', line: 'We hope to see you again.' }
       default: return s.closed_as === 'declined'
         ? { icon: 'x', tint: 'red', label: "We can't host this stay", line: 'You can ask again for other dates any time.' }
@@ -191,6 +207,15 @@ export function StayStatus({ v, book, x, token, viewer = 'visitor', error, cance
             title={room ? (s.total_amount !== null || dealOnly ? room.name : chosenLabel(room, book.rooms)) : s.nothing_free ? `Nothing available: ${s.wish ?? ''}` : 'To be agreed'}
             sub={s.total_amount !== null ? `${money(placePrice ?? s.total_amount, s.currency)} for ${nightsWord}${x.vat ? `, ${x.vat}` : ''}` : dealOnly ? `${nightsWord} · agreed with the team` : est ? `About ${fmtMoney(Math.round(est.total))} for ${nightsWord}${est.apprentice ? ` (the apprentice price, ${fmtMoney(est.apprentice.perMonth)} a month, food included)` : est.workTrade ? ` (${est.workTrade.dorm ? 'the dorm bed for your hours' : `${fmtMoney(Math.round(est.workTrade.credit))} off for your hours`}, food ${fmtMoney(est.workTrade.perDay)} a day)` : est.hoursOff ? ` (${fmtMoney(Math.round(est.hoursOff.amount))} off for ${est.hoursOff.hours} hours a week)` : ''}${x.vat ? `, ${x.vat}` : ''} · an estimate` : null}
             rows={rows} />}
+          {/* Change your dates: right under the stay's dates, the same place in every booked state (Sonia, 8 Dec) */}
+          {canAskDates && (askedDates ? (
+            <div className="rs-note rs-note--doc ad-asked" role="status">
+              <p><Icon name="clock" size={16} /> You asked to stay {dates(askedDates.checkIn, askedDates.checkOut)}. The team will answer soon: until then your dates stay as they are.</p>
+              <button type="button" className="ad-withdraw" onClick={onWithdrawDates}>Withdraw it</button>
+            </div>
+          ) : (
+            <button type="button" className="rs-go__soft ad-open" onClick={onDates}><Icon name="calendar" size={16} /> Change your dates</button>
+          ))}
           {(booked || s.stage === 'on_site' || (s.stage === 'confirmed' && x.waiting)) && booker && (
             <div className="rs-extra"><KeepPosted token={token} initial={!!s.answers.keep_posted} /></div>
           )}

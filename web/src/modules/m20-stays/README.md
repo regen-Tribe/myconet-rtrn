@@ -53,6 +53,12 @@ button; only the step's own content scrolls). It opens on its own (`StaysShell`:
   (`SummaryCard.tsx`), the reference with Copy, where the stay is in the journey, and one main action: Change your
   request · Finish booking by <date> · Pay the rest · Ask for other dates. With nothing to do: Explore the portal /
   Join the portal, or Go back to the portal. Finish booking itself is `FinishFlow.tsx`.
+- **Change your dates** (Sonia, 8 Dec 2026; `book/AskDates.tsx`, `lib/asked-dates.ts`): from Deposit paid to On site the
+  booker asks for other dates under the stay's card (on site, only the leaving day). The calendar is the booking's own
+  for their kind of place without their own nights; it shows the price difference (the whole stay priced again) and
+  whether their bed is booked. Kept in `stays.asked_*` until the team answers on the stay page (Approve runs
+  `stay_change_dates`, which clears it; Decline; both email the guest); the nights aren't held meanwhile. Next action
+  **Answer: <dates>**.
 - **Your stay** carries a tag in guest words (`lib/my-stay.ts › stayTag`): Waiting for approval, On the waiting list, Finish
   your booking by <date>, Booked, You're here. A booked stay whose booker still has money to pay says **Pay the rest ·
   $X** on the filled button (the private page's own sum; payments and charges are read with the service client after
@@ -248,7 +254,10 @@ renderBookingsAdmin`); without it, Applications, Bookings and People (roles) as 
   its stage values; `lead` is new (migration 20270110000000: someone added by hand from a DM, no request yet; the
   hospitality lead moves between Lead, Applied, In review and Call booked). Declined is Not coming with
   `closed_as = 'declined'` (`statusOf`). **Missing items** (agreements, balance, arrival time, WhatsApp) is a flag on
-  Ready to arrive. Guests keep their own words on the private link.
+  Ready to arrive. **Arrived?** is On site that nobody has confirmed (`stays.arrived_at` null, decision #157): the daily
+  job moves a booked stay to On site on its arrival day, once; **Confirm arrival** (People, the side panel, the stay
+  page) and **Arrived** (Arriving & leaving) call `public.stay_arrived` (migration 20270126000000), which logs it.
+  Guests keep their own words on the private link.
 - Old addresses: `/admin/stays` (and its `?view=`) and `/admin/stays/rooms` redirect; `/admin/places` opens Bookings ›
   Tools & spaces; `/admin/users` and `/admin/permissions` open Roles. A stay's page stays `/admin/stays/<id>`.
 
@@ -261,7 +270,7 @@ renderBookingsAdmin`); without it, Applications, Bookings and People (roles) as 
   (`lib/guest-type.ts`) unless the team sets `stay_staff.guest_type`; Apprentice is never worked out, only set (#149). Addresses on `.invalid` count as no email.
 - **Every person's next action** (`admin/next-action.ts`, shared by the rows and Today) is one clear button; the rest
   are under **More**, all done in the row (no page change), asking first where it can't be undone:
-  Check payment (admins) · Reply on WhatsApp / by email (New) · Send the link again (sent 2+ days ago, not opened) ·
+  Check payment (admins) · Reply on WhatsApp / by email (New) · Link not opened: send again (sent 2+ days ago, not opened, before arrival) ·
   Next step: … (late) · Confirm (admins; Talking, Call booked, Waiting list with a room and dates) · Send the Finish
   booking link (confirmed) · Remind about the balance (deposit paid) · Next step: … · Set a next step (an open stay with
   none) · Open. **Today** lists the rows whose action is due now (a Finish booking link when the hold ends tomorrow, a
@@ -303,7 +312,7 @@ Admin, only with the switch on (`core/lib/nav.ts`).
 | View | What | File |
 |---|---|---|
 | **Pipeline** (`/admin/people?view=pipeline`) | A column per stage; on a phone one stage at a time, picked from a row of stages. Waiting list and Not coming folded | `PipelineBoard.tsx` |
-| **Arriving & leaving** (`/admin/bookings?view=arrivals`) | Who arrives and leaves in the next seven days (and arrivals not marked yet, as Due), a row per stay whose name opens the person's side panel, with **Arrived** (sets On site, logged; admins only, as the database allows) once the day has come (decision #137), then **Undo** for 8 seconds (back to the status it had; later, the stay page's More has **Not arrived yet**, decision #138). Someone who arrives and leaves within the week is in both lists, each row saying the other day, and the tab counts people once (`comingGoingCount`). In order of value: the date and **arrival time** (the booker's `stay_contacts.arrival.time`; nothing asks for it yet, so it shows only once something saves it), room, nights, **still to pay** (`balanceDue` after checked payments: "still to pay", and "still to pay before they leave" for a leaver), **WhatsApp** (Call for someone without WhatsApp), and for a leaver **Next guest the same day** or **Free after** (another booked stay or a room booking starts in that room that day), or **Shared: the other guest stays on**. Test accounts are left out of every Bookings view and count (`admin/test-accounts.ts`). Diet and allergies (step 2's `user_food`) only when given, as tags. Admins and the hospitality lead only, the people who read phones in Contacts | `ComingGoing.tsx`, `ComingGoingList.tsx` |
+| **Arriving & leaving** (`/admin/bookings?view=arrivals`) | Who arrives and leaves in the next seven days (and arrivals not marked yet, as Due), a row per stay whose name opens the person's side panel, with **Arrived** (`public.stay_arrived`: sets On site, or confirms an Arrived? stay, logged; admins only) once the day has come (decisions #137, #157), then **Undo** for 8 seconds (back to the status it had, or back to Arrived?; later, the stay page's More has **Not arrived yet**, decision #138). Someone who arrives and leaves within the week is in both lists, each row saying the other day, and the tab counts people once (`comingGoingCount`). In order of value: the date and **arrival time** (the booker's `stay_contacts.arrival.time`; nothing asks for it yet, so it shows only once something saves it), room, nights, **still to pay** (`balanceDue` after checked payments: "still to pay", and "still to pay before they leave" for a leaver), **WhatsApp** (Call for someone without WhatsApp), and for a leaver **Next guest the same day** or **Free after** (another booked stay or a room booking starts in that room that day), or **Shared: the other guest stays on**. Test accounts are left out of every Bookings view and count (`admin/test-accounts.ts`). Diet and allergies (step 2's `user_food`) only when given, as tags. Admins and the hospitality lead only, the people who read phones in Contacts | `ComingGoing.tsx`, `ComingGoingList.tsx` |
 | **A stay** (`/admin/stays/<id>`) | People (with emergency contacts for admins and the general manager), room and dates, the deal, payments (screenshots by signed link), answers, source, next step, the log; WhatsApp (wa.me) and the Meet link; admins: Confirm (with the Wise payment links they made for this stay, named with its reference), Decline, Checked, change room or dates, record a payment | `StayPage.tsx` |
 | **Add a person** (`/admin/stays/new`) | Admins and the hospitality lead (entering a request or a **lead**, not approving it): the booking's fields by hand (a lead needs no dates or room, only WhatsApp or email), for the old website form or WhatsApp; placeholders for everyone at once | `AddStay.tsx` |
 

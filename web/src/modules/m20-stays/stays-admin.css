@@ -212,3 +212,21 @@ button.cg-open { background: none; border: 0; padding: 0; margin: 0; font: inher
 /* On a phone More is the last button, near the right edge: its menu opens leftwards so it stays on screen */
 /* On a phone the menu spans the actions row, so a long status line (Not arrived yet …) never runs off the screen */
 @media (max-width: 639px) { .sty-actions { position: relative; } .sty-more { position: static; } .sty-more__menu { left: 0; right: 0; min-width: 0; } .sty-more__menu .v4-select { width: 100%; min-width: 0; } }
+
+/* They ask for other dates (StayPage › AskedDatesCard): first in the main column, until it's answered */
+.sty-asked { border: 2px solid var(--yellow, #ffe08a); }
+.sty-asked .sty-dl { margin-bottom: 6px; }
+.sty-asked .sty-tick { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 14px; cursor: pointer; }
+.sty-asked .sty-tick input { width: 18px; height: 18px; }
+
+/* Admins edit anything on a stay (StayEditors.tsx): a person or the circles as a group inside the form */
+.sty-form .sty-fieldset { border: 1px solid var(--line, #e5e5e5); border-radius: 10px; padding: 10px 12px; margin: 0; min-width: 0; display: grid; gap: 8px; }
+.sty-form .sty-fieldset[disabled] { opacity: .55; }
+.sty-form .sty-fieldset legend { font-size: 13px; font-weight: 600; color: var(--ink-2); padding: 0 4px; }
+.sty-form .sty-fieldset .sty-row { margin-top: 0; }
+.sty-form .sty-fieldset .sty-row > label { flex: 1 1 160px; }
+.sty-form label.sty-check { display: flex; align-items: center; gap: 6px; }
+.sty-chip { border: 1px solid var(--line, #e5e5e5); background: none; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.sty-chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg, #fff); }
+/* People's tabs on a phone (the click-test of 9 Dec: Roles sat past the edge of a 375px screen): two rows, not a hidden scroll */
+@media (max-width: 419px) { .sty-views { flex-wrap: wrap; border-radius: 18px; row-gap: 2px; } }

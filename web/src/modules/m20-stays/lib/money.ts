@@ -69,7 +69,7 @@ export function stayMoney(
       // bed off and add the food back ("− $1,356, + $600"), as if the hours were worth the bed's full price
       // (Oscar, 3 Dec: "math is funny here… the 80 hrs actually cover 600"). Two adults at the full hours: food for two.
       const food = w.people > 1 ? `food for two, ${fmt(w.perDay)} a day each` : `food, ${fmt(w.perDay)} a day`
-      lines.push({ label: w.dorm ? `Their hours of work-trade (what's left is ${food})` : `Their hours of work-trade (what's left: the difference from a dorm bed, and ${food})`, amount: w.credit, minus: true })
+      lines.push({ label: w.dorm ? `Their hours of work-trade (they pay only the ${food})` : `Their hours of work-trade (they pay the difference from a dorm bed, and ${food})`, amount: w.credit, minus: true })
     }
     // Under 20 hours: every `everyHours` a week take `offPerMonth` off a month, pro rata (lib/work-trade.ts › hoursOff)
     if (est.hoursOff) lines.push({ label: `Their ${est.hoursOff.hours} hours a week (${fmt(est.hoursOff.perMonth)} off a month)`, amount: est.hoursOff.amount, minus: true })

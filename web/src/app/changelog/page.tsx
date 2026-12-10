@@ -4,6 +4,108 @@ import { ChangelogView } from './ChangelogView'
 // ENTRIES is written by the release (web/scripts/release.mjs) from the notes in changes/: don't add to it in a change.
 const ENTRIES = [
   {
+    version: 'v4.180.10',
+    date: '2026-12-10',
+    title: 'The booking says what the apprentice program is',
+    items: ['Booking a stay, the step about giving time shows the apprentice program as a card under the two choices, with what it is, its price and its facts. Tap it to read more and apply.', 'The first step\'s line about the program now says who it\'s for, and that apprentices don\'t need to pick a place.'],
+  },
+  {
+    version: 'v4.180.9',
+    date: '2026-12-09',
+    title: 'Someone the team marked On site shows On site on People',
+    items: ['On People, someone the team marked On site (who lives here) shows as On site and is counted there, whatever their stay says, until someone clicks Away or From bookings.'],
+  },
+  {
+    version: 'v4.180.8',
+    date: '2026-12-09',
+    title: 'Old workers.dev links open the same page on the community\'s own domain',
+    items: ['Links to the portal\'s old workers.dev address now open the same page on the community\'s own address, and sign-up emails bring you back to where you signed up.'],
+  },
+  {
+    version: 'v4.180.7',
+    date: '2026-12-09',
+    title: 'People shows "Dates over: did they come?" on the row',
+    items: ['On People, a stay whose dates are over shows "Dates over: did they come?" as its next action, instead of "Dates passed".'],
+  },
+  {
+    version: 'v4.180.6',
+    date: '2026-12-09',
+    title: 'Stays whose dates are over ask whether they came',
+    items: ['A booked stay whose last night has passed, with nobody marked arrived, now asks "Dates over: did they come?" instead of offering the Finish booking email.', 'Bed and food says the same thing in the side panel and on the stay page.', 'The work-trade estimate says the food is in what they pay.', 'People\'s tabs wrap onto two rows on a narrow phone, so Roles stays in view.'],
+  },
+  {
+    version: 'v4.180.5',
+    date: '2026-12-09',
+    title: 'Getting around the stays CRM',
+    items: ['Signing in from a link to a stay (or People, or Bookings) takes you back to that page, not to Home.', 'A stay\'s page has a way back to People.', 'Circle leads who don\'t run hosting no longer see People and Bookings in the menu, which only locked them out.', '"X asked to book" opens Tools & spaces for a tool or space request, not Rooms.', 'On a phone, a dot on Menu says something waits for you there.'],
+  },
+  {
+    version: 'v4.180.4',
+    date: '2026-12-09',
+    title: 'People counts one thing and names each action once',
+    items: ['People\'s "New requests to answer" matches the number next to People in the menu, and "Needs action" counts the same rows as the Contacts tab.', 'Clearer words in People and on the stay page: "Volunteer (guessed)", "no total", "No account", "Mark as checked", "Decline and email them", "Approve again and email them", "Change their dates first", "Add a stay or lead".', 'Hours show "not recorded" only for volunteers whose hours are missing; other stays show a quiet dash.', 'The status pill explains "Arrived?", "Booked before" and "Lead" when you hover it.'],
+  },
+  {
+    version: 'v4.180.3',
+    date: '2026-12-09',
+    title: 'The stays pipeline no longer loses no-shows, leads or unpaid arrivals',
+    items: ['A guest nobody confirmed as arrived is no longer moved to Departed by itself: they stay under "arrivals to confirm".', 'An approved guest who arrives before paying can be confirmed as arrived.', 'A lead can be given a room and dates, so Approve works for leads.', 'Companions no longer get their own actions or double counts in People; the booker\'s row carries the stay.', '"Answer: <dates>" no longer stays on cancelled or departed stays, and people who never came don\'t show "Left".'],
+  },
+  {
+    version: 'v4.180.2',
+    date: '2026-12-09',
+    title: 'Guests get the email, price and button that fit where their stay is',
+    items: ['The team\'s "email their link" says which email goes out (Finish booking link, what\'s still to pay, "You\'re coming!", their request link), and isn\'t offered once a guest is here or for a lead who never asked.', 'Paying the rest now includes extra charges (food, laundry) and works after a stay is fully paid.', 'Stays booked before the portal no longer show guests an estimated price.', 'Someone added to a stay is no longer asked to finish booking, and their invite says the stay is booked when it is.', 'On their arrival day, guests can still move their arrival if they\'re running late.'],
+  },
+  {
+    version: 'v4.180.1',
+    date: '2026-12-09',
+    title: 'No "send the link again" for guests already on site',
+    items: ['Admin › People no longer asks you to send the private link again to someone who has already arrived, and the button now says why it shows ("Link not opened: send again").'],
+  },
+  {
+    version: 'v4.180.0',
+    date: '2026-12-09',
+    title: 'Admins change anything on a stay, hours a week included',
+    items: ['On a stay\'s page, admins can edit About them, Who\'s coming (names, emails, phones, children, companions added or taken off) and Work-trade (hours a week, what they\'d help with, type and role). Every change is written in the stay\'s log.', 'On People, admins set Hours a week right in the grid.'],
+  },
+  {
+    version: 'v4.179.2',
+    date: '2026-12-09',
+    title: 'On site counts the arrivals still to confirm',
+    items: ['On People, the On site chip counts everyone here, with the arrivals not confirmed yet. Arrived? is the part still to confirm.'],
+  },
+  {
+    version: 'v4.179.1',
+    date: '2026-12-08',
+    title: 'Each hours button says what it takes off',
+    items: ['On the booking\'s hours step, each hours button now shows what those hours take off a month, and the price reads like a receipt: the stay without hours, what your hours take off, and what you pay.'],
+  },
+  {
+    version: 'v4.179.0',
+    date: '2026-12-08',
+    title: 'The hours step shows the price and what the hours take off',
+    items: ['When you pick your hours a week while booking a stay, you now see the price with your hours, how much they take off, and the price without them.'],
+  },
+  {
+    version: 'v4.178.0',
+    date: '2026-12-08',
+    title: 'Past a month, each night is the monthly price ÷ 30 (a community setting)',
+    items: ['Where the community has set it, a stay longer than a month costs the monthly price for each whole month and a 30th of it for every night after, whether it was booked that long or extended.'],
+  },
+  {
+    version: 'v4.177.0',
+    date: '2026-12-08',
+    title: 'Guests ask to change their dates; the team approves with one tap',
+    items: ['On your stay\'s page, Change your dates: stay longer or leave earlier, from the time your stay is booked until you leave. The calendar shows what\'s available and roughly what it changes in the price; the team confirms.', 'The team sees the request at the top of the stay and in Today, with the new nights, the price difference and whether the bed is free, and answers with Approve, Change first or Decline. The guest gets an email either way.'],
+  },
+  {
+    version: 'v4.176.0',
+    date: '2026-12-08',
+    title: 'Stays move to On site on their arrival day; the team confirms the arrival and says how money was paid',
+    items: ['A booked stay moves to On site by itself on its arrival day, as "Arrived?" in its own colour, until the team taps Confirm arrival.', 'Recording a payment by hand asks how it was paid (Wise, cash, card, bank transfer or other); People\'s export says it.', 'With food in the price, Extra charges no longer offer food.', 'The stay\'s log no longer says "Money set" when nothing changed.', 'The booking\'s About step says why it asks: "Introduce yourself", this is how the community meets you.'],
+  },
+  {
     version: 'v4.175.0',
     date: '2026-12-07',
     title: 'Drag a stay\'s ends on the Bookings calendar; change dates from the side panel',
