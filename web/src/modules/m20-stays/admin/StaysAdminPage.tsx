@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Button, EmptyState, Icon, PageHeader } from '@/core/components/v4'
-import { BOOKED, EARLY, FOLDED, PIPELINE, STAGE_LABEL, OPEN } from '../lib/stages'
+import { BOOKED, FOLDED, PIPELINE, STAGE_LABEL, OPEN } from '../lib/stages'
 import { addDays, dates, day, partyName, todayKey } from '../lib/show'
 import type { StayPersonRow, StayRow } from '../lib/types'
 import { loadFood, loadStays, requireStaysTeam, type StaysData } from './admin-server'
@@ -9,7 +9,7 @@ import { PipelineBoard, type PipelineCard } from './PipelineBoard'
 import { UnmatchedMoney } from './UnmatchedMoney'
 import { ActionList, ContactsTable } from './ContactsTable'
 import { loadContacts } from './contacts-server'
-import { todayRows } from './next-action'
+import { needsAction, todayRows } from './next-action'
 import { STAY_SETTINGS } from '../lib/config'
 import { requestClashes } from '../lib/overlaps'
 import { StaysLocked } from './StaysLocked'
@@ -66,7 +66,7 @@ export function PeopleHead({ on, counts }: { on: PeopleView; counts?: Partial<Re
   return (
     <>
       <PageHeader title="People" subtitle="Everyone who asked to stay or joined, where they are, and the one thing to do next for each."
-        actions={<Button size="sm" icon="plus" href="/admin/stays/new">Add a person</Button>} />
+        actions={<Button size="sm" icon="plus" href="/admin/stays/new">Add a stay or lead</Button>} />
       <Tabs tabs={PEOPLE_TABS} on={on} counts={counts} />
     </>
   )
@@ -97,7 +97,7 @@ export function BookingsHead({ on, counts }: { on: BookingsView; counts?: Partia
  * tabs; Roles is the old Permissions page.
  */
 export async function renderPeople(view: Exclude<PeopleView, 'roles'>, everyone = false, showTests = false) {
-  const gate = await requireStaysTeam()
+  const gate = await requireStaysTeam('/admin/people')
   if ('locked' in gate) return <StaysLocked />
   const today = todayKey()
   // Test accounts and their stays are left out of every list and count here (tabs, strip, chips, Pipeline, Payments,
@@ -113,10 +113,12 @@ export async function renderPeople(view: Exclude<PeopleView, 'roles'>, everyone 
   // Every tab's number is the same kind of thing: what needs the team in that tab (Contacts: rows needing action;
   // Payments: payments to check). Pipeline shows its own column counts, so its tab has none (QA, 29 Nov: Contacts
   // counted "needs action" and Pipeline every open stay)
-  const toReview = todayRows(rows, gate.access, today).filter(r => r.stay && [...EARLY, 'waiting_list'].includes(r.stay.stage))
+  // New requests to answer: the menu's People number (lib/review-count.ts), the booker's row of each stay at Applied. The
+  // later early stays with something due are under Needs action (the review of 9 Dec: the menu said 1, the strip 3)
+  const toReview = todayRows(rows, gate.access, today).filter(r => r.stay?.stage === 'new' && r.stay.isBooker)
   const joins = view === 'contacts' ? await joinApplications(gate.supabase) : []
   const counts: Partial<Record<PeopleView, number>> = {
-    contacts: rows.filter(r => r.needs.length).length,
+    contacts: rows.filter(r => needsAction(r, { access: gate.access, today })).length,
     payments: rows.filter(r => r.toCheck).length + data.unmatched.length,
   }
   const loose = view === 'months' ? await looseBookings(gate.supabase, data) : []
@@ -156,7 +158,7 @@ export async function renderPeople(view: Exclude<PeopleView, 'roles'>, everyone 
  * Rooms (the places to stay: prices, photos, approval) and Tools & spaces (their requests and inventory).
  */
 export async function renderBookingsAdmin(view: BookingsView, opts: { month?: string; item?: string } = {}) {
-  const gate = await requireStaysTeam()
+  const gate = await requireStaysTeam('/admin/bookings')
   if ('locked' in gate) return <StaysLocked />
   // Test accounts are left out of every Bookings view and count, as People leaves them out (presence = test)
   const [all, tests] = await Promise.all([loadStays(gate.supabase), loadTestProfiles(gate.supabase)])

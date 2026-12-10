@@ -174,8 +174,8 @@ function Facts({ r, loading, actions }: { r: ContactRow; loading: boolean; actio
       </Sec>
       <Sec icon="handshake" title="Work-trade">
         {row(COL_LABEL.type, x ? <>{x.guestTypeLabel}{x.guestTypeSet ? '' : quiet(' · worked out from nights and hours')}</> : null)}
-        {row(COL_LABEL.hours, x?.hours ? `${x.hours}` : x?.noWorkTrade ? quiet(NO_WORK_TRADE) : unknown)}
-        {row('Bed and food', x?.elsewhere ? moneyElsewhere() : s.total !== null ? 'As agreed with the team' : x?.apprentice ? `An apprentice: ${usd(x.apprentice)} a month, food included` : x?.covered ? `Their hours pay for a dorm bed · food ${usd(foodPerDay())} a day${x.owedNote === 'difference + food' ? ' · this place costs the difference' : ''}` : x?.hoursOff ? `Pays for the place, ${usd(x.hoursOff.perMonth)} off a month for ${x.hoursOff.hours} hours a week` : x?.hours ? 'Pays for the place' : null)}
+        {row(COL_LABEL.hours, x?.hours ? `${x.hours}` : x?.noWorkTrade ? quiet(NO_WORK_TRADE) : x?.guestType === 'volunteer' ? unknown : null)}
+        {row('Bed and food', x?.elsewhere ? moneyElsewhere() : s.total !== null || x?.agreed ? 'As agreed with the team' : x?.apprentice ? `An apprentice: ${usd(x.apprentice)} a month, food included` : x?.covered ? `Their hours pay for a dorm bed · food ${usd(foodPerDay())} a day${x.owedNote === 'difference + food' ? ' · this place costs the difference' : ''}` : x?.hoursOff ? `Pays for the place, ${usd(x.hoursOff.perMonth)} off a month for ${x.hoursOff.hours} hours a week` : x?.hours ? 'Pays for the place' : null)}
       </Sec>
       <Sec icon="briefcase" title="Deal and payment">
         {x?.elsewhere ? row('Money', moneyElsewhere()) : <>
@@ -314,7 +314,7 @@ function StaySections({ d, r, me, actions, canEditDates = false, onDone = () => 
         <dt>How they heard</dt><dd>{sourceLabel(stay.source_channel, stay.source_note, null, a.heard_from)}</dd>
         {d.otherStays.length > 0 && <><dt>Stayed before</dt><dd>{d.otherStays.map(o => `${dates(o.check_in, o.check_out)} (${STAGE_LABEL[o.stage]})`).join(', ')}</dd></>}
       </Sec>
-      <Sec icon="chat" title="Contact">
+      <Sec icon="chat" title={r.stay && !r.stay.isBooker && booker ? `Contact · ${booker.first_name} booked this stay` : 'Contact'}>
         <dt>Email</dt><dd>{booker?.email ? <a href={`mailto:${booker.email}`}>{booker.email}</a> : quiet('No email')}</dd>
         <dt>{noWa ? 'Phone' : 'WhatsApp'}</dt><dd>{phone ? <a href={(noWa ? telLink(phone) : whatsappLink(phone, waHello({ guest: booker?.first_name, me, stage: stay.stage }))) ?? undefined} target={noWa ? undefined : '_blank'} rel="noopener">{showPhone(phone)}</a> : quiet('No number')}{noWa && phone ? quiet(' · no WhatsApp') : null}</dd>
         <dt>Account</dt><dd>{prof ? (prof.account ? 'Has an account' : 'Placeholder profile (no account yet)') : 'No account yet'}</dd>
@@ -338,7 +338,7 @@ function StaySections({ d, r, me, actions, canEditDates = false, onDone = () => 
             : `They pay for the place (${wt.fromHours}+ hours a week${workTradeLength()} cover a dorm bed)`}</dd>
           <dt>Would help with</dt><dd>{stay.skills.length ? stay.skills.join(', ') : quiet('Not said')}</dd>
           {a.daily_work && <><dt>Own job or projects</dt><dd>{DAILY[String(a.daily_work)] ?? String(a.daily_work)}</dd></>}
-        </> : <><dt>Hours a week</dt><dd>{stay.entered_via === 'hand' ? <span className="pp-unknown">not recorded</span> : quiet(NO_WORK_TRADE)}</dd></>}
+        </> : <><dt>Hours a week</dt><dd>{stay.entered_via === 'hand' && r.sheet?.guestType === 'volunteer' ? <span className="pp-unknown">not recorded</span> : quiet(stay.entered_via === 'hand' ? '–' : NO_WORK_TRADE)}</dd></>}
       </Sec>
       <Sec icon="briefcase" title="Deal and payment">
         <PanelMoney m={m} stay={stay} toCheck={toCheck} />

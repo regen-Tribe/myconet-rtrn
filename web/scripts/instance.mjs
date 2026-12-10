@@ -121,7 +121,7 @@ function staysPublic(sr) {
       version: String(sr.agreements?.version ?? ''), url: sr.agreements?.url ?? '', title: sr.agreements?.title ?? 'Community Agreements',
       note: sr.agreements?.note ?? '', stayNote: sr.agreements?.stayNote ?? '',
     },
-    food: { perDay: Number(sr.food?.perDay ?? 0), fromHours: Number(sr.food?.fromHours ?? 20), fromNights: Number(sr.food?.fromNights ?? 0), everyHours: Number(sr.food?.everyHours ?? 0), offPerMonth: Number(sr.food?.offPerMonth ?? 0) },
+    food: { perDay: Number(sr.food?.perDay ?? 0), fromHours: Number(sr.food?.fromHours ?? 20), fromNights: Number(sr.food?.fromNights ?? 0), everyHours: Number(sr.food?.everyHours ?? 0), offPerMonth: Number(sr.food?.offPerMonth ?? 0), inPrice: sr.food?.inPrice === true },
     apprentice: {
       perMonth: Number(sr.apprentice?.perMonth ?? 0), url: typeof sr.apprentice?.url === 'string' ? sr.apprentice.url : '',
       // The program's own application in the booking (lib/config.ts): its facts, shown on the screen about it
@@ -156,7 +156,7 @@ function publicEnv(cfg) {
     NEXT_PUBLIC_BRAND_MARK: cfg.brandMark ?? '',
     // What a stay costs on top of each place's own rates: "stays": { currency, vatPercent, longStay, notes }
     // (modules/m15-bookings/lib/pricing.ts › STAY_RULES)
-    NEXT_PUBLIC_STAY_RULES: cfg.stays ? JSON.stringify({ currency: cfg.stays.currency, vatPercent: cfg.stays.vatPercent, longStay: cfg.stays.longStay, notes: cfg.stays.notes }) : '',
+    NEXT_PUBLIC_STAY_RULES: cfg.stays ? JSON.stringify({ currency: cfg.stays.currency, vatPercent: cfg.stays.vatPercent, longStay: cfg.stays.longStay, notes: cfg.stays.notes, monthProRata: cfg.stays.monthProRata === true }) : '',
     // The community's time zone, for dates said in meetings ("by Friday") and task times
     COMMUNITY_TIME_ZONE: cfg.timeZone ?? 'UTC',
     // The same for the browser, so a time drawn on the server and in the browser is the same (hydration, React #418)

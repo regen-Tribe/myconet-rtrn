@@ -4,7 +4,7 @@ import { StayTrack } from '@/modules/m20-stays/StayTrack'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { isCircleAdmin, isJoiningOrAbove, ROLE_LABELS } from '@/core/lib/roles'
+import { isAdmin, isCircleAdmin, isJoiningOrAbove, ROLE_LABELS } from '@/core/lib/roles'
 import { isMenuActive, menuGroups, tabKeys, type MenuItem } from '@/core/lib/nav'
 import { COMMUNITY_NAME, JOIN_AT_ONCE, NEXT_STEP_MINE } from '@/core/lib/instance'
 import { VERSION } from '@/core/lib/version'
@@ -243,7 +243,9 @@ export default function MenuV4({ mobileOpen, onClose, role, isLoggedIn, state, c
           // Design review: a visitor's home is About, so My dashboard (which would send them there) isn't listed
           const items = g.items.filter(i => (!i.admin || isCircleAdmin(role)) && !(!isLoggedIn && i.key === 'dashboard')
             // With joining at once nobody waits for a steward: Applications leaves the menu once none is pending (the page still opens)
-            && !((JOIN_AT_ONCE || STAYS_MENU) && i.key === 'applications' && !state.counts.applications))
+            && !((JOIN_AT_ONCE || STAYS_MENU) && i.key === 'applications' && !state.counts.applications)
+            // With Stays, People and Bookings open for admins and the hospitality lead only: no item that locks
+            && !(STAYS_MENU && (i.key === 'people' || i.key === 'bookings') && !isAdmin(role) && !state.counts.staysTeam))
           if (!items.length) return null
           return (
             <div key={g.label} role="group" aria-label={g.label} className="mv4-group">
