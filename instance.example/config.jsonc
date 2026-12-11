@@ -51,7 +51,8 @@
   // What a stay costs on top of each place's own prices (Admin › Bookings › Edit): the currency, tax added on
   // top, percent off the whole stay from so many whole months, and plain lines shown under the prices.
   // Leave it out for no tax and no discounts, in USD.
-  // "stays": { "currency": "USD", "vatPercent": 0, "longStay": [{ "months": 2, "percent": 10 }], "notes": [] },
+  // "monthProRata": true prices every night past a whole month at the monthly rate ÷ 30 (else weeks, then nights).
+  // "stays": { "currency": "USD", "vatPercent": 0, "longStay": [{ "months": 2, "percent": 10 }], "notes": [], "monthProRata": false },
   // In the same "stays": the stays module (core m20-stays): a record per stay, Admin › People and Bookings, a public booking link that
   // needs no account (Turnstile: "turnstileSiteKey" + the TURNSTILE_SECRET_KEY secret), a private link per request,
   // Finish booking. Off unless "requests" is true. Emails need the STAYS_SMTP_PASSWORD secret; the daily jobs
@@ -61,8 +62,11 @@
   //   "agreements": { "version": "1.0", "url": "https://…", "title": "Community Agreements" }, "turnstileSiteKey": "",
   //   "email": { "from": "you@gmail.com", "smtpHost": "smtp.gmail.com", "smtpPort": 465 }
   //   "food": { "perDay": 0, "fromHours": 20 }   work-trade: from fromHours a week the hours pay for a dorm bed and the
-  //     person pays perDay for food (0 = off) · "teamEmail": "" one shared inbox for the team's emails (empty = admins
-  //     and the hospitality lead) · "sheetName": "" the People grid's button for the team sheet's column order
+  //     person pays perDay for food (0 = off); "inPrice": true when food is in every place's price, so Extra charges
+  //     don't offer food · "teamEmail": "" one shared inbox for the team's emails (empty = admins
+  //     and the hospitality lead) · "signupEmail": false  true = the team's inbox also gets an email when someone makes an
+  //     account (confirms their Sign up, or makes it from their stay's link) · "arrivalGuide": { "url": "", "title":
+  //     "your welcome guide" } linked in the email two days before arrival · "sheetName": "" the People grid's button for the team sheet's column order
   //   "dailyHour": 6   the hour, in "timeZone", the Worker's own Cron Trigger runs the daily jobs (holds, reminders,
   //     Ready to arrive, the team's morning summary; needs STAYS_DAILY_SECRET). Left out = nothing calls them
 

@@ -60,8 +60,8 @@ Migration: `supabase/migrations/20261101_m15_bookings.sql` (repo root).
 ## Prices
 
 - `booking_items.stay_prices` (jsonb): `{ "night": 70, "week": 490, "month": 1700, "two": { … } }`, before tax; every key optional. Set in the item's Edit form. Migration `20261230000000_stay_prices.sql`.
-- The community's rules are config, not code: `"stays": { currency, vatPercent, longStay: [{ months, percent }], notes: [] }` in `instance/config.jsonc`.
-- `estimateStay`: whole months at the monthly rate, whole weeks at the weekly, then nights; a few nights never cost more than a week, nor the rest of a stay more than a month; the long-stay discount counts whole months; tax goes on last. The result is shown as an estimate and stored nowhere.
+- The community's rules are config, not code: `"stays": { currency, vatPercent, longStay: [{ months, percent }], notes: [], monthProRata }` in `instance/config.jsonc`.
+- `estimateStay`: whole months at the monthly rate, whole weeks at the weekly, then nights; a few nights never cost more than a week, nor the rest of a stay more than a month (with `monthProRata`, every night past a whole month is the monthly rate ÷ 30 instead); the long-stay discount counts whole months; tax goes on last. The result is shown as an estimate and stored nowhere.
 - `bookings.guests`: how many people. Read on its own (like photos and prices), so the page works before the migration.
 - Not in the second brain yet (follow-up: a note per place with its prices).
 

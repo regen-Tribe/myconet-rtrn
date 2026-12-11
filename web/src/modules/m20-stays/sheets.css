@@ -170,3 +170,8 @@ button.sh-type--btn:hover, button.sh-type--btn:focus-visible { box-shadow: inset
 .mg-said { margin: 0; min-height: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: var(--ink-3); }
 .mg-said b { color: var(--ink); }
 .mg-said--bad { color: var(--red-ink, #a3321f); }
+
+/* Hours a week, set in the grid by admins (SheetTable › setHours) */
+.sh-hours { width: 64px; min-height: 32px; padding: 2px 6px; text-align: right; }
+.sh-hours-btn { background: none; border: 0; padding: 2px 4px; font: inherit; color: inherit; cursor: pointer; border-radius: 6px; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sh-hours-btn:hover { background: var(--bg-2, #f4f4f4); }

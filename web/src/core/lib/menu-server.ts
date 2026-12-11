@@ -40,7 +40,7 @@ export interface MenuState {
   /** Design review: the join path's three steps, shown as marks on the next step instead of the role journey */
   progress?: { label: string; done: boolean }[]
   /** people: stay requests waiting for the team's review (m20-stays › review-count), for admins and the hospitality lead */
-  counts: { tasks: number; applications: number; bookings: number; people: number }
+  counts: { tasks: number; applications: number; bookings: number; people: number; staysTeam?: boolean }
   /** Stays: which of Join the portal / Stay with us / Your stay to show (set in layout.tsx; m20-stays › stayCta) */
   cta?: import('@/modules/m20-stays/lib/my-stay').StayCta | null
   /** Who's signed in, for the foot of the menu (set in layout.tsx) */
@@ -108,6 +108,13 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const PERSON = 'id, first_name, last_name, username, avatar_url'
 type Person = { id: string; first_name: string | null; last_name: string | null; username: string | null; avatar_url: string | null }
 type Waiting = { created_at: string; user_profiles: Person | Person[] | null }
+/** Where the oldest booking request is answered: a tool's or space's in Tools & spaces, a room's in Rooms (the review of
+ *  9 Dec: a tool request opened Rooms, "No requests waiting") */
+const requestsHref = (b: unknown): string => {
+  const item = (b as { item?: { category?: string } | { category?: string }[] | null } | undefined)?.item
+  const cat = Array.isArray(item) ? item[0]?.category : item?.category
+  return BOOKING_REQUESTS.href === '/admin/bookings/rooms' && cat && cat !== 'accommodation' ? '/admin/bookings/tools' : BOOKING_REQUESTS.href
+}
 const whoOf = (w: Waiting | undefined): NextStep['who'] => {
   const p = Array.isArray(w?.user_profiles) ? w?.user_profiles[0] : w?.user_profiles
   if (!p) return undefined
@@ -129,11 +136,13 @@ async function reviewMenuState(supabase: Db, userId: string, role: string, stayN
     supabase.from('deliverables').select('id', { count: 'exact', head: true }).eq('assignee_id', userId).neq('status', 'done'),
     lead ? supabase.from('applications').select(`created_at, user_profiles!applications_user_id_fkey(${PERSON})`, { count: 'exact' }).eq('status', 'pending').order('created_at').limit(1)
       : Promise.resolve({ data: [] as Waiting[], count: 0 }),
-    admin ? supabase.from('bookings').select(`created_at, user_profiles!bookings_user_id_fkey(${PERSON})`, { count: 'exact' }).eq('status', 'pending').order('created_at').limit(1)
+    admin ? supabase.from('bookings').select(`created_at, item:booking_items(category), user_profiles!bookings_user_id_fkey(${PERSON})`, { count: 'exact' }).eq('status', 'pending').order('created_at').limit(1)
       : Promise.resolve({ data: [] as Waiting[], count: 0 }),
     loadStaysToReview(supabase, userId, role),
   ])
-  const counts = { tasks: tasksRes.count ?? 0, applications: appsRes.count ?? 0, bookings: bookingsRes.count ?? 0, people: stays.count }
+  // staysTeam: People and Bookings open only for admins and the hospitality lead (the review of 9 Dec: other circle
+  // leads saw both in the menu and were locked out of both)
+  const counts = { tasks: tasksRes.count ?? 0, applications: appsRes.count ?? 0, bookings: bookingsRes.count ?? 0, people: stays.count, staysTeam: stays.team }
 
   // A guest who hasn't joined, or hasn't become a member yet: their stay before the way in (nobody waits on them)
   if (stayNext && !member) return { next: stayNext, journey: isJoiningOrAbove(role) ? 1 : 0, counts }
@@ -201,7 +210,7 @@ async function reviewMenuState(supabase: Db, userId: string, role: string, stayN
     const when = ago(w!.created_at)
     if (kind === 'application') return { next: { title: `${name} asked to join`, line: `Join application · ${when}${more}`, href: '/admin/applications', who }, journey: 2, counts }
     if (kind === 'stay') return { next: { title: `${name} wants to stay`, line: `Stay request · ${when}${more}`, href: '/admin/people', who }, journey: 2, counts }
-    return { next: { title: `${name} asked to book`, line: `Booking request · ${when}${more}`, href: BOOKING_REQUESTS.href, who }, journey: 2, counts }
+    return { next: { title: `${name} asked to book`, line: `Booking request · ${when}${more}`, href: requestsHref(bookingsRes.data?.[0]), who }, journey: 2, counts }
   }
 
   // 2. Their stay, when it needs something from them

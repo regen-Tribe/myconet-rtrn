@@ -12,6 +12,7 @@ import type { BookData } from './book-server'
 import type { PrivateView } from './private-server'
 import { FinishFlow, type FinishExtras } from './FinishFlow'
 import { StayStatus } from './StayStatus'
+import { AskDates } from './AskDates'
 // Its own look also inside the portal's shell, where StaysShell (which imports it) isn't around it
 import '../book.css'
 
@@ -19,6 +20,7 @@ export function PrivateStay({ v, token, book, x, viewer = 'visitor', children }:
   const router = useRouter()
   const [editing, setEditing] = useState(false)
   const [finishing, setFinishing] = useState<'' | 'all' | 'balance'>('')
+  const [datesOpen, setDatesOpen] = useState(false)
   const [error, setError] = useState('')
   // Closing Finish booking reads the stay again first and closes once it's in: closing straight away showed the screen
   // from before ("Confirmed … pay to keep it" after "I paid") until a reload (QA, 29 Nov)
@@ -36,6 +38,8 @@ export function PrivateStay({ v, token, book, x, viewer = 'visitor', children }:
   }, [viewer, myName, v.me.email, token])
 
   if (editing) return <BookFlow data={book} siteKey="" mode="edit" initial={v.values} token={token} onDone={() => setEditing(false)} />
+  // Sent: read the stay again, so the page says what was asked
+  if (datesOpen) return <AskDates v={v} book={book} token={token} onDone={sent => { setDatesOpen(false); if (sent) startReading(() => router.refresh()) }} />
   if (finishing) return <FinishFlow v={v} token={token} x={x} balance={finishing === 'balance'} closing={closing} onClose={closeFinish} />
 
   async function cancel() {
@@ -46,7 +50,15 @@ export function PrivateStay({ v, token, book, x, viewer = 'visitor', children }:
     setCancelling('reading'); startReading(() => router.refresh())
   }
 
+  async function withdrawDates() {
+    setError('')
+    const res = await fetch(`/api/stays/link/${token}/dates`, { method: 'DELETE' }).catch(() => null)
+    if (!res?.ok) return setError((res ? await res.json().catch(() => ({})) : {}).error ?? 'Could not withdraw it. Please try again.')
+    startReading(() => router.refresh())
+  }
+
   // Every state the guest can land on: the wizard's look, one main action (StayStatus; decisions #120, #122)
   return <>{children}<StayStatus v={v} book={book} x={x} token={token} viewer={viewer} error={error} cancelling={!!cancelling}
-    onChange={() => setEditing(true)} onCancel={cancel} onFinish={what => setFinishing(what)} /></>
+    onChange={() => setEditing(true)} onCancel={cancel} onFinish={what => setFinishing(what)}
+    onDates={() => setDatesOpen(true)} onWithdrawDates={withdrawDates} /></>
 }

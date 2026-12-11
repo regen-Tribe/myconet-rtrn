@@ -4,6 +4,10 @@ import { loadInstance } from './scripts/instance.mjs'
 const instance = loadInstance()
 // The Stays module (modules/m20-stays/lib/config.ts): Admin is then Bookings and People
 const STAYS = instance.stays?.requests === true
+// A community on its own domain (appUrl) still answers on <worker>.<subdomain>.workers.dev. Every page there moves to
+// the same address on appUrl, so old links, bookmarks and emails land on the right page and sign-in only ever runs
+// on one domain. /api stays on both: webhooks (Fireflies) may still post to the old address.
+const ON_WORKERS_DEV = new URL(instance.appUrl).hostname.endsWith('.workers.dev')
 
 // Sent with every page and API answer (static files get the same from public/_headers): no other site may show the
 // portal in a frame, browsers don't guess content types, other sites learn only our address, and https only
@@ -49,10 +53,16 @@ const nextConfig: NextConfig = {
         ? [['/admin/users', '/admin/people/roles'], ['/admin/permissions', '/admin/people/roles']]
         : [['/admin/users', '/admin/permissions']]) as [string, string][],
     ]
-    return moved.flatMap(([from, to]) => [
+    const toAppUrl = ON_WORKERS_DEV ? [] : [{
+      source: '/:path((?!api(?:/|$)).*)',
+      has: [{ type: 'host' as const, value: '.+\\.workers\\.dev' }],
+      destination: `${instance.appUrl}/:path`,
+      permanent: true,
+    }]
+    return [...toAppUrl, ...moved.flatMap(([from, to]) => [
       { source: from, destination: to, permanent: true },
       { source: `${from}/:path*`, destination: `${to}/:path*`, permanent: true },
-    ])
+    ])]
   },
 }
 

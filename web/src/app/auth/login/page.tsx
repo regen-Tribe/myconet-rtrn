@@ -8,6 +8,17 @@ import { knownGuest } from '@/modules/m20-stays/lib/known-guest'
 
 type Mode = 'login' | 'register' | 'forgot'
 
+/**
+ * Where to go once signed in: the page that sent them here (?next= from a page that needs the team, ?redirectTo= from
+ * the middleware), only when it's a path on this site, else Home (the review of 9 Dec: a stay link from an email lost
+ * its way at sign-in)
+ */
+function afterSignIn(): string {
+  const q = new URLSearchParams(window.location.search)
+  const to = q.get('next') ?? q.get('redirectTo') ?? ''
+  return to.startsWith('/') && !to.startsWith('//') && !to.startsWith('/\\') && !to.startsWith('/auth') ? to : '/home'
+}
+
 export default function AuthPage() {
   // Design review: /auth/signup opens Create account here (#65); without it /auth/signup still redirects to sign in
   const pathname = usePathname()
@@ -66,7 +77,7 @@ export default function AuthPage() {
       window.history.replaceState(null, '', window.location.pathname)
       if (error) setLoginError(expired)
       // Design review: a new account lands on My dashboard, whose next step is Start joining (#25, #68)
-      else { router.push(onboarding ? (JOIN_AT_ONCE ? '/join?step=photo' : '/dashboard') : '/home'); router.refresh() }
+      else { router.push(onboarding ? (JOIN_AT_ONCE ? '/join?step=photo' : '/dashboard') : afterSignIn()); router.refresh() }
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on arrival
 
@@ -80,7 +91,7 @@ export default function AuthPage() {
     if (error) {
       setLoginError(error.message)
       setLoginUnconfirmed(error.code === 'email_not_confirmed')
-    } else { router.push('/home'); router.refresh() }
+    } else { router.push(afterSignIn()); router.refresh() }
     setLoginLoading(false)
   }
 

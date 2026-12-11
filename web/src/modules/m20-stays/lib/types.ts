@@ -30,6 +30,16 @@ export interface StayRow {
   /** Booked before the community used Stays: the money is in the team's sheet (stays.sheetName), left out of every money
    *  figure. Undefined until migration 20270119000000 is applied */
   booked_before?: boolean
+  /** When the team confirmed the arrival (null: On site by the daily job, not confirmed yet; decision #157). Optional:
+   *  undefined until migration 20270126000000 is applied, which counts as confirmed */
+  arrived_at?: string | null
+  arrived_by?: string | null
+  /** Other dates the booker asked for on their private link (Change your dates), when, and their line to the team; null
+   *  when nothing is asked. Optional: undefined until migration 20270127000000 is applied */
+  asked_check_in?: string | null
+  asked_check_out?: string | null
+  asked_at?: string | null
+  asked_note?: string | null
   /** The Wise payment links an admin made for this stay (deposit or whole stay; balance) */
   pay_link: string | null
   balance_link: string | null
@@ -103,12 +113,20 @@ export interface StayChargeRow {
   created_at: string
 }
 
+/** How a payment was paid (stay_payments.method), in the order Record and check offers them */
+export const PAY_METHODS = ['wise', 'cash', 'card', 'bank', 'other'] as const
+export type PayMethod = (typeof PAY_METHODS)[number]
+export const PAY_METHOD_LABEL: Record<PayMethod, string> = { wise: 'Wise', cash: 'Cash', card: 'Card', bank: 'Bank transfer', other: 'Other' }
+export const isPayMethod = (v: unknown): v is PayMethod => typeof v === 'string' && (PAY_METHODS as readonly string[]).includes(v)
+
 export interface StayPaymentRow {
   id: string
   stay_id: string
   kind: 'deposit' | 'balance' | 'full'
   /** The guest's "I paid", an admin recording money received, or the Wise email reader (later) */
   source: 'guest' | 'manual' | 'wise-email'
+  /** How it was paid, when an admin recorded it by hand (Sonia, 8 Dec); null for older payments and "I paid" */
+  method?: PayMethod | null
   amount: number | null
   currency: string
   claimed_at: string | null
@@ -123,7 +141,7 @@ export interface StayPaymentRow {
 export type StayEventKind =
   | 'created' | 'stage' | 'note' | 'whatsapp' | 'call' | 'next_step' | 'email' | 'email_not_sent'
   | 'link_sent' | 'link_opened' | 'changed' | 'confirmed' | 'declined' | 'cancelled' | 'deal'
-  | 'agreed' | 'paid' | 'wise' | 'checked' | 'matched' | 'warning'
+  | 'agreed' | 'paid' | 'wise' | 'checked' | 'matched' | 'warning' | 'dates_asked' | 'dates_answered'
 
 export interface StayEventRow {
   id: number

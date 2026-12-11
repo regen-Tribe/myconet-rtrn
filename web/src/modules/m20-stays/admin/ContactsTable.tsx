@@ -20,13 +20,13 @@ import { defaultDeposit } from '../lib/deal'
 import { wisePayMe } from '../lib/config'
 import { canMoveStage, STAGES, STAGE_LABEL, STATUS_LABEL, type Status } from '../lib/stages'
 import { GUEST_TYPES, GUEST_TYPE_LABEL, type GuestType } from '../lib/guest-type'
-import { actionRank, onSiteByDates, PHASES, rowStatus, stc } from './status-ui'
+import { actionRank, chipHas, onSiteByDates, PHASES, rowStatus, stc } from './status-ui'
 import { ClashLine, PersonPanel } from './PersonPanel'
 import '../status.css'
 import { dates, day, money, smsLink, telLink, waHello, whatsappLink } from '../lib/show'
 import type { StayAccess } from '../lib/types'
 import type { Account, ContactRow, Needs } from './contacts-server'
-import { nextAction, URGENCY, type ActionKey } from './next-action'
+import { linkEmail, needsAction, nextAction, URGENCY, type ActionKey } from './next-action'
 import { SheetTable, type GroupBy } from './SheetTable'
 import { showPhone } from '../book/PhoneField'
 import { StatusPill } from './StatusPill'
@@ -34,7 +34,7 @@ import '../contacts.css'
 import { fmtDate } from '@/core/lib/format'
 
 const NEEDS: Record<Needs, string> = { new: 'New request', payment: 'Payment to check', overdue: 'Next step late', link: 'Link not opened', missing: 'Missing items', deposit: 'No deposit, arriving soon' }
-const ACCOUNT: Record<Account, string> = { none: 'Link not opened', guest: 'Guest', account: 'Has an account', shown: 'Shown to members' }
+const ACCOUNT: Record<Account, string> = { none: 'No account', guest: 'Guest', account: 'Has an account', shown: 'Shown to members' }
 
 type Panel = '' | 'note' | 'next' | 'stage' | 'confirm' | 'decline' | 'check' | 'meet' | 'link'
 type Sort = 'action' | 'next' | 'touch' | 'name'
@@ -80,19 +80,22 @@ export function ContactsTable({ rows: all, access, today, everyone, meetLink, ho
   const query = (p: Record<string, boolean>) => { const q = new URLSearchParams(); if (p.everyone) q.set('everyone', '1'); if (p.tests) q.set('tests', '1'); const t = q.toString(); return `/admin/people${t ? `?${t}` : ''}` }
   const counts = useMemo(() => {
     const c = new Map<string, number>()
-    for (const r of rows) { const k = rowStatus(r) ?? 'none'; c.set(k, (c.get(k) ?? 0) + 1) }
+    for (const r of rows) {
+      const k = rowStatus(r) ?? 'none'; c.set(k, (c.get(k) ?? 0) + 1)
+      if (k === 'arrived_unconfirmed') c.set('on_site', (c.get('on_site') ?? 0) + 1)
+    }
     return c
   }, [rows])
-  const needing = rows.filter(r => r.needs.length > 0).length
+  const needing = rows.filter(r => needsAction(r, { access, today })).length
   const byDates = useMemo(() => onSiteByDates(rows, today), [rows, today])
   const months = useMemo(() => [...new Set(rows.map(r => r.stay?.checkIn?.slice(0, 7)).filter(Boolean) as string[])].sort(), [rows])
 
   const shown = useMemo(() => {
     const words = q.trim().toLowerCase()
     const list = rows.filter(r =>
-      (!needsOnly || r.needs.length > 0)
+      (!needsOnly || needsAction(r, { access, today }))
       && (!appsOnly || !!r.stay?.application)
-      && (!stage || (stage === 'none' ? !rowStatus(r) : rowStatus(r) === stage))
+      && (!stage || (stage === 'none' ? !rowStatus(r) : chipHas(stage, rowStatus(r))))
       && (!type || r.sheet?.guestType === type)
       && (!month || r.stay?.checkIn?.slice(0, 7) === month)
       && (!words || [r.name, r.email, r.phone, r.stay?.ref, r.stay?.room, r.cameFrom].some(v => v?.toLowerCase().includes(words))))
@@ -126,7 +129,7 @@ export function ContactsTable({ rows: all, access, today, everyone, meetLink, ho
         <label className="ct-search"><Icon name="search" size={16} /><input className="v4-input" value={q} onChange={e => setQ(e.target.value)} placeholder="Search name, email, reference" aria-label="Search contacts" /></label>
         <button type="button" className={`ct-chip${needsOnly ? ' on' : ''}`} aria-pressed={needsOnly} onClick={() => setNeedsOnly(v => !v)}>Needs action <span>{needing}</span></button>
         {(applications > 0 || appsOnly) && <button type="button" className={`ct-chip${appsOnly ? ' on' : ''}`} aria-pressed={appsOnly} onClick={() => setAppsOnly(v => !v)}>Apprentice applications <span>{applications}</span></button>}
-        <Link className={`ct-chip${everyone ? ' on' : ''}`} href={query({ everyone: !everyone, tests: showTests })} aria-pressed={everyone}>Everyone</Link>
+        <Link className={`ct-chip${everyone ? ' on' : ''}`} href={query({ everyone: !everyone, tests: showTests })} aria-pressed={everyone}>Include people with no stay</Link>
         {(tests > 0 || showTests) && <Link className={`ct-chip${showTests ? ' on' : ''}`} href={query({ everyone, tests: !showTests })} aria-pressed={showTests} title="Test accounts are left out of every list and count unless shown here">Test accounts <span>{tests}</span></Link>}
         <span className="ct-seg" role="group" aria-label="Show as">
           <button type="button" className={`ct-chip${sheet ? ' on' : ''}`} aria-pressed={sheet} onClick={() => setSheet(true)}><Icon name="list" size={14} />Grid</button>
@@ -183,7 +186,7 @@ export function ContactsTable({ rows: all, access, today, everyone, meetLink, ho
       </div>
 
       {!hydrated ? <div className="ct-wait" aria-hidden="true" /> : shown.length === 0 ? (
-        needsOnly ? <EmptyState icon="check" title="Nothing needs action" text="New requests, payments to check, late next steps and unopened links show here." />
+        needsOnly ? <EmptyState icon="check" title="Nothing needs action" text="New requests, payments to check, arrivals to confirm, dates to answer, late next steps, missing items and unopened links show here." />
           : <p className="ct-empty">Nobody matches. <button type="button" onClick={() => { setQ(''); setStage(''); setType(''); setMonth(''); setAppsOnly(false) }}>Clear the filters</button></p>
       ) : sheet ? <SheetTable rows={shown} canSet={access.admin || access.host} access={access} today={today} onOpen={r => setOpenKey(r.key)} groupBy={groupBy} /> : (
         <div className="ct-table" role="table" aria-label="Contacts">
@@ -193,7 +196,7 @@ export function ContactsTable({ rows: all, access, today, everyone, meetLink, ho
           {shown.map(r => <Row key={r.key} r={r} ctx={ctx} onOpen={() => setOpenKey(r.key)} />)}
         </div>
       )}
-      {needsOnly && shown.length > 0 && <p className="ct-empty"><button type="button" onClick={() => setNeedsOnly(false)}>Show everyone</button></p>}
+      {needsOnly && shown.length > 0 && <p className="ct-empty"><button type="button" onClick={() => setNeedsOnly(false)}>Show all contacts</button></p>}
       {open && <PersonPanel r={open} ctx={ctx} decide={decideOpen} onClose={() => { setOpenKey(''); setDecideOpen(false) }} />}
     </div>
   )
@@ -207,7 +210,9 @@ export function ContactsTable({ rows: all, access, today, everyone, meetLink, ho
 function ReviewStrip({ review, joins, ctx, onOpen }: { review: ContactRow[]; joins: JoinApp[]; ctx: Ctx; onOpen: (r: ContactRow, decide?: boolean) => void }) {
   return (
     <section className="rv" aria-labelledby="rv-h">
-      <h2 id="rv-h" className="sty-h2">Applications to review <span className="sty-n">{review.length + joins.length}</span></h2>
+      {/* The number is the menu's People number: requests nobody has answered yet (lib/review-count.ts); join
+          applications have their own menu item, so they're said apart (the review of 9 Dec) */}
+      <h2 id="rv-h" className="sty-h2">New requests to answer <span className="sty-n">{review.length}</span>{joins.length > 0 && <small className="sty-quiet"> · {joins.length} {joins.length === 1 ? 'join application' : 'join applications'}</small>}</h2>
       <div className="rv-strip">
         {joins.map(a => (
           <article key={a.id} className="rv-card">
@@ -301,13 +306,18 @@ export function Row({ r, ctx, actionsOnly = false, onOpen, onDone }: { r: Contac
   }
   if (r.email) actions.push({ key: 'email', label: 'Email', icon: 'mail', href: `mailto:${r.email}` })
   if (s && meetLink && (wa || r.email || (r.noWhatsapp && r.phone))) actions.push({ key: 'meet', label: 'Send the Meet link', icon: 'calendar', onClick: () => toggle('meet') })
-  if (s && !['left', 'not_coming'].includes(s.stage) && r.email && s.isBooker) actions.push({ key: 'link', label: s.stage === 'confirmed' && !s.agreed && !s.linkOpened ? 'Send the Finish booking link' : 'Send their link', icon: 'link', onClick: () => toggle('link') })
+  const emailLink = linkEmail(r)
+  if (s && emailLink) actions.push({ key: 'link', label: emailLink, icon: 'link', onClick: () => toggle('link') })
   if (s) actions.push({ key: 'note', label: 'Add a note', icon: 'pencil', onClick: () => toggle('note') })
   if (s) actions.push({ key: 'next', label: 'Set the next step', icon: 'clock', onClick: () => toggle('next') })
   if (s && stages.length) actions.push({ key: 'stage', label: 'Change the status', icon: 'board', onClick: () => toggle('stage') })
   if (s && access.admin && s.canConfirm && !decide) actions.push({ key: 'confirm', label: 'Approve', icon: 'check', onClick: () => toggle('confirm') })
   if (s && access.admin && !decide && ['lead', 'new', 'talking', 'call_booked', 'waiting_list'].includes(s.stage)) actions.push({ key: 'decline', label: 'Decline', icon: 'x', onClick: () => toggle('decline') })
   if (s && access.admin && r.toCheck) actions.push({ key: 'check', label: 'Check payment', icon: 'check-circle', onClick: () => toggle('check') })
+  // Arrived?: one tap, the database checks and logs it (public.stay_arrived)
+  if (s && access.admin && (s.status === 'arrived_unconfirmed' || (s.stage === 'confirmed' && !!s.checkIn && s.checkIn <= ctx.today && r.presence?.kind !== 'on_site'))) actions.push({ key: 'arrived', label: 'Confirm arrival', icon: 'check', onClick: () => void go('Arrival confirmed', async () => await supabase.rpc('stay_arrived', { p_stay: s.id })) })
+  // Other dates they asked for: answered on the stay page, where the price and the bed are
+  if (s && access.admin && s.askedDates) actions.push({ key: 'dates', label: 'Answer their dates', icon: 'calendar', href: `/admin/stays/${s.id}#sty-asked` })
   if (s) actions.push({ key: 'open', label: 'Open the stay', icon: 'right', href: `/admin/stays/${s.id}` })
   const main = actions.find(a => a.key === primary.key) ?? actions.find(a => a.key === 'open')
   const rest = actions.filter(a => a !== main)
@@ -320,7 +330,7 @@ export function Row({ r, ctx, actionsOnly = false, onOpen, onDone }: { r: Contac
 
   const actionsCell = (
       <span role="cell" className="ct-act">
-        {main && btn(main, `ct-main${main.key === 'open' ? ' ct-main--quiet' : ''}`, main.key === primary.key ? primary.label : main.label)}
+        {main && btn(main, `ct-main${main.key === 'open' && !primary.now ? ' ct-main--quiet' : ''}`, main.key === primary.key ? primary.label : main.label)}
         {rest.length > 0 && <button type="button" className="ct-more" aria-expanded={more} onClick={() => setMore(v => !v)}>More <Icon name="down" size={14} /></button>}
         {done && <small className="ct-done" role="status"><Icon name="check" size={14} /> {done}</small>}
         {more && <span className="ct-btns">{rest.map(a => btn(a, 'ct-btn'))}</span>}
@@ -341,7 +351,7 @@ export function Row({ r, ctx, actionsOnly = false, onOpen, onDone }: { r: Contac
   )
   return (
     // Tapping the card (not a button, link or form) opens the person in the side panel, like a grid row or a strip card
-    <div className={`ct-row${r.needs.length ? ' ct-row--needs' : ''}${onOpen ? ' ct-row--open' : ''}`} role="row"
+    <div className={`ct-row${needsAction(r, ctx) ? ' ct-row--needs' : ''}${onOpen ? ' ct-row--open' : ''}`} role="row"
       onClick={e => { if (onOpen && !(e.target as HTMLElement).closest('a, button, input, select, textarea, label, .ct-panel')) onOpen() }}>
       <span className="ct-name" role="cell">
         {r.avatar ? <img src={r.avatar} alt="" /> : <i aria-hidden="true">{(r.name[0] ?? '?').toUpperCase()}</i>}
@@ -370,9 +380,9 @@ export function Row({ r, ctx, actionsOnly = false, onOpen, onDone }: { r: Contac
     return (
         <div className="ct-panel">
           {panel === 'meet' && <MeetPanel r={r} me={access.me} meetLink={meetLink} onSent={how => { log('call', `Sent the Meet booking link by ${how}`); setPanel(''); setMore(false); setDone('Meet link sent') }} />}
-          {panel === 'link' && (
+          {panel === 'link' && emailLink && (
             <div className="ct-form">
-              <span>Email {r.name.split(' ')[0]} {s.stage === 'confirmed' ? <>their link to <b>finish booking</b>{s.holdUntil ? ` (room held until ${day(s.holdUntil)})` : ''}</> : ['deposit_paid', 'arriving'].includes(s.stage) && (s.due ?? 0) > 0 ? <>a reminder of the <b>{money(s.due, s.currency)}</b> still to pay</> : <>their <b>private link</b> to the request</>}?</span>
+              <span>{emailLink}{s.stage === 'confirmed' && !r.toCheck && s.holdUntil ? ` (held until ${day(s.holdUntil)})` : ''}{emailLink === 'Email what’s still to pay' ? <>: <b>{money(s.due, s.currency)}</b></> : ''}? It carries a fresh private link.</span>
               <div className="ct-choices">
                 <button type="button" className="ct-chip ct-chip--go" disabled={busy} onClick={() => go('Email sent', () => fetch(`/api/stays/admin/${s.id}/send-link`, { method: 'POST' }))}>Send the email</button>
                 <button type="button" className="ct-chip" onClick={() => setPanel('')}>Not now</button>
@@ -389,13 +399,14 @@ export function Row({ r, ctx, actionsOnly = false, onOpen, onDone }: { r: Contac
             <div className="ct-form">
               <span>Change from <b>{STATUS_LABEL[s.status]}</b> to</span>
               <div className="ct-choices">{stages.map(x => <button key={x} type="button" className="ct-chip" disabled={busy} onClick={() => go(`Moved to ${STAGE_LABEL[x]}`, async () => await supabase.from('stays').update({ stage: x }).eq('id', s.id))}>{STAGE_LABEL[x]}</button>)}</div>
+              {stages.some(x => ['not_coming', 'left'].includes(x)) && <small>Moving to Cancelled or Departed sends no email: tell them yourself.</small>}
             </div>
           )}
           {panel === 'confirm' && <ConfirmPanel r={r} busy={busy} holdDays={holdDays} onConfirm={body => go('Approved: Finish booking link sent', () => fetch(`/api/stays/admin/${s.id}/confirm`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }))} />}
           {panel === 'decline' && <DeclinePanel busy={busy} onDecline={reason => go('Declined', () => fetch(`/api/stays/admin/${s.id}/decline`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason }) }))} />}
           {panel === 'check' && r.toCheck && (
             <div className="ct-form">
-              <span>Mark <b>{money(r.toCheck.amount, r.toCheck.currency)}</b> as checked? Only once you&apos;ve seen it in Wise. {r.name.split(' ')[0]} is told they&apos;re coming.</span>
+              <span>Mark <b>{money(r.toCheck.amount, r.toCheck.currency)}</b> as checked? Only once you&apos;ve seen it in Wise.{s.stage === 'confirmed' ? <> {r.name.split(' ')[0]} gets &ldquo;You&apos;re coming!&rdquo;.</> : ''}</span>
               <div className="ct-choices">
                 <button type="button" className="ct-chip ct-chip--go" disabled={busy} onClick={() => go('Payment checked', () => fetch(`/api/stays/admin/${s.id}/check`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ payment: r.toCheck!.id }) }))}>Yes, it&apos;s in</button>
                 <button type="button" className="ct-chip" onClick={() => setPanel('')}>Not yet</button>
@@ -484,10 +495,10 @@ function DeclinePanel({ busy, onDecline }: { busy: boolean; onDecline: (reason: 
   const [reason, setReason] = useState('')
   return (
     <div className="ct-form">
-      <span>Decline this stay? They&apos;re emailed that we can&apos;t host it. This can&apos;t be undone here.</span>
+      <span>Decline this stay? They get an email saying we can&apos;t host it; the reason stays with the team. This can&apos;t be undone here.</span>
       <div className="ct-line">
         <input className="v4-input" value={reason} onChange={e => setReason(e.target.value)} placeholder="Why (the team only)" aria-label="Why" />
-        <button type="button" className="ct-chip ct-chip--bad" disabled={busy} onClick={() => onDecline(reason)}>Decline</button>
+        <button type="button" className="ct-chip ct-chip--bad" disabled={busy} onClick={() => onDecline(reason)}>Decline and email them</button>
       </div>
     </div>
   )

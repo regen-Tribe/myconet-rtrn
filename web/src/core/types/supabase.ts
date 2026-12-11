@@ -2426,6 +2426,7 @@ export type Database = {
           currency: string
           id: string
           kind: string
+          method: string | null
           screenshot_path: string | null
           source: string
           stay_id: string
@@ -2442,6 +2443,7 @@ export type Database = {
           currency?: string
           id?: string
           kind?: string
+          method?: string | null
           screenshot_path?: string | null
           source?: string
           stay_id: string
@@ -2457,6 +2459,7 @@ export type Database = {
           currency?: string
           id?: string
           kind?: string
+          method?: string | null
           screenshot_path?: string | null
           source?: string
           stay_id?: string
@@ -2645,6 +2648,12 @@ export type Database = {
           agreed_at: string | null
           agreements_version: string | null
           answers: NonNullable<Json>
+          arrived_at: string | null
+          arrived_by: string | null
+          asked_at: string | null
+          asked_check_in: string | null
+          asked_check_out: string | null
+          asked_note: string | null
           balance_link: string | null
           booked_before: boolean
           booker_id: string | null
@@ -2686,6 +2695,12 @@ export type Database = {
           agreed_at?: string | null
           agreements_version?: string | null
           answers?: NonNullable<Json>
+          arrived_at?: string | null
+          arrived_by?: string | null
+          asked_at?: string | null
+          asked_check_in?: string | null
+          asked_check_out?: string | null
+          asked_note?: string | null
           balance_link?: string | null
           booked_before?: boolean
           booker_id?: string | null
@@ -2726,6 +2741,12 @@ export type Database = {
           agreed_at?: string | null
           agreements_version?: string | null
           answers?: NonNullable<Json>
+          arrived_at?: string | null
+          arrived_by?: string | null
+          asked_at?: string | null
+          asked_check_in?: string | null
+          asked_check_out?: string | null
+          asked_note?: string | null
           balance_link?: string | null
           booked_before?: boolean
           booker_id?: string | null
@@ -3477,6 +3498,57 @@ export type Database = {
         }
         Returns: undefined
       }
+      stay_arrived: {
+        Args: { p_stay: string | null }
+        Returns: {
+          agreed_at: string | null
+          agreements_version: string | null
+          answers: NonNullable<Json>
+          arrived_at: string | null
+          arrived_by: string | null
+          balance_link: string | null
+          booked_before: boolean
+          booker_id: string | null
+          booking_id: string | null
+          check_in: string | null
+          check_out: string | null
+          closed_as: string | null
+          closed_at: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          deal_note: string | null
+          decided_at: string | null
+          decided_by: string | null
+          deposit_amount: number | null
+          entered_via: string
+          hold_until: string | null
+          hours_per_week: number | null
+          id: string
+          item_id: string | null
+          nothing_free: boolean
+          pay_link: string | null
+          purge_after: string | null
+          ref: string
+          signature_path: string | null
+          signed_name: string | null
+          skills: string[]
+          source_by: string | null
+          source_channel: string | null
+          source_note: string | null
+          stage: string
+          stage_changed_at: string
+          total_amount: number | null
+          updated_at: string
+          wish: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "stays"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       stay_change_dates: {
         Args: { p_check_in: string; p_check_out: string; p_stay: string }
         Returns: undefined
@@ -3495,6 +3567,8 @@ export type Database = {
           agreed_at: string | null
           agreements_version: string | null
           answers: NonNullable<Json>
+          arrived_at: string | null
+          arrived_by: string | null
           balance_link: string | null
           booked_before: boolean
           booker_id: string | null
@@ -3544,6 +3618,8 @@ export type Database = {
           agreed_at: string | null
           agreements_version: string | null
           answers: NonNullable<Json>
+          arrived_at: string | null
+          arrived_by: string | null
           balance_link: string | null
           booked_before: boolean
           booker_id: string | null
@@ -3593,6 +3669,8 @@ export type Database = {
           agreed_at: string | null
           agreements_version: string | null
           answers: NonNullable<Json>
+          arrived_at: string | null
+          arrived_by: string | null
           balance_link: string | null
           booked_before: boolean
           booker_id: string | null
