@@ -128,10 +128,11 @@ export function ItemModal({
                 {one.month !== undefined && <div><b>{fmtMoney(one.month)}</b><small>a month</small></div>}
               </div>
             )}
-            {(two || STAY_RULES.longStay.length > 0 || STAY_RULES.notes.length > 0) && (
+            {(two || STAY_RULES.longStay.length > 0 || STAY_RULES.notes.length > 0 || STAY_RULES.monthProRata) && (
               <ul className="stay-notes">
                 {two && <li>For two people sharing: {rateLine(two)}</li>}
                 {STAY_RULES.longStay.length > 0 && <li>Longer stays: {STAY_RULES.longStay.map(t => `${t.percent}% off from ${plural(t.months, 'month')}`).join(' · ')}</li>}
+                {STAY_RULES.monthProRata && <li>Past a month: each extra night is a 30th of the monthly price</li>}
                 {STAY_RULES.notes.map(n => <li key={n}>{n}</li>)}
               </ul>
             )}

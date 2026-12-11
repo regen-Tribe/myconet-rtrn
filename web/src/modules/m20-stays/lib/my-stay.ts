@@ -31,6 +31,8 @@ export interface MyStay {
   currency?: string
   /** An application to the apprentice program the team hasn't turned into a stay yet (no dates): its own words */
   application?: boolean
+  /** They booked it: only the booker finishes booking and pays (a companion has nothing to do) */
+  booker?: boolean
 }
 
 /** Booked: the deposit is in, so what's left is "the rest" (the private page's Pay the rest) */
@@ -73,7 +75,8 @@ export async function loadMyStay(supabase: Db, userId: string): Promise<MyStay |
   const { data: item } = next.item_id ? await supabase.from('booking_items').select('name').eq('id', next.item_id).maybeSingle() : { data: null }
   const mine = (people ?? []).find(p => p.stay_id === next.id)
   // Money booked before the portal kept stays is in the team's sheet: nothing to ask for here
-  const pays = BOOKED.includes(next.stage as Stage) && !next.booked_before && (next.booker_id === userId || !!mine?.is_booker)
+  const isBooker = next.booker_id === userId || !!mine?.is_booker
+  const pays = BOOKED.includes(next.stage as Stage) && !next.booked_before && isBooker
   // Confirmed: a payment they said they made is the team's to check (their private page's "Almost booked")
   const paying = pays ? await dueFor(next)
     : next.stage === 'confirmed' ? { due: null, waiting: await claimed(next.id) } : { due: null, waiting: false }
@@ -83,6 +86,7 @@ export async function loadMyStay(supabase: Db, userId: string): Promise<MyStay |
     holdUntil: (next as { hold_until?: string | null }).hold_until ?? null,
     due: paying.due, waiting: paying.waiting, currency: next.currency ?? undefined,
     application: !!(next.answers as { apprentice?: unknown } | null)?.apprentice && !next.check_in,
+    booker: isBooker,
   }
 }
 
@@ -147,7 +151,7 @@ export type StayTone = 'wait' | 'act' | 'good'
  * money - so it should be clearly indicated"); with nothing to do, "Your stay · 7–14 Dec" and a dot, yellow while the
  * team has the next move, green once they're coming or here.
  */
-export function stayButton(s: Pick<MyStay, 'stage' | 'holdUntil' | 'due' | 'waiting' | 'currency' | 'checkIn' | 'checkOut' | 'application'>): StayButton {
+export function stayButton(s: Pick<MyStay, 'stage' | 'holdUntil' | 'due' | 'waiting' | 'currency' | 'checkIn' | 'checkOut' | 'application' | 'booker'>): StayButton {
   const line = s.checkIn ? shortDates(s.checkIn, s.checkOut) : ''
   const pos = stayPos(s.stage, s)
   const status = s.application ? 'Application sent'
@@ -158,7 +162,8 @@ export function stayButton(s: Pick<MyStay, 'stage' | 'holdUntil' | 'due' | 'wait
     : s.waiting ? "We're checking your payment" : "You're coming"
   // Booked with money still to pay: the private page's main button, as the thing to do
   if (s.due && s.due > 0 && BOOKED.includes(s.stage)) return { line, status, action: `Pay the rest · ${money(s.due, s.currency)}`, tone: 'act', pos }
-  if (s.stage === 'confirmed' && !s.waiting) return { line, status, action: s.holdUntil ? `Finish booking by ${shortDay(s.holdUntil)}` : 'Finish your booking', tone: 'act', pos }
+  // A companion has nothing to finish (the review of 9 Dec): only when we know they booked it
+  if (s.stage === 'confirmed' && !s.waiting && s.booker !== false) return { line, status, action: s.holdUntil ? `Finish booking by ${shortDay(s.holdUntil)}` : 'Finish your booking', tone: 'act', pos }
   return { line, status, action: null, tone: pos?.turn === 'us' ? 'wait' : 'good', pos }
 }
 const shortDay = (d: string) => fmtDate(d, 'day', { timeZone: process.env.NEXT_PUBLIC_COMMUNITY_TIME_ZONE || 'UTC' })

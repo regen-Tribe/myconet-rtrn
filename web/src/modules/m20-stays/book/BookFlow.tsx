@@ -12,7 +12,7 @@ import { Icon, type IconName } from '@/core/components/v4'
 import { Seal } from '@/core/components/v4/CircleSeal'
 import { StayCalendar } from '@/modules/m15-bookings/StayCalendar'
 import { fmtMoney } from '@/modules/m15-bookings/lib/pricing'
-import { apprenticePerMonth, apprenticeProgram, apprenticeUrl, foodPerDay, hoursOff, hoursOffLine, longEnough, stayPrice, workTradeHours, workTradeLength, workTradeLine } from '../lib/work-trade'
+import { apprenticePerMonth, apprenticeProgram, apprenticeUrl, foodPerDay, hoursOff, hoursOffLine, lengthWords, longEnough, stayPrice, workTradeHours, workTradeLength, workTradeLine } from '../lib/work-trade'
 import { COMMUNITY_NAME } from '@/core/lib/instance'
 import { dates as showDates } from '../lib/show'
 import type { BookData } from './book-server'
@@ -65,6 +65,11 @@ const cleanPhone = (v: string) => v.replace(/[\s().-]/g, '').replace(/^00/, '+')
 const HOURS = [5, 10, 15, 20, 25]
 const blankApplication = (): Application => ({ start: '', tracks: [], scholarship: false, scholarshipNote: '' })
 /** The next six months from today ("2027-01" …), for "When could you start?" */
+/** A text's first sentence: the program's summary on its card ("Six months of …, then lead.") */
+function firstSentence(text: string): string {
+  return text.split(/(?<=[.!?])\s+/)[0] ?? text
+}
+
 function nextMonths(today: string): { key: string; label: string }[] {
   const [y, m] = today.split('-').map(Number)
   return Array.from({ length: 6 }, (_, k) => {
@@ -228,7 +233,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     }
     // Both questions about them are needed (Sonia, 28 Nov: "all these questions except photo should be required"); a request
     // made before keeps working when it's changed from the private link
-    if (k === 'about' && mode === 'new' && v.about.trim().length < 3) return 'Tell us what you\'re up to in this world: a line or two is plenty.'
+    if (k === 'about' && mode === 'new' && v.about.trim().length < 3) return 'Tell us who you are: a line or two is plenty.'
     if (k === 'about' && mode === 'new' && v.whatBrings.trim().length < 3) return `Tell us what brings you to ${COMMUNITY_NAME}: a line or two is plenty.`
     const joining = mode === 'new' && !signedIn && v.account !== 'guest'
     if (k === 'share' && joining && !goodPassword(password)) return 'Choose a password of 8 characters or more, or continue as a guest.'
@@ -302,7 +307,8 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     time: 'Would you like to contribute time to community operations?',
     help: 'Where would you like to help?',
     contact: signedIn ? (v.noWhatsapp ? 'Your phone' : 'Your WhatsApp') : 'Your details',
-    about: 'Tell us about yourself',
+    // Sonia, 8 Dec: tell people this is how the community meets them (the first real guest wrote "pending" here)
+    about: 'Introduce yourself',
     share: mode === 'edit' ? 'Who sees you' : 'Your account',
     check: mode === 'edit' ? 'Check your changes' : applying ? 'Check and send your application' : 'Check and send',
     program: 'The apprentice program',
@@ -324,7 +330,7 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
     time: [(isDorm ? workTradeLine(fmtMoney) : workTradeHours() ? `From ${workTradeHours()} hours a week${workTradeLength()}, your hours pay for a dorm bed: ${chosenKind ? oneIn(chosenKind) : 'another place'} costs the difference, plus ${fmtMoney(foodPerDay())} a day for food.` : null) ?? 'Discounts, or full work-trade for a dorm bed, depend on the hours.', hoursOffLine(fmtMoney) && `Under ${workTradeHours() ?? 20} hours${workTradeLength() ? ', or a shorter stay' : ''}: ${hoursOffLine(fmtMoney)}.`].filter(Boolean).join(' '),
     help: 'Pick any that fit. We\'ll talk it through.',
     contact: v.noWhatsapp ? "We'll call or text you within 48 hours." : "We'll write to you on WhatsApp within 48 hours.",
-    about: 'A few lines are plenty.',
+    about: `This is how ${COMMUNITY_NAME} meets you: the team reads it before writing to you, and it's on your profile if you share it. A few lines are plenty.`,
     share: mode === 'edit' ? 'Choose whether other members see your profile. Your email, WhatsApp and stay details are only for the team.' : `Create your ${COMMUNITY_NAME} Portal account with this request, or continue as a guest.`,
     check: applying ? 'An application, not a booking: nothing to pay until the team says yes.' : "A request, not a commitment: you'll read and accept the agreements before paying.",
     program: program?.summary ?? '',
@@ -349,9 +355,18 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
   const leaveLabel = startApprentice && !v.cameFrom ? 'Book a stay instead' : 'Back to my booking'
   const months = nextMonths(data.today)
   const startLabel = (k: string) => (k === 'flexible' ? 'Flexible' : months.find(m => m.key === k)?.label ?? k)
+  // The program in three short facts, for its card on the hours step: "6 months minimum · 3–5 people · scholarships"
+  const programFacts = program ? [program.months > 0 && `${program.months} months minimum`, program.group, program.scholarships && 'scholarships'].filter((f): f is string => !!f) : []
   // With 20+ hours a week the hours pay for a dorm bed and food is $20 a day (lib/work-trade.ts)
   const price = chosenKind && placeId ? stayPrice(chosenKind, data.rooms, adults, v.checkIn, v.checkOut, v.contribute ? v.hoursPerWeek : 0) : null
   const estimate = price ? { total: price.total } : null
+  /** What these hours a week take off the stay (0 when nothing, or the place and dates aren't known yet) */
+  const offFor = (h: number) => {
+    const p = chosenKind && placeId ? stayPrice(chosenKind, data.rooms, adults, v.checkIn, v.checkOut, h) : null
+    if (!p || p.base.nights <= 0) return 0
+    // A month, the rule's own unit (Sonia, 8 Dec: "−$420 for 10 hours: for what time range?"); the box gives the stay's total
+    return Math.max(0, Math.round((p.base.total - p.total) * 30 / p.base.nights))
+  }
   // What the hours do, in words that add up (the QA pass, 29 Nov: "food included" when food is on top): a dorm bed is
   // only the food; another place is its price less a dorm bed's, plus the food
   const tradeNote = price?.workTrade ? (price.workTrade.dorm
@@ -407,8 +422,9 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
               <PlaceCards kinds={kinds} chosen={v.nothingFree ? '' : chosen} onChoose={choose} onMore={setMore} />
               <button type="button" className={`sb-chip pl-none${v.nothingFree ? ' on' : ''}`} aria-pressed={v.nothingFree} onClick={() => setV(o => ({ ...o, nothingFree: !o.nothingFree }))}>None of these work for me</button>
               {v.nothingFree && <input className="v4-input" value={v.wish} onChange={e => set('wish', e.target.value)} maxLength={500} placeholder="What would you like? Kind of room, budget, flexible dates" aria-label="What would you like?" />}
-              {/* The apprentice program, quietly (Sonia, 6 Dec: "do not make it too loud"): one line, read and come back */}
-              {program && <p className="sb-note sb-apprentice">Here for the apprentice program? <button type="button" className="sb-link" onClick={openProgram}>Read about it</button></p>}
+              {/* The apprentice program, quietly (Sonia, 6 Dec: "do not make it too loud"): one line, read and come back.
+                  Sonia, 10 Dec: the line says who it's for and that apprentices don't choose a place here */}
+              {program && <p className="sb-note sb-note--icon sb-apprentice"><Icon name="sprout" size={14} /> <span>{program.months > 0 ? `Coming for ${program.months} months or more to learn and lead?` : 'Here to learn and lead?'} You don&apos;t need to pick a place: <button type="button" className="sb-link" onClick={openProgram}>see the apprentice program</button></span></p>}
               {more && <PlacePop k={more} siteMapUrl={data.siteMapUrl} today={data.today} onClose={() => setMore(null)} onChoose={() => { choose(more); setMore(null); setError(''); setI(steps.indexOf('dates')) }} />}
             </>
           )}
@@ -463,11 +479,13 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
                 <Tile on={v.contribute === false} icon="sun" tint="yellow" title="Not this time" line="Just staying" onClick={() => set('contribute', false)} />
               </div>
               {v.contribute && <>
-                <p className="sb-label">Hours a week</p>
-                <div className="sb-nums">{(v.hoursPerWeek && !HOURS.includes(v.hoursPerWeek) ? [...HOURS, v.hoursPerWeek] : HOURS).map(h => (
-                  <button key={h} type="button" className={`sb-num${v.hoursPerWeek === h ? ' on' : ''}`} aria-pressed={v.hoursPerWeek === h} aria-label={`${h} hours a week`} onClick={() => set('hoursPerWeek', h)}><b>{h}</b><small>hours</small></button>
-                ))}</div>
-                {(() => {
+                <p className="sb-label">{price ? 'Choose how many hours a week you’d like to contribute. Each choice shows its discount a month.' : 'Choose how many hours a week you’d like to contribute.'}</p>
+                <div className="sb-nums">{(v.hoursPerWeek && !HOURS.includes(v.hoursPerWeek) ? [...HOURS, v.hoursPerWeek] : HOURS).map(h => {
+                  // Each button says what those hours take off (Sonia, 8 Dec: the box under the hours went unseen)
+                  const off = offFor(h)
+                  return <button key={h} type="button" className={`sb-num${v.hoursPerWeek === h ? ' on' : ''}`} aria-pressed={v.hoursPerWeek === h} aria-label={`${h} hours a week${off ? `, ${fmtMoney(off)} off a month` : ''}`} onClick={() => set('hoursPerWeek', h)}><b>{h}</b><small>hours</small>{off > 0 && <em>−{fmtMoney(off)}</em>}</button>
+                })}</div>
+                {!price && (() => {
                   const from = workTradeHours()
                   // The dates come first, so the length is known: the dorm bed only from a month (lib/work-trade.ts)
                   const long = !nights || longEnough(nights)
@@ -476,12 +494,37 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
                   const off = hoursOff(v.hoursPerWeek, nights || 30)
                   return off ? <p className="sb-note sb-note--icon"><Icon name="check" size={14} /> <span>Work-trade: {fmtMoney(off.perMonth)} off a month for {off.hours} hours a week{from ? `. From ${from} hours a week${workTradeLength()}, your hours pay for a dorm bed` : ''}.</span></p> : null
                 })()}
+                {/* Alban, 8 Dec: "display the price and the discount in this page, so people can know the discount that
+                    they are getting from contribution". The same stayPrice as Check and send, so the numbers agree */}
+                {price && !v.hoursPerWeek && (
+                  <p className="sb-note sb-price-hint">Your stay is {fmtMoney(Math.round(price.base.total))}{vatSay}. Pick your hours to see your price.</p>
+                )}
+                {price && v.hoursPerWeek && price.base.total > price.total && (
+                  // A receipt (Sonia, 8 Dec: the price without the discount on top, what they pay at the bottom, less busy)
+                  <dl className="sb-bill" aria-live="polite">
+                    <div><dt>{lengthWords(nights)[0].toUpperCase() + lengthWords(nights).slice(1)}, without hours</dt><dd>{fmtMoney(Math.round(price.base.total))}</dd></div>
+                    <div><dt>{price.workTrade
+                      ? `${v.hoursPerWeek} hours a week: a dorm bed's price, food ${fmtMoney(price.workTrade.perDay)} a day`
+                      : price.hoursOff ? `${price.hoursOff.hours} hours a week (${fmtMoney(price.hoursOff.perMonth)} a month)` : `${v.hoursPerWeek} hours a week`}</dt><dd className="sb-bill__off">−{fmtMoney(Math.round(price.base.total - price.total))}</dd></div>
+                    <div className="sb-bill__total"><dt>You pay{vatSay}</dt><dd>{fmtMoney(Math.round(price.total))}</dd></div>
+                  </dl>
+                )}
                 <p className="sb-label">Besides helping here, will you work on your own job or projects?</p>
                 <Seg value={v.dailyWork} options={[['no', 'No'], ['part_time', 'Part-time'], ['full_time', 'Full-time']]} onPick={k => set('dailyWork', k)} label="Besides helping here, will you work on your own job or projects?" />
               </>}
-              {/* Apprentices are chosen by the team, never by this form (Sonia, 4 Dec): only a pointer to the program */}
-              {program ? <p className="sb-note">Want to become an apprentice? <button type="button" className="sb-link" onClick={openProgram}>Read about it</button></p>
-                : apprenticeUrl() && <p className="sb-note">Want to become an apprentice? <a href={apprenticeUrl()!} target="_blank" rel="noopener">Read more</a></p>}
+              {/* Apprentices are chosen by the team, never by this form (Sonia, 4 Dec). Sonia, 10 Dec: people may not know
+                  what the program is, so the step's far end of giving time is a card that says it, then opens its screen */}
+              {program ? (
+                <button type="button" className="sb-apcard" onClick={openProgram}>
+                  <span className="sb-badge sb-badge--green"><Icon name="sprout" size={20} /></span>
+                  <span className="sb-apcard__text">
+                    <b>Or go further: the apprentice program</b>
+                    <small>{firstSentence(program.summary)}{apprenticePerMonth() > 0 && ` ${fmtMoney(apprenticePerMonth())} a month: food, a bed and mentorship.`}</small>
+                    {programFacts.length > 0 && <small className="sb-apcard__facts">{programFacts.join(' · ')}</small>}
+                  </span>
+                  <Icon name="right" size={18} />
+                </button>
+              ) : apprenticeUrl() && <p className="sb-note">Want to become an apprentice? <a href={apprenticeUrl()!} target="_blank" rel="noopener">Read more</a></p>}
             </div>
           )}
 
@@ -568,12 +611,12 @@ export function BookFlow({ data, siteKey, mode = 'new', initial, token, onDone, 
           {step === 'about' && (
             <div className="sb-fields sb-about">
               {mode === 'new' && <PhotoPick value={v.photo ?? ''} current={data.known?.avatar} signedIn={signedIn} onChange={p => set('photo', p)} />}
-              <label className="sb-q" htmlFor="sb-about"><span className="sb-ask">What are you up to in this world?</span></label>
-              <textarea id="sb-about" className="v4-input" rows={3} value={v.about} onChange={e => set('about', e.target.value)} maxLength={1000} placeholder="What you're doing in this life, what you're exploring"
+              <label className="sb-q" htmlFor="sb-about"><span className="sb-ask">Who are you, in a few words?</span></label>
+              <textarea id="sb-about" className="v4-input" rows={3} value={v.about} onChange={e => set('about', e.target.value)} maxLength={1000} placeholder="e.g. Designer from Madrid, learning permaculture, happiest cooking for twenty"
                 aria-invalid={!!shown && v.about.trim().length < 3} aria-describedby={shown && v.about.trim().length < 3 ? 'sb-about-miss' : undefined} />
               {shown && mode === 'new' && v.about.trim().length < 3 && <p id="sb-about-miss" className="sb-miss">A line or two is plenty.</p>}
               <label className="sb-q" htmlFor="sb-brings"><span className="sb-ask">What brings you to {COMMUNITY_NAME}?</span></label>
-              <textarea id="sb-brings" className="v4-input" rows={3} value={v.whatBrings} onChange={e => set('whatBrings', e.target.value)} maxLength={1000} placeholder="A line or two"
+              <textarea id="sb-brings" className="v4-input" rows={3} value={v.whatBrings} onChange={e => set('whatBrings', e.target.value)} maxLength={1000} placeholder="What you hope to find, learn or bring here"
                 aria-invalid={!!shown && v.whatBrings.trim().length < 3} aria-describedby={shown && v.whatBrings.trim().length < 3 ? 'sb-brings-miss' : undefined} />
               {shown && mode === 'new' && v.whatBrings.trim().length < 3 && <p id="sb-brings-miss" className="sb-miss">A line or two is plenty.</p>}
               {!signedIn && !data.via.channel && <>

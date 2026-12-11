@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { JOIN_AT_ONCE } from '@/core/lib/instance'
 import { safePath } from '@/core/lib/secret'
+import { createServiceClient } from '@/core/lib/supabase/service'
+import { justConfirmed, noticeNewAccount } from '@/modules/m20-stays/lib/signup-notice'
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
@@ -13,8 +15,12 @@ export async function GET(request: NextRequest) {
 
   if (code) {
     const supabase = await createClient()
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
+      // A sign-up's confirmation link: the team hears about the new account (stays.signupEmail)
+      if (onboarding && data.user && justConfirmed(data.user)) {
+        try { noticeNewAccount(createServiceClient(), data.user, false) } catch { /* no service key: no email */ }
+      }
       // New signups set up their profile in the real editor; with the design review they land on
       // My dashboard, whose next step is Start joining (design/decisions.md #25, #68)
       // Joining at once: back to the onboarding, at the photo screen (decision #107)

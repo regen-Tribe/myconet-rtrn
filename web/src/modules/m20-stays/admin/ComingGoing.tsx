@@ -1,4 +1,4 @@
-import { BOOKED, type Stage } from '../lib/stages'
+import { arrivalToConfirm, BOOKED, type Stage } from '../lib/stages'
 import { addDays, fullName, money, partyName } from '../lib/show'
 import { balanceDue, nights } from '../lib/deal'
 import type { StayPersonRow, StayRow } from '../lib/types'
@@ -26,6 +26,8 @@ export interface DayRow {
   date: string
   /** Arrivals only: the day has passed and the stay isn't On site yet (nobody pressed Arrived) */
   late?: boolean
+  /** Arrivals only: Arrived? The daily job moved it On site and nobody has confirmed the arrival (decision #157) */
+  toConfirm?: boolean
   /** Arrivals only: stay_contacts.arrival.time of the booker. Nothing asks for it yet, so it's empty today */
   time: string | null
   room: string | null
@@ -85,7 +87,8 @@ export function dayRows({ data, today, peopleOf, roomName, food, contacts, loose
       rowKey: booker ? booker.profile_id ?? (booker.email ? `e:${booker.email}` : `p:${booker.id}`) : null,
       stage: s.stage,
       date,
-      late: !leaver && date < today ? true : undefined,
+      late: !leaver && date < today && s.stage !== 'on_site' ? true : undefined,
+      toConfirm: !leaver && arrivalToConfirm(s) ? true : undefined,
       time: !leaver && booker ? contacts.get(booker.id)?.time ?? null : null,
       room: s.item_id ? roomName.get(s.item_id) ?? null : null,
       nights: nights(s.check_in, s.check_out),
@@ -118,11 +121,12 @@ export function comingGoingCount(data: StaysData, peopleOf: Map<string, StayPers
   return data.stays.filter(s => isArriving(s, today) || isLeaving(s, today)).reduce((n, s) => n + Math.max(1, peopleOf.get(s.id)?.length ?? 0), 0)
 }
 
-/** Arriving this week, or due already and not marked On site yet (so Arrived can still be pressed the day after) */
+/** Arriving this week, or due already and not marked On site yet, or On site by the daily job and not confirmed (so
+ *  Arrived can still be pressed the day after) */
 export function isArriving(s: StayRow, today: string) {
   if (!s.check_in || (!BOOKED.includes(s.stage) && s.stage !== 'left')) return false
   if (s.check_in >= today) return s.check_in < addDays(today, 7)
-  return s.stage !== 'on_site' && s.stage !== 'left' && !!s.check_out && s.check_out > today
+  return (s.stage !== 'on_site' || arrivalToConfirm(s)) && s.stage !== 'left' && !!s.check_out && s.check_out > today
 }
 export function isLeaving(s: StayRow, today: string) {
   return !!s.check_out && (BOOKED.includes(s.stage) || s.stage === 'left') && s.check_out >= today && s.check_out < addDays(today, 7)

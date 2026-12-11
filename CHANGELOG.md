@@ -5,6 +5,316 @@ change behaviour); major = something communities must act on, with upgrade notes
 A community's history before v4.0.0 is in its own `instance/log.md`. The same notes
 are shown in the app at `/changelog` (`web/src/app/changelog/page.tsx`).
 
+## v4.182.0 — 2026-12-11 — Emails before and after a stay, and when the team changes one
+
+Sonia (Protopia, 11 Dec), after a list of the emails the portal sends and the ones missing: "all of them".
+
+- **Before arrival** (`toGuest.beforeArrival`, the daily job, once per stay): for a booked stay arriving in one or two
+  days, **only when `stays.arrivalGuide` is set** (new setting: `{ "url": "https://…", "title": "your welcome guide" }`),
+  which it links. Says the team will message them about their arrival time.
+- **After the stay** (`toGuest.afterStay`, daily, once): one to three days after a stay moved to Departed, **only when
+  `stays.reviewUrl` is set**; the button is that link.
+- **Not arrived?** (`toTeamDaily.notArrived`, daily, once, never for test stays): the day after the arrival day of a stay
+  still On site, not confirmed.
+- **The team cancelled** (`toGuest.cancelledByTeam`): Cancel on the stay page now asks a second question, "Email <name>
+  that the stay is cancelled?" (it used to say "No email is sent"); yes calls the new
+  `/api/stays/admin/[id]/tell-cancelled`, once per stay. Cancelling from People's status chips still sends nothing.
+- **New dates** (`toGuest.datesChanged`): Change dates has "Email <name> the new dates", ticked for a stay still to come
+  and unticked once they're on site; `/api/stays/admin/[id]/dates` takes `tell`.
+
+The daily job sends at most three of each a run (a Worker's outside calls), and each window is two or three days wide,
+so the rest go the next morning. No old stay gets one: the windows only reach a few days back. No migration.
+
+Not done: an email when a refund is sent. Refunds are settled by hand and the portal has no record of one yet; that
+needs the money records first.
+
+Second brain: nothing new is written; each email is logged on the stay (`stay_events`), as the others are.
+
+## v4.181.0 — 2026-12-11 — The team hears when someone makes an account
+
+Sonia (Protopia, 11 Dec): "are all the sign up and booking emails going to protopiacr@gmail.com too? … so we are
+updated", then "Yes, add sign-ups". Until now a new account emailed nobody; it only showed in the portal.
+
+New instance switch `stays.signupEmail` (default off; → `STAYS_SIGNUP_EMAIL=1`, only with `stays.requests` on). When
+it's on, the team's inbox(es) (`stays.teamEmail`, or the admins and hospitality lead) get **"New account on the
+portal: <name>"** with the name, email and who invited them, and a button to Admin › People:
+
+- after a Sign up (Join or the sign-in page), when the confirmation link is opened (`/auth/callback`; only a
+  confirmation from the last 15 minutes, and never for a guest's placeholder, so a later sign-in sends nothing);
+- when a guest makes their account on their stay's private link (`/api/stays/link/[token]/account`).
+
+A booker who chooses a password in the booking form isn't announced: the "New request" email is about them. Sent
+after the response through the booking's sender (`STAYS_SMTP_PASSWORD`), never from local dev. Files:
+`modules/m20-stays/lib/signup-notice.ts` (new), `lib/messages.ts` (`toTeamNotice.newAccount`), the two routes,
+`scripts/instance.mjs`, `instance.example/config.jsonc`, the module README. No migration.
+
+Second brain: nothing new is written; the account is the portal's own record, as before.
+
+## v4.180.10 — 2026-12-10 — The booking says what the apprentice program is
+
+Sonia, 10 Dec: "some people may not know what the apprenticeship is". The booking (`m20-stays/book/BookFlow.tsx`)
+already pointed to the program twice, on the place step ("Here for the apprentice program? Read about it") and at
+the bottom of the hours step ("Want to become an apprentice? Read about it"), and neither said what it was.
+
+- **Hours step:** the line becomes a card (`.sb-apcard`, `book.css`) under "Yes, I'd like to" and "Not this time":
+  "Or go further: the apprentice program", the first sentence of `stays.apprentice.summary`, the price a month
+  (`perMonth`), and the facts from the same settings ("6 months minimum · 3–5 people · scholarships"). The whole card
+  opens the program's screen as before; "Back to my booking" still returns to the step with every answer kept. Quieter
+  than the two choices: a white card with a thin green edge, no fill.
+- **Place step:** "Coming for 6 months or more to learn and lead? You don't need to pick a place: see the apprentice
+  program", with a sprout (no months set: "Here to learn and lead?").
+- A community without `stays.apprentice.summary` sees no card, as before (only the plain "Read more" link when a
+  `url` is set).
+
+No migration, no new setting.
+
+## v4.180.9 — 2026-12-09 — Someone the team marked On site shows On site on People
+
+Sonia, 9 Dec: Alban, who holds the place, didn't show as On site on People: a test stay on his account (Approved, dates
+over) gave the row its status, and since v4.180.6 the row asked "Dates over: did they come?".
+`rowStatus` (`admin/status-ui.ts`) now puts the team's On site mark first (Arrived? keeps its own pill), so the On site
+chip counts them and the "Also counted there" note no longer lists them. Their stay asks for no arrival to confirm and no
+dates to close (`admin/next-action.ts`, `admin/ContactsTable.tsx`), and the row says "Marked On site"
+(`admin/SheetTable.tsx`). No migration.
+
+## v4.180.8 — 2026-12-09 — Old workers.dev links open the same page on the community's own domain
+
+Sonia: "all old myconet links for cf pages should be redirected exactly to the matched page at portal.protopia.community".
+A community whose `appUrl` is its own domain still answered on `<worker>.<subdomain>.workers.dev`, so people could
+sign up on one address and be sent back to the other, where a different account was signed in. `next.config.ts` now
+redirects (308) every page on a `*.workers.dev` host to the same path and query on `appUrl`. `/api` is left alone so
+webhooks that still post to the old address keep working. Nothing changes where `appUrl` is itself on workers.dev.
+Communities moving to their own domain also set Supabase › Authentication › URL Configuration: Site URL to the new
+address and add `<new address>/**` to the redirect list. No migration.
+
+## v4.180.7 — 2026-12-09 — People shows "Dates over: did they come?" on the row
+
+Follow-up to v4.180.6, from checking it live: the row's action was an Open that was due today, and the table and the
+row's main button treated every Open as nothing to do, so the row said "Dates passed". A due Open is now a button
+(`admin/SheetTable.tsx` › ActionCell, `admin/ContactsTable.tsx`). No migration.
+
+## v4.180.6 — 2026-12-09 — Stays whose dates are over ask whether they came
+
+From the live click-test of the stays CRM (9 Dec, v4.180.5).
+
+- An Approved, Deposit paid, Fully paid or Ready to arrive stay whose last night has passed and nobody marked arrived
+  (`datesOver` in `admin/next-action.ts`): its next action is "Dates over: did they come?" (due today, admins), the stay
+  page says what to do (Confirm arrival if they came, Cancelled if not), and no link email is offered or sent
+  (`linkEmail`, the stay page's More, and `api/stays/admin/[id]/send-link` refuses it). Alban's stay, over since 4 Dec,
+  still said Confirm arrival and offered "Email the Finish booking link".
+- Bed and food: the side panel said "Their hours pay for a dorm bed" for a stay whose deal the team wrote down, while the
+  stay page said "As agreed with the team". The row now carries `agreed` (a total or a deal note), as `lib/money.ts` does.
+- The stay page's bare "· the money" link reads "· see Deal and payment".
+- The work-trade estimate line says "they pay the difference from a dorm bed, and food", and the Food column's tooltip
+  and the table's note say the food is part of To be paid (it always was; the wording made it look extra).
+- People's tabs wrap onto two rows under 420px (`stays-admin.css`).
+- The hours button's screen-reader label no longer says "not recorded" for a guest who doesn't volunteer; the table's
+  note says a worked-out type is "(guessed)".
+
+No migration.
+
+## v4.180.5 — 2026-12-09 — Getting around the stays CRM
+
+Release 4 of 4 from the 9 Dec stays CRM review: getting around.
+
+- `app/auth/login/page.tsx`: `afterSignIn()` follows `?next=` (or the middleware's `?redirectTo=`) when it's a path on
+  this site, else Home. `requireStaysTeam(here)` sends the page asked for (`/admin/stays/<id>`, `/admin/people`,
+  `/admin/bookings`, `/admin/stays/new`).
+- Menu (`core/lib/menu-server.ts`, `MenuV4.tsx`): `counts.staysTeam` (from `lib/review-count.ts`: an admin or the
+  hospitality lead); with Stays on, People and Bookings show only to them. The booking-request next step reads the
+  oldest request's item category and opens `/admin/bookings/tools` for tools and spaces.
+- `TabBarV4.tsx` / `AppShell.tsx`: a dot on Menu when People, Bookings or Applications has something waiting.
+- `StayPage.tsx`: "← People" above the title.
+
+No migration. Not done: circle leads without hosting still have no screen to approve requests for their own tools and
+spaces (they never had one with Stays on); Bookings' badge still opens the Calendar rather than a requests list.
+
+## v4.180.4 — 2026-12-09 — People counts one thing and names each action once
+
+Release 3 of 4 from the 9 Dec stays CRM review: one count, one name.
+
+- Counts: `needsAction()` in `admin/next-action.ts` (a need flag, or a next action due now) drives the Needs action
+  chip, the Contacts tab number and the row highlight; every need is the booker's row only (`contacts-server.ts`).
+  The strip is "New requests to answer": the booker rows at Applied, the same thing `lib/review-count.ts` counts for
+  the menu; join applications are said apart.
+- Words: `SheetTable.tsx` (Type "(guessed)", "no total", hours warning only for open Volunteer stays),
+  `PersonPanel.tsx` (the same for hours; a companion's Contact section names the booker), `ContactsTable.tsx`
+  (Account "No account"; Check payment only promises "You're coming!" on an Approved stay; a note that Cancelled /
+  Departed send no email; Decline says it emails; "Include people with no stay", "Show all contacts"; the empty
+  state lists everything Needs action holds), `StatusPill.tsx` (hover hints), `StayPage.tsx` (Approve again, Decline
+  and email them, Mark as checked, Change their dates first, "the rest" not "balance", Open in Bookings, the status
+  menu shows the status not the stage, Meet link only before a yes, private link hidden on closed stays),
+  `StaysAdminPage.tsx` / `AddStay.tsx` ("Add a stay or lead", "Save the lead"), `ComingGoingList.tsx` ("Late", not
+  "Due"), `LostLink.tsx` and the account route ("reply to any email from us" instead of a WhatsApp with no number).
+
+No migration. Not changed: LEXICON's "Manage places" / "Inventory" entries (a shared file: its own change).
+
+## v4.180.3 — 2026-12-09 — The stays pipeline no longer loses no-shows, leads or unpaid arrivals
+
+Release 2 of 4 from the 9 Dec stays CRM review.
+
+- `api/stays/daily`: the On site → Departed move skips stays with `arrived_at` null; they stay in the morning
+  summary's "arrivals to confirm".
+- Approved with the arrival day reached: Confirm arrival on the stay page, People's next action and More
+  (`stay_arrived` already accepts Approved).
+- `StayPage.tsx` RoomEditor shows for `lead` (Approve asked for a room and dates and the editor was hidden).
+- `admin/contacts-server.ts`: `new` / `missing` / `deposit` needs only on the booker's row; `lead` in `OPEN` (a lead's
+  late next step now counts in Needs action), kept out of the link reminder; "To be paid" empty on cancelled and
+  declined stays. `admin/next-action.ts`: a companion's row is Open or its next step; "Answer" only while the stay
+  can still change dates (`CAN_ASK_DATES`).
+- `admin/SheetTable.tsx`: "Left" only for Departed; past dates on a stay that never came read "Dates passed"; a
+  stay that isn't On site reads "Until <date>", not "Leaves".
+
+No migration.
+
+## v4.180.2 — 2026-12-09 — Guests get the email, price and button that fit where their stay is
+
+Sonia asked for a review of the whole stays CRM after Oscar's "Send the link again" while On site (v4.180.1). This is
+the first of four releases from it: what guests receive.
+
+- `api/stays/admin/[id]/send-link`: refuses On site ("They're here already") and a Lead from a DM; sends the
+  application email for an apprentice application, "Almost booked" when a payment waits to be checked (never "pay
+  again"), no balance email for Booked before or a waiting claim; passes `account: 'mine'` when the booker has an
+  account. People (`linkEmail` in `admin/next-action.ts`) and the stay page name the action by what it sends; the stay
+  page remembers it sent the Finish booking email (it goes out after the response) and says "Email sent".
+- `api/stays/link/[token]/paid`: "the rest" is `balanceDue` with charges, at Deposit paid, Fully paid, Ready to arrive
+  and On site while something is due; refused for Booked before.
+- `lib/email-facts.ts`: no estimate once a stay is approved, nor for Booked before (`bookedBefore`). `lib/messages.ts`:
+  "You're coming!" for Booked before doesn't say "we checked your payment"; the companion invite and the lost-link
+  email follow the stage; "Your place is held"; $0 stays aren't asked for a deposit; "Pay the rest" button; the
+  "two days before" line drops once they're Ready to arrive; paying the rest while On site says thank you.
+- Guest page (`book/StayStatus.tsx`, `AskDates.tsx`, `lib/asked-dates.ts`, `lib/my-stay.ts`): no estimate for Booked
+  before or cancelled stays; a companion on an Approved stay reads "{booker} is finishing the booking"; no "Finish
+  booking" button for companions; Arrived? (On site, not confirmed) reads "Your arrival day" and can still move the
+  arrival.
+
+No migration. Not done here: a $0 stay still goes through Finish booking's payment step (only the wording changed).
+
+## v4.180.1 — 2026-12-09 — No "send the link again" for guests already on site
+
+Sonia: "send the link again for oscar? why, he was on site – these buttons are unclear". The stays rows flagged
+`needs: 'link'` (sent 2+ days ago, not opened) for every open stage, `on_site` included, so a guest who arrived
+without ever opening their link kept the reminder as their next action. It now stops at arrival
+(`BEFORE_ARRIVAL` in `m20-stays/admin/contacts-server.ts`), and the label in `next-action.ts` reads
+"Link not opened: send again". No migration.
+
+## v4.180.0 — 2026-12-09 — Admins change anything on a stay, hours a week included
+
+Sonia, 9 Dec: "make sure that hours can be added by admins from the admin panel, and anything can be changed there".
+Most stays from the team's old sheet have no hours a week (the import read the month tabs, not the Contributions
+tab), and the stay page could only change the room, dates, status and money.
+
+- `m20-stays/admin/StayEditors.tsx` (new): `AboutEditor` (answers `about` / `what_brings_you`, `wish`, `source_note`),
+  `PeopleEditor` (`stay_people` names, email, child and age, add or take off a companion; the phone in
+  `stay_contacts`), `WorkTradeEditor` (`stays.hours_per_week`, `skills`; `stay_staff.guest_type`, `role`). Each save
+  writes one `changed` event saying from → to. `Oops`, `Run` and `ActionError` moved there from `StayPage.tsx`.
+- `StayPage.tsx`: an Edit in each of those sections (admins only); Work-trade shows Type and Role, and offers
+  "Add hours a week" on a stay with none ("No hours a week recorded" on a stay added by hand).
+- `SheetTable.tsx`: the Hours a week cell is a button for admins; Enter saves, Escape cancels, the stay's log says so.
+- `admin-server.ts`: the stay page reads `stay_staff.role` too.
+
+No migration: admins could already write these columns (`stays: the team changes`, `stay people: admins write`,
+`stay contacts: admins write`; `stays_guard` lets admins change any column).
+
+## v4.179.2 — 2026-12-09 — On site counts the arrivals still to confirm
+
+Sonia, 9 Dec, after Alex read "On site 4" on People while 10 were here: "we agreed they should be on site even if
+not approved" (decision #157 puts Arrived? in the On site group). The On site chip on People now counts and shows
+stays with status Arrived? as well as On site; the Arrived? chip still shows only the ones waiting for Confirm
+arrival. `chipHas` in `m20-stays/admin/status-ui.ts`, used by `ContactsTable.tsx`. The dashboard's On site now
+(`private.on_site_now`, by dates) is unchanged. No migration.
+
+## v4.179.1 — 2026-12-08 — Each hours button says what it takes off
+
+Sonia (8 Dec, after v4.179.0): the price box under the hours "is not visible": it only appeared after picking hours.
+Now each hours button on the booking's hours step (`m20-stays/book/BookFlow.tsx`) shows what those hours take off
+a month for the chosen place and dates ("−$300" for 10 hours, the unit of the rule "$150 off a month for every 5
+hours"; the row is labelled "Hours a week, and what they take off a month"). Sonia asked "what time range?" of a whole-stay
+amount, so the box now says "Off your 6 weeks: $300 a month for 10 hours a week". Before any hours are picked a line
+gives the stay's price. Style in `m20-stays/book.css` (`.sb-num em`). No migration.
+Then (Sonia, 8 Dec) the box became a receipt, the price without the discount on top and what they pay at the bottom
+("6 weeks, without hours $3,861 / 10 hours a week ($300 a month) −$420 / You pay, incl. 13% VAT $3,441"), and the
+work-trade sentence above it only shows when there's no box. The text above the buttons: "Choose how many hours a week
+you'd like to contribute. Each choice shows its discount a month." Style `.sb-bill` in `m20-stays/book.css`.
+
+## v4.179.0 — 2026-12-08 — The hours step shows the price and what the hours take off
+
+Alban (8 Dec, Protopia): "see if it's possible to display the price and the discount in this page (or the next one),
+so people can know the discount that they are getting from contribution". The booking's hours step
+(`m20-stays/book/BookFlow.tsx`, "Would you like to contribute time…") shows a small box under the hours that updates
+as people pick 5, 10, 15, 20 or 25 hours: the stay's price with the hours, what they take off (every 5 hours a week
+takes `stays.food.offPerMonth` off a month; from `stays.food.fromHours` on a long enough stay the hours pay for a dorm
+bed and food is `stays.food.perDay` a day), and the price without them. It uses the same `stayPrice()` as Check and
+send, so the numbers agree. Shown only when the hours take something off. Style in `m20-stays/book.css` (`.sb-price`).
+No migration, nothing to set.
+
+## v4.178.0 — 2026-12-08 — Past a month, each night is the monthly price ÷ 30 (a community setting)
+
+Alban, via Sonia, 8 Dec 2026: extending past a month is "monthly prorated", an extension, not a new reservation. A new
+setting, `stays.monthProRata` in `instance/config.jsonc` (off by default; Protopia turns it on): after whole months,
+`estimateStay` (`m15-bookings/lib/pricing.ts`) prices every night left at the monthly rate ÷ 30 instead of weeks and
+nights. Stays under a month don't change; the long-stay discount and VAT work as before. Change your dates prices the
+whole stay again, so an extension past a month follows it too (a one-month dorm stay at $1,200 extended by 10 nights:
+$400 before VAT). The places' price list says "Past a month: each extra night is a 30th of the monthly price". Passed to
+the app in `NEXT_PUBLIC_STAY_RULES` (`web/scripts/instance.mjs`). No migration.
+
+## v4.177.0 — 2026-12-08 — Guests ask to change their dates; the team approves with one tap
+
+Sonia, 8 Dec 2026: a guest on site couldn't change their leaving day ("It says I'm leaving tomorrow"); only an admin
+could, with Change dates. Decided with Sonia: either end can change (on site only the leaving day), the asked nights
+aren't held while the team decides, and Approve adds the price-list difference to the total (a tick, on by default).
+
+- **Guest** (`m20-stays/book/AskDates.tsx`, `StayStatus.tsx`, `PrivateStay.tsx`): **Change your dates** under the stay's
+  card on the private page (and so on Your stay / `/stay/me`), for the booker from Deposit paid to On site. The
+  booking's calendar for their kind of place, without their own nights; on site the arrival is fixed. It shows the new
+  nights, the price difference and, when their own bed is booked on some new nights, that another one like it is
+  available. Sent, the page says what was asked, with **Withdraw it**. `/api/stays/link/[token]/dates` (POST, DELETE).
+- **Price** (`lib/asked-dates.ts › priceChange`): the whole stay priced again with the new dates (`stayPrice`: months,
+  weeks, nights, the long-stay discount, work-trade, VAT) minus as it is, never the extra nights alone.
+- **Team** (`admin/StayPage.tsx › AskedDatesCard`, `/api/stays/admin/[id]/asked-dates`): a card first on the stay page
+  (now, asked, their note, the price difference, a clash with another stay in the bed); **Approve** runs
+  `stay_change_dates` and, ticked, puts the difference on the total (never below 0); **Change first** opens Change dates
+  with their dates; **Decline** with an optional line to them. Emails: `toTeam.asksDates`, `toGuest.datesApproved`,
+  `toGuest.datesDeclined`. Next action **Answer: <dates>**, due today (`admin/next-action.ts`); log kinds
+  `dates_asked`, `dates_answered`.
+- **Migration** `20270127000000_stay_asked_dates.sql`: `stays.asked_check_in`, `asked_check_out`, `asked_at`,
+  `asked_note` (both days or neither); `stay_change_dates` clears them whenever the dates change. Proven on a local
+  Postgres: `supabase/tests/stay-asked-dates-boundary.sql` (15 checks); `stay-dates-boundary.sql` and
+  `stays-boundary.sql` still pass. Apply it before deploying.
+
+## v4.176.0 — 2026-12-08 — Stays move to On site on their arrival day; the team confirms the arrival and says how money was paid
+
+Sonia's review of the first real booking through the portal (PROTO-4758, 8 Dec): the guest arrived on 4 Dec and was
+still Ready to arrive on 8 Dec because nobody tapped Arrived; a $300 balance recorded by hand didn't say how it was paid;
+food was added as an extra charge to a work-trade deal that already counts food; and "Money set: total $600 (was $600)"
+was logged when nothing changed.
+
+- **Arrival (decision #157).** The daily job moves a booked stay (Deposit paid, Fully paid, Ready to arrive) whose
+  arrival day has come to On site. Moved by the job it is not confirmed: its status is **Arrived?** (its own colour, in
+  the On site group, before On site in the action order) and its one next action is **Confirm arrival**. Arrived on
+  Bookings › Arriving & leaving, Confirm arrival on the stay page and in the side panel all call one database function,
+  `public.stay_arrived(p_stay)` (admins only, logged). Moving a stay back from On site ("Not arrived yet", Undo) clears
+  the confirmation. The morning summary counts arrivals to confirm.
+- **How a payment was paid.** Record and check asks Wise, Cash, Card, Bank transfer or Other
+  (`stay_payments.method`); the stay page and People's Payment method column say it.
+- **Food in the price** (instance config `stays.food.inPrice`, default false): Extra charges offer laundry and other
+  only, and say food is in the price (work-trade: in the deal). Food charges already made still show.
+- **Money set** is logged only when the total, the deposit or the note changed, and says only what changed.
+- **About you** in the booking (`book/BookFlow.tsx`): "Introduce yourself", with why ("This is how <community> meets
+  you: the team reads it before writing to you, and it's on your profile if you share it"), "Who are you, in a few
+  words?" with an example, instead of "What are you up to in this world?" (the first real guest wrote "pending").
+
+Checked: lint (0 errors), types, `npm test` (13 pass), icon and skills checks. The migration was run twice on a
+throwaway local Postgres 17 with the tables it touches stubbed (not the full schema): stays already On site or Departed
+are backfilled as confirmed; the service role's move to On site stays unconfirmed; an admin's is confirmed and signed;
+`stay_arrived` refuses a non-admin (42501), anon (no execute) and a stay before its arrival day (22023), confirms and
+logs once; moving back clears it, Departed keeps it; `method` refuses an unknown value (23514). No screenshots: the
+local app reads the live database, and these screens show members' names.
+
+Migration `20270126000000_stays_arrival_and_payment_method.sql`: `stays.arrived_at` / `arrived_by` (stays already On
+site or Departed count as confirmed), a trigger that confirms a move to On site made by a person and clears it on a move
+back, `public.stay_arrived()`, and `stay_payments.method`.
+
 ## v4.175.0 — 2026-12-07 — Drag a stay's ends on the Bookings calendar; change dates from the side panel
 
 Oz, 7 Dec (Protopia): "make it so we can drag the booked boxes in the calendar view on /bookings longer and shorter

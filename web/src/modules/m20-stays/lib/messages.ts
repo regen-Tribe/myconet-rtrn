@@ -71,6 +71,14 @@ function guestStatus(f: StayFacts): StayCard['status'] {
   }
 }
 
+/** Still a request (nobody said yes yet), and booked (the place is theirs): emails sent late say where it is now */
+const asking = (f: StayFacts) => !f.stage || ['lead', 'new', 'talking', 'call_booked', 'waiting_list'].includes(f.stage)
+const booked = (f: StayFacts) => !!f.stage && ['confirmed', 'deposit_paid', 'fully_paid', 'arriving', 'on_site'].includes(f.stage)
+/** After "You're coming!": the WhatsApp two days before, or (once they're Ready to arrive) that it's coming now */
+const arrivalNext = (f: StayFacts) => f.stage === 'arriving'
+  ? (f.noWhatsapp ? "We'll call or text you about your arrival time." : "We'll message you on WhatsApp about your arrival time.")
+  : (f.noWhatsapp ? "Two days before you arrive, we'll call or text you about your arrival time." : "Two days before you arrive, we'll message you on WhatsApp about your arrival time.")
+
 const who = (f: StayFacts, ages = false) =>
   f.people.map(p => (p.child ? `${p.first} (child${ages && p.age !== null ? `, ${p.age}` : ''})` : p.full || p.first)).join(', ')
 
@@ -202,10 +210,13 @@ export const toGuest = {
     return {
       subject: `${bookerName} added you to a stay at ${COMMUNITY_NAME}, ${shortRange(d.checkIn, d.checkOut)}`,
       headline: `${bookerName} added you to a stay`,
-      lines: [`${bookerName} asked us for a stay at ${COMMUNITY_NAME} that includes you, ${dates(d.checkIn, d.checkOut)}.`, 'Your private link shows the stay. Nothing to do yet.'],
+      // Sent the first time the booker opens a link, which can be long after the request (the review of 9 Dec)
+      lines: booked(f)
+        ? [`${bookerName} booked a stay at ${COMMUNITY_NAME} that includes you, ${dates(d.checkIn, d.checkOut)}.`, 'Your private link shows the stay. Nothing to do for you.']
+        : [`${bookerName} asked us for a stay at ${COMMUNITY_NAME} that includes you, ${dates(d.checkIn, d.checkOut)}.`, 'Your private link shows the stay. Nothing to do yet.'],
       card: guestCard(f, s, { price: false }),
       button: { label: 'See the stay', url: link },
-      next: `We talk it through with ${bookerName} first. Your private link always shows where the stay stands.`,
+      next: booked(f) ? `${bookerName} takes care of the booking. Your private link always shows where the stay stands.` : `We talk it through with ${bookerName} first. Your private link always shows where the stay stands.`,
       reach: GUEST_REACH_FIRST, why: `You got this because ${bookerName} added you to their stay request at ${COMMUNITY_NAME}.`,
     }
   },
@@ -214,19 +225,21 @@ export const toGuest = {
     const hold = dayAt(f.holdUntil ?? s.hold_until)
     const deposit = f.deposit ?? s.deposit_amount
     const cur = f.ref ? f.currency : s.currency
+    // Nothing to pay (a full work-trade stay at $0): agreeing books it
+    const free = (f.totalIsQuote && f.total === 0) || s.total_amount === 0
     return {
       subject: withRef(`Confirmed: ${f.place ? `${f.place}, ` : ''}${shortRange(d.checkIn, d.checkOut)}${hold ? `. Finish booking by ${hold}` : ''}`, f),
       headline: `Good news${hi(f)}: we'd love to have you!`,
       lines: [
-        `Your ${f.place ? 'place' : 'room'} is held for you${hold ? ` until ${hold}` : ''}.`,
-        `To book it, read and accept the agreements, then pay the deposit${deposit !== null ? ` (${whole(deposit, cur)})` : ''}.`,
+        `Your place is held for you${hold ? ` until ${hold}` : ''}.`,
+        free || deposit === 0 ? 'To book it, read and accept the agreements.' : `To book it, read and accept the agreements, then pay the deposit${deposit !== null ? ` (${whole(deposit, cur)})` : ''}.`,
       ],
       card: guestCard(f, s, { extra: [
-        { label: 'Deposit', value: deposit !== null ? whole(deposit, cur) : '' },
+        { label: 'Deposit', value: deposit !== null && !free && deposit > 0 ? whole(deposit, cur) : '' },
         { label: 'Held until', value: hold, strong: true },
       ] }),
       button: { label: 'Finish booking', url: link },
-      next: `${hold ? `After ${hold} the room goes back on the calendar. ` : ''}Once we've checked your payment, we'll send you "You're coming!".`,
+      next: `${hold ? `After ${hold} it goes back on the calendar. ` : ''}${free || deposit === 0 ? 'Once you\'ve agreed, we\'ll send you "You\'re coming!".' : 'Once we\'ve checked your payment, we\'ll send you "You\'re coming!".'}`,
       reach: reachOf(f), why: GUEST_WHY,
     }
   },
@@ -259,12 +272,12 @@ export const toGuest = {
   restPaid: (s: S & { currency: string }, amount: number | null, link: string): StayEmail => (f = NO_FACTS) => {
     const paid = amount !== null ? whole(amount, f.ref ? f.currency : s.currency) : ''
     return {
-      subject: withRef("You're coming! Thank you for paying the rest", f),
-      headline: `You're coming${hi(f)}!`,
+      subject: withRef(f.stage === 'on_site' ? 'Thank you for paying the rest' : "You're coming! Thank you for paying the rest", f),
+      headline: f.stage === 'on_site' ? `Thank you${hi(f)}!` : `You're coming${hi(f)}!`,
       lines: [`Thank you for paying the rest of your stay${paid ? `, ${paid}` : ''}. We check every payment by hand in our account, and we'll write to you if anything is off.`],
-      card: guestCard(f, s, { status: { label: "You're coming!", tone: 'good' }, extra: [{ label: 'You paid', value: paid, strong: true }] }),
+      card: guestCard(f, s, { status: f.stage === 'on_site' ? { label: "You're here", tone: 'good' } : { label: "You're coming!", tone: 'good' }, extra: [{ label: 'You paid', value: paid, strong: true }] }),
       button: { label: 'Your stay', url: link },
-      next: f.noWhatsapp ? 'Two days before you arrive, we\'ll call or text you about your arrival time.' : 'Two days before you arrive, we\'ll message you on WhatsApp about your arrival time.',
+      next: f.stage === 'on_site' ? undefined : arrivalNext(f),
       reach: reachOf(f), why: GUEST_WHY,
     }
   },
@@ -293,15 +306,95 @@ export const toGuest = {
       reach: reachOf(f), why: GUEST_WHY,
     }
   },
+  /** The team cancelled the stay (the stay page's Cancel, with "Email them" chosen). Sonia, 11 Dec: "all of them" */
+  cancelledByTeam: (s: S, link: string): StayEmail => (f = NO_FACTS) => {
+    const d = when(f, s)
+    return {
+      subject: withRef(`Your stay is cancelled, ${shortRange(d.checkIn, d.checkOut)}`, f),
+      headline: `Your stay is cancelled${hi(f)}`,
+      lines: [`We've cancelled your stay for ${dates(d.checkIn, d.checkOut)}.`, "If anything about a payment is still open, we'll write to you about it."],
+      card: guestCard(f, s, { price: false, photo: false, status: { label: 'Cancelled', tone: 'bad' } }),
+      button: { label: 'See your stay', url: link },
+      next: 'If this is a surprise, or you want other dates, reply to this email.',
+      reach: reachOf(f), why: GUEST_WHY,
+    }
+  },
+  /** The team changed a booked stay's dates (Change dates on the stay page, with "Email them" ticked) */
+  datesChanged: (s: S, before: S, link: string): StayEmail => (f = NO_FACTS) => ({
+    subject: withRef(`Your stay's new dates: ${shortRange(s.check_in, s.check_out)}`, f),
+    headline: `Your stay has new dates${hi(f)}`,
+    lines: [
+      `You're now staying ${dates(s.check_in, s.check_out)}.`,
+      ...(before.check_in && before.check_out ? [`Before, it was ${dates(before.check_in, before.check_out)}.`] : []),
+    ],
+    card: guestCard(f, s, { price: false, status: { label: 'New dates', tone: 'good' } }),
+    button: { label: 'Your stay', url: link },
+    next: "If these dates don't work for you, reply to this email.",
+    reach: reachOf(f), why: GUEST_WHY,
+  }),
+  /** Two days before arrival (the daily job, once): getting here, what to bring, the welcome guide (stays.arrivalGuide) */
+  beforeArrival: (s: S, guide: { url: string; title: string } | null, link: string): StayEmail => (f = NO_FACTS) => {
+    const d = when(f, s)
+    return {
+      subject: withRef(`See you on ${day(d.checkIn)}! Getting to ${COMMUNITY_NAME}`, f),
+      headline: `See you soon${hi(f)}!`,
+      lines: [
+        `You arrive on ${fmtDate(d.checkIn ?? '', 'long')}.`,
+        guide?.url
+          ? `How to get here, what to bring and how your first day goes are all in ${guide.title || 'the welcome guide'}.`
+          : 'Your private link has everything about your stay.',
+      ],
+      card: guestCard(f, s, { price: false, status: { label: "You're coming!", tone: 'good' } }),
+      button: guide?.url ? { label: `Open ${guide.title || 'the welcome guide'}`, url: guide.url } : { label: 'Your stay', url: link },
+      links: guide?.url ? [{ label: 'Your stay', url: link }] : undefined,
+      next: arrivalNext({ ...f, stage: 'arriving' }),
+      reach: reachOf(f), why: GUEST_WHY,
+    }
+  },
+  /** A day or two after they left (the daily job, once): thanks, and the review link (stays.reviewUrl) when there is one */
+  afterStay: (s: S, reviewUrl: string, link: string): StayEmail => (f = NO_FACTS) => {
+    const d = when(f, s)
+    return {
+      subject: withRef(`Thank you for staying at ${COMMUNITY_NAME}`, f),
+      headline: `Thank you${hi(f)}!`,
+      lines: [
+        `It was a joy to have you with us${d.checkIn && d.checkOut ? `, ${dates(d.checkIn, d.checkOut)}` : ''}.`,
+        ...(reviewUrl ? ['If you have a minute, a short review helps other people find us.'] : []),
+      ],
+      button: reviewUrl ? { label: 'Leave a review', url: reviewUrl } : { label: 'Your stay', url: link },
+      links: reviewUrl ? [{ label: 'Your stay', url: link }] : undefined,
+      next: "You're welcome back any time: reply to this email, or ask for new dates from your private link.",
+      reach: reachOf(f), why: GUEST_WHY,
+    }
+  },
+  /** The team said yes to the other dates they asked for (Change your dates): the stay has them now */
+  datesApproved: (s: S, more: string | null, link: string): StayEmail => (f = NO_FACTS) => ({
+    subject: withRef(`Your new dates: ${shortRange(s.check_in, s.check_out)}`, f),
+    headline: `Your new dates are set${hi(f)}`,
+    lines: [`You're staying ${dates(s.check_in, s.check_out)}.`, ...(more ? [more] : [])],
+    card: guestCard(f, s, { status: { label: 'New dates', tone: 'good' } }),
+    button: { label: 'Your stay', url: link },
+    reach: reachOf(f), why: GUEST_WHY,
+  }),
+  /** The team can't give them the other dates they asked for: the stay keeps its dates */
+  datesDeclined: (asked: S, line: string | null, link: string): StayEmail => (f = NO_FACTS) => ({
+    subject: withRef(`About the dates you asked for, ${shortRange(asked.check_in, asked.check_out)}`, f),
+    headline: `We can't change your dates${hi(f)}`,
+    lines: [`We can't give you ${dates(asked.check_in, asked.check_out)}, sorry. Your stay keeps its dates.`, ...(line ? [line] : [])],
+    card: guestCard(f, undefined, { price: false }),
+    button: { label: 'Your stay', url: link },
+    next: 'Reply to this email if you want to talk about it.',
+    reach: reachOf(f), why: GUEST_WHY,
+  }),
   coming: (s: S, link: string): StayEmail => (f = NO_FACTS) => {
     const d = when(f, s)
     return {
       subject: withRef(`You're coming! ${f.place ? `${f.place}, ` : ''}${shortRange(d.checkIn, d.checkOut)}`, f),
       headline: `You're coming${hi(f)}!`,
-      lines: ["We checked your payment: your stay is booked. We're excited to have you."],
+      lines: [f.bookedBefore ? "Your stay is booked. We're excited to have you." : "We checked your payment: your stay is booked. We're excited to have you."],
       card: guestCard(f, s, { status: { label: "You're coming!", tone: 'good' } }),
       button: { label: 'Your stay', url: link },
-      next: f.noWhatsapp ? 'Two days before you arrive, we\'ll call or text you about your arrival time.' : 'Two days before you arrive, we\'ll message you on WhatsApp about your arrival time.',
+      next: arrivalNext(f),
       reach: reachOf(f), why: GUEST_WHY,
     }
   },
@@ -312,17 +405,17 @@ export const toGuest = {
       headline: 'The rest of your stay is due',
       lines: [`${amt} is still to pay for your stay, by ${day(by)}.`, `Your private link has the payment details. In the payment's reference, write your full name${f.ref ? ` (${f.ref} first)` : ''}.`],
       card: guestCard(f, s, { extra: [{ label: 'Still to pay', value: amt, strong: true }, { label: 'Due by', value: day(by) }] }),
-      button: { label: 'Pay the balance', url: link },
+      button: { label: 'Pay the rest', url: link },
       next: "We'll let you know once we've checked it.",
       reach: reachOf(f), why: GUEST_WHY,
     }
   },
   lostLink: (link: string): StayEmail => (f = NO_FACTS) => ({
-    subject: withRef(`Your private link to your ${COMMUNITY_NAME} request`, f),
+    subject: withRef(`Your private link to your stay at ${COMMUNITY_NAME}`, f),
     headline: 'Here is your private link',
-    lines: ['Here is a new private link to your request. Your earlier links still work.'],
+    lines: [`Here is a new private link to your ${asking(f) ? 'request' : 'stay'}. Your earlier links still work.`],
     card: guestCard(f, undefined, { price: false }),
-    button: { label: 'Open your request', url: link },
+    button: { label: asking(f) ? 'Open your request' : 'Open your stay', url: link },
     reach: GUEST_REACH_FIRST,
     why: `You got this because someone asked for a new link to this request on the ${PORTAL}. If it wasn't you, you can ignore this email.`,
   }),
@@ -384,6 +477,15 @@ export const toTeam = {
     button: { label: 'See the change', url },
     next: "Look at the change on the stay's page and confirm it with them.",
   }),
+  /** The booker asked for other dates on a booked stay (Change your dates on their private link) */
+  asksDates: (name: string, asked: S, facts: string[], url: string): StayEmail => (f = NO_FACTS) => teamMsg(f, {
+    subject: `${name} asks for other dates: ${shortRange(asked.check_in, asked.check_out)}`,
+    headline: `${name} asks to stay ${dates(asked.check_in, asked.check_out)}`,
+    lines: facts,
+    card: teamCard(f, undefined, { full: true }),
+    button: { label: 'Answer it', url },
+    next: "Approve or decline it on the stay's page: they get an email either way. The nights aren't held until you approve.",
+  }),
   paid: (name: string, amount: string, url: string): StayEmail => (f = NO_FACTS) => teamMsg(f, {
     subject: `${name} says they paid ${amount}: check payment`,
     headline: `${name} says they paid ${amount}`,
@@ -425,6 +527,15 @@ export const toTeamDaily = {
     button: { label: 'Open the stay', url },
     next: 'Ask them if they still want to come; approve the stay again to hold a room.',
   }),
+  /** The day after an arrival day, nobody has tapped Confirm arrival (the daily job, once): maybe a no-show */
+  notArrived: (name: string, checkIn: string, url: string): StayEmail => (f = NO_FACTS) => teamMsg(f, {
+    subject: `${name} was due yesterday: did they arrive?`,
+    headline: `Did ${name} arrive?`,
+    lines: [`They were due on ${day(checkIn)}, and nobody has tapped Confirm arrival yet.`],
+    card: teamCard(f, undefined, { extra: [{ label: 'Arrival', value: 'Not confirmed', strong: true }] }),
+    button: { label: 'Open the stay', url },
+    next: "If they're here, tap Confirm arrival. If not, call them, then move or cancel the stay.",
+  }),
   /** The morning summary, only when there's something to do (not about one stay: no card, no reference) */
   morning: (lines: string[], url: string): StayMessage => ({
     subject: `${COMMUNITY_NAME} stays today: ${lines.join(', ')}`,
@@ -441,6 +552,26 @@ export const toTeamDaily = {
 
 /** The team's emails about the booking itself, not one stay */
 export const toTeamNotice = {
+  /** Someone made an account (lib/signup-notice.ts): confirmed their email after Sign up, or set a password on their
+   *  stay's private link. Only with stays.signupEmail on (Sonia, 11 Dec: "Yes, add sign-ups") */
+  newAccount: (o: { name: string; email: string; invitedBy: string | null; fromStay: boolean; url: string }): StayMessage => ({
+    subject: `New account on the ${PORTAL}: ${o.name}`,
+    headline: `${o.name} made an account`,
+    lines: [
+      o.fromStay
+        ? `${o.name} made their account from their stay's private link.`
+        : `${o.name} signed up and confirmed their email. They're setting up their profile now.`,
+    ],
+    card: { rows: [
+      { label: 'Name', value: o.name, strong: true },
+      { label: 'Email', value: o.email },
+      ...(o.invitedBy ? [{ label: 'Invited by', value: o.invitedBy }] : []),
+    ] },
+    cardFirst: true,
+    button: { label: 'Open People', url: o.url },
+    next: 'Say hello, or check who they are, from their row in Admin › People.',
+    reach: `Sent by the ${PORTAL}.`, why: TEAM_WHY,
+  }),
   /** Finish booking can't read an agreements note from the second brain (lib/agreement-copies.ts): at most once a day */
   agreementsUnread: (o: { title: string; path: string; why: string; savedOn: string | null; noteUrl: string }): StayMessage => ({
     subject: `Booking can't read the ${o.title} from the second brain`,

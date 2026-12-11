@@ -29,6 +29,17 @@
    its own screen with three facts and the tracks, and "Back to my booking" on every screen of the application */
 .sb-note .sb-link { font-size: inherit; }
 .sb-apprentice { margin-top: 14px; }
+.sb-apprentice svg { color: var(--green-ink, #2e7a4a); }
+/* Sonia, 10 Dec: on the hours step the program is a card that says what it is (people didn't know), quieter than the
+   two choices above it: a white card with a thin green edge, no fill, the whole card opens the program's screen */
+.sb-apcard { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 12px; width: 100%; margin-top: 14px; padding: 14px; border: 1px solid var(--green, #d3f1dc); border-radius: 20px; background: var(--surface, #fff); text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.sb-apcard:hover { border-color: var(--green-ink, #2e7a4a); }
+.sb-apcard:focus-visible { outline: 2px solid var(--blue-ink, #2350b0); outline-offset: 2px; }
+.sb-apcard__text { display: grid; gap: 3px; }
+.sb-apcard__text b { font-size: 15px; font-weight: 600; }
+.sb-apcard__text small { font-size: 13px; color: var(--ink-3); line-height: 1.45; }
+.sb-apcard__text .sb-apcard__facts { color: var(--green-ink, #2e7a4a); }
+.sb-apcard > svg { color: var(--ink-3); align-self: center; }
 .sb-leave { margin-left: auto; font-size: 13px; white-space: nowrap; }
 .sb-prog { display: grid; gap: 4px; }
 .sb-facts { list-style: none; margin: 0; padding: 2px 14px; border-radius: 20px; background: var(--surface, #fff); }
@@ -241,6 +252,9 @@
 .sb-num small { font-size: 11px; color: var(--ink-3); }
 .sb-num.on { background: var(--ink); color: #fff; }
 .sb-num.on small { color: rgba(255,255,255,.75); }
+/* What those hours take off (Sonia, 8 Dec) */
+.sb-num em { white-space: nowrap; font-style: normal; font-size: 12px; font-weight: 600; color: var(--green-ink, #2e7a4a); margin-top: 2px; }
+.sb-num.on em { color: #fff; }
 
 /* A short choice: one segmented control */
 .sb-seg { display: grid; gap: 4px; padding: 4px; border-radius: 999px; background: var(--ctl, #e3e8f4); }
@@ -603,3 +617,23 @@
   .sb--split.rs:has(.rs-track) { grid-template-rows: auto auto auto 1fr auto auto; }
   .rs:has(.rs-track) .sb-content { padding-top: 4px; }
 }
+
+/* Change your dates (book/AskDates.tsx, StayStatus): the button under the stay's card, what was asked, the summary */
+.rs .ad-open { margin-top: 12px; border: 0; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; justify-self: start; }
+.rs .ad-asked { margin-top: 12px; }
+.rs .ad-withdraw { justify-self: start; border: 0; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
+.rs .ad-sum p { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 15px; line-height: 1.4; }
+.rs .ad-sum p > svg { flex: none; margin-top: 2px; }
+.rs .ad-sum .ad-bad { color: var(--red-ink, #a3321f); }
+.rs .ad-sum + .sb-label { margin-top: 18px; }
+
+/* The price on the hours step (Alban, 8 Dec): what the stay costs with their hours, what the hours take off, and the
+   price without them, updating as they pick the hours */
+.sb-bill { margin: 14px 0 0; display: grid; gap: 6px; font-size: 14px; }
+.sb-bill div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.sb-bill dt { color: var(--ink-3); }
+.sb-bill dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sb-bill__off { color: var(--green-ink, #2e7a4a); }
+.sb-bill__total { border-top: 1px solid var(--rule-soft, rgba(17,19,23,.08)); padding-top: 8px; margin-top: 2px; }
+.sb-bill__total dt { color: var(--ink); }
+.sb-bill__total dd { font-size: 17px; font-weight: 600; }

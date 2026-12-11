@@ -37,12 +37,14 @@ export interface StayFacts {
   holdUntil: string | null
   stage: Stage | null
   closedAs: 'declined' | 'cancelled' | null
+  /** Booked before Stays: its money is in the team's sheet, so emails show no price and say nothing about checking a payment */
+  bookedBefore: boolean
 }
 
 export const NO_FACTS: StayFacts = {
   ref: null, checkIn: null, checkOut: null, nights: 0, place: null, photo: null, wish: null, people: [], booker: null,
   noWhatsapp: false, hours: null, skills: [], source: 'Not known', total: null, totalIsQuote: false, deposit: null,
-  currency: 'USD', holdUntil: null, stage: null, closedAs: null,
+  currency: 'USD', holdUntil: null, stage: null, closedAs: null, bookedBefore: false,
 }
 
 type Row = Record<string, unknown>
@@ -76,7 +78,11 @@ export async function loadStayFacts(service: Db, stayId: string): Promise<StayFa
     // With 20+ hours a week: the dorm bed for the hours, food a day (lib/work-trade.ts), as the guest's page says
     // The team's type: an apprentice they approved pays the apprentice price (lib/work-trade.ts)
     const { data: staff } = quote === null && item ? await service.from('stay_staff').select('guest_type').eq('stay_id', stayId).maybeSingle() : { data: null }
-    const est = quote === null && item
+    // An estimate only while it's still a request: once approved the deal is the team's (a total, or a note on the
+    // stay), and a stay booked before Stays has its money in the team's sheet (the review of 9 Dec)
+    const bookedBefore = stay.booked_before === true
+    const asking = ['lead', 'new', 'talking', 'call_booked', 'waiting_list'].includes(stay.stage as string)
+    const est = quote === null && item && asking && !bookedBefore
       ? stayPrice({ tags: (item.tags as string[] | null) ?? [], prices: toStayPrices(item.stay_prices) }, allRooms, adults, checkIn, checkOut, (stay.hours_per_week as number | null) ?? 0, { guestType: (staff?.guest_type as string | null | undefined) ?? null })
       : null
     const answers = (stay.answers ?? {}) as StayAnswers & { no_whatsapp?: boolean }
@@ -89,10 +95,10 @@ export async function loadStayFacts(service: Db, stayId: string): Promise<StayFa
       noWhatsapp: answers.no_whatsapp === true,
       hours: (stay.hours_per_week as number | null) ?? null, skills: (stay.skills as string[] | null) ?? [],
       source: sourceLabel(stay.source_channel as string | null, stay.source_note as string | null, null, answers.heard_from),
-      total: quote ?? (est ? Math.round(est.total) : null), totalIsQuote: quote !== null,
+      total: bookedBefore ? null : quote ?? (est ? Math.round(est.total) : null), totalIsQuote: quote !== null,
       deposit: stay.deposit_amount === null || stay.deposit_amount === undefined ? null : Number(stay.deposit_amount),
       currency: (stay.currency as string) || 'USD', holdUntil: (stay.hold_until as string | null) ?? null,
-      stage: (stay.stage as Stage) ?? null, closedAs: (stay.closed_as as StayFacts['closedAs']) ?? null,
+      stage: (stay.stage as Stage) ?? null, closedAs: (stay.closed_as as StayFacts['closedAs']) ?? null, bookedBefore,
     }
   } catch {
     return NO_FACTS
